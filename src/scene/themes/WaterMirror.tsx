@@ -1,0 +1,87 @@
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useMemo } from 'react';
+import * as THREE from 'three';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { waterRipples } from './waterRipples';
+
+/**
+ * Still, black water: a true planar mirror (three's Reflector) with a custom
+ * shader that ripples the reflection gently, darkens it looking straight down
+ * and brightens it at grazing angles (Fresnel), the way a pool does at night.
+ */
+const shader = {
+  name: 'WaterMirror',
+  uniforms: {
+    color: { value: new THREE.Color('#c2cfee') },
+    deep: { value: new THREE.Color('#02040a') },
+    tDiffuse: { value: null as THREE.Texture | null },
+    textureMatrix: { value: new THREE.Matrix4() },
+    tRipples: { value: null as THREE.Texture | null },
+    uTime: { value: 0 },
+  },
+  vertexShader: /* glsl */ `
+    uniform mat4 textureMatrix;
+    varying vec4 vUv;
+    varying vec3 vWorld;
+    #include <common>
+    #include <logdepthbuf_pars_vertex>
+    void main() {
+      vUv = textureMatrix * vec4(position, 1.0);
+      vec4 world = modelMatrix * vec4(position, 1.0);
+      vWorld = world.xyz;
+      gl_Position = projectionMatrix * viewMatrix * world;
+      #include <logdepthbuf_vertex>
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform vec3 color;
+    uniform vec3 deep;
+    uniform sampler2D tDiffuse;
+    uniform sampler2D tRipples;
+    uniform float uTime;
+    varying vec4 vUv;
+    varying vec3 vWorld;
+    #include <logdepthbuf_pars_fragment>
+    void main() {
+      #include <logdepthbuf_fragment>
+      vec2 p = vWorld.xz * 0.18;
+      float r1 = texture2D(tRipples, p + vec2(uTime * 0.010, uTime * 0.006)).r;
+      float r2 = texture2D(tRipples, p * 1.7 - vec2(uTime * 0.007, uTime * 0.011)).r;
+      vec2 offset = vec2(r1 - 0.5, r2 - 0.5) * 0.018;
+      vec4 coord = vUv;
+      coord.xy += offset * coord.w;
+      vec3 refl = texture2DProj(tDiffuse, coord).rgb;
+      vec3 view = normalize(cameraPosition - vWorld);
+      float fresnel = 0.45 + 0.55 * pow(1.0 - clamp(view.y, 0.0, 1.0), 3.0);
+      gl_FragColor = vec4(mix(deep, refl * color, fresnel), 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+};
+
+export function WaterMirror({ geometry, resolutionScale = 0.6 }: { geometry: THREE.BufferGeometry; resolutionScale?: number }) {
+  const size = useThree((s) => s.size);
+  const dpr = useThree((s) => s.viewport.dpr);
+  const mirror = useMemo(() => {
+    const m = new Reflector(geometry, {
+      shader,
+      textureWidth: 1024,
+      textureHeight: 1024,
+      clipBias: 0.002,
+      multisample: 4,
+    });
+    const mat = m.material as THREE.ShaderMaterial;
+    mat.uniforms.tRipples.value = waterRipples();
+    return m;
+  }, [geometry]);
+
+  useEffect(() => {
+    mirror.getRenderTarget().setSize(Math.round(size.width * dpr * resolutionScale), Math.round(size.height * dpr * resolutionScale));
+  }, [mirror, size, dpr, resolutionScale]);
+  useEffect(() => () => mirror.dispose(), [mirror]);
+
+  useFrame((_, delta) => {
+    (mirror.material as THREE.ShaderMaterial).uniforms.uTime.value += delta;
+  });
+
+  return <primitive object={mirror} />;
+}

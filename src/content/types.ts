@@ -83,8 +83,20 @@ export interface RoomDef {
   doorways: readonly Doorway[];
   futureDoors?: readonly FutureDoor[];
   paintings: readonly PaintingPlacement[];
+  /**
+   * Floor areas visitors cannot walk into (a pool, a plinth), local outlines.
+   * The world adds their edges as walls; the room's theme decides how they look.
+   */
+  blocked?: readonly BlockedArea[];
   /** Picture-frame style for every painting in the room. */
   frame: FrameStyle;
+}
+
+export interface BlockedArea {
+  /** What stands here; the theme draws it. */
+  kind: 'pool' | 'bench';
+  /** Outline in the room's local coordinates. */
+  outline: readonly Vec2[];
 }
 
 export type FrameStyle = 'gilded' | 'darkWood' | 'blackLacquer';

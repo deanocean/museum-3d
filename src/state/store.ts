@@ -18,6 +18,8 @@ interface MuseumState {
   currentRoomId: string | null;
   quality: Quality;
   muted: boolean;
+  /** 'lock' = pointer lock (mouse look); 'drag' = fallback where the page may not lock the pointer. */
+  lookMode: 'lock' | 'drag';
   start: () => void;
   setWalking: (walking: boolean) => void;
   setNearby: (id: string | null) => void;
@@ -26,6 +28,7 @@ interface MuseumState {
   setRoom: (id: string | null) => void;
   setQuality: (q: Quality) => void;
   toggleMuted: () => void;
+  setLookMode: (mode: 'lock' | 'drag') => void;
 }
 
 export const useMuseum = create<MuseumState>((set) => ({
@@ -36,12 +39,15 @@ export const useMuseum = create<MuseumState>((set) => ({
   currentRoomId: null,
   quality: 'high',
   muted: false,
+  lookMode: 'lock',
   start: () => set({ started: true }),
   setWalking: (walking) => set({ walking }),
   setNearby: (nearbyPaintingId) => set((s) => (s.nearbyPaintingId === nearbyPaintingId ? s : { nearbyPaintingId })),
   focus: (focusedPaintingId) => set({ focusedPaintingId, walking: false }),
-  unfocus: () => set({ focusedPaintingId: null }),
+  // In drag mode the visitor can walk again at once; in lock mode a click resumes.
+  unfocus: () => set((s) => ({ focusedPaintingId: null, walking: s.lookMode === 'drag' })),
   setRoom: (currentRoomId) => set((s) => (s.currentRoomId === currentRoomId ? s : { currentRoomId })),
   setQuality: (quality) => set({ quality }),
   toggleMuted: () => set((s) => ({ muted: !s.muted })),
+  setLookMode: (lookMode) => set({ lookMode }),
 }));

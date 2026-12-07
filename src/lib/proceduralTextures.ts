@@ -137,7 +137,7 @@ export function marble(base: string, vein: string, seed = 11): { map: THREE.Text
         (i, x, y) => {
           const t = (x + y * 0.6) / size;
           const s = Math.abs(Math.sin((t * 3 + warp[i] * 4.5) * Math.PI));
-          const v = Math.pow(1 - s, 9) * 0.85 + Math.pow(1 - s, 40) * 0.15;
+          const v = Math.pow(1 - s, 22) * 0.45 + Math.pow(1 - s, 120) * 0.35;
           const shade = 0.96 + (cloud[i] - 0.5) * 0.1;
           return [lerp(br * shade, vr, v), lerp(bg * shade, vg, v), lerp(bb * shade, vb, v)];
         },
@@ -167,7 +167,7 @@ export function woodPlanks(base: string, seed = 21, planks = 6): { map: THREE.Te
       const plankW = size / planks;
       return toTexture(
         size,
-        (i, x, y) => {
+        (_i, x, y) => {
           const p = Math.floor(x / plankW);
           const u = (x % plankW) / plankW;
           const yy = (y + plankShift[p] * size) % size;

@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
-    "fetch-paintings": "node scripts/fetch-paintings.mjs"
+    "fetch-paintings": "node scripts/fetch-paintings.mjs",
+    "shots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

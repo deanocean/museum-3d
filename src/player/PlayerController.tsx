@@ -1,0 +1,342 @@
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useRef } from 'react';
+import * as THREE from 'three';
+import { ambience } from '../audio/ambience';
+import { useMuseum } from '../state/store';
+import { SPAWN } from '../world/layout';
+import { roomAt, WORLD, type PlacedPainting } from '../world/world';
+import { resolveCollisions } from './collision';
+import { focusView } from './focusPose';
+
+const EYE_HEIGHT = 1.65;
+const BODY_RADIUS = 0.32;
+const WALK_SPEED = 1.45;
+const RUN_SPEED = 2.9;
+const LOOK_SENSITIVITY = 0.0022;
+const DRAG_SENSITIVITY = 0.0042;
+const STRIDE = 0.72;
+const MAX_PITCH = 1.25;
+
+const paintingById = new Map(WORLD.paintings.map((p) => [p.painting.id, p]));
+
+/**
+ * First-person walking and the close-up "focus" view of a painting.
+ *
+ * Look: pointer lock when the browser allows it, otherwise drag-to-look.
+ * Move: WASD / arrow keys, Shift to walk faster.
+ * Focus: E or click near a painting; wheel zooms, drag pans, Esc returns.
+ */
+export function PlayerController() {
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const gl = useThree((s) => s.gl);
+  const size = useThree((s) => s.size);
+  const scene = useThree((s) => s.scene);
+
+  const pos = useRef<[number, number]>([SPAWN.position[0], SPAWN.position[1]]);
+  const yaw = useRef(SPAWN.yaw);
+  const pitch = useRef(-0.04);
+  const vel = useRef(new THREE.Vector2());
+  const keys = useRef(new Set<string>());
+  const lookMode = useRef<'lock' | 'drag'>('lock');
+  const stride = useRef(0);
+  const bob = useRef(0);
+
+  // Focus state lives in refs; the store only holds which painting is focused.
+  const focus = useRef({ zoom: 1, pan: { x: 0, y: 0 }, blend: 0 });
+  const camPos = useRef(new THREE.Vector3());
+  const camQuat = useRef(new THREE.Quaternion());
+
+  useEffect(() => {
+    camera.rotation.order = 'YXZ';
+    camera.position.set(pos.current[0], EYE_HEIGHT, pos.current[1]);
+  }, [camera]);
+
+  // Review hook for scripts/screenshots.mjs: only with ?debug in the URL.
+  useEffect(() => {
+    if (!new URLSearchParams(location.search).has('debug')) return;
+    const api = {
+      teleport(x: number, z: number, yawRad = 0, pitchRad = 0) {
+        pos.current = [x, z];
+        yaw.current = yawRad;
+        pitch.current = pitchRad;
+        vel.current.set(0, 0);
+        const s = useMuseum.getState();
+        s.start();
+        s.unfocus();
+        s.setWalking(true);
+      },
+      focus(id: string, zoom = 1) {
+        focus.current.zoom = zoom;
+        focus.current.pan = { x: 0, y: 0 };
+        focus.current.blend = 1;
+        useMuseum.getState().focus(id);
+      },
+    };
+    (window as unknown as { __museum: typeof api }).__museum = api;
+  }, []);
+
+  // ---- input -------------------------------------------------------------
+  useEffect(() => {
+    const canvas = gl.domElement;
+    const state = useMuseum.getState;
+
+    const tryFocusNearby = () => {
+      const id = state().nearbyPaintingId;
+      if (!id) return false;
+      enterFocus(id);
+      return true;
+    };
+
+    const enterFocus = (id: string) => {
+      focus.current.zoom = 1;
+      focus.current.pan = { x: 0, y: 0 };
+      if (document.pointerLockElement) document.exitPointerLock();
+      state().focus(id);
+    };
+
+    // Call only from a click. Browsers also refuse briefly after Esc, so one
+    // failure is forgiven; a second in a row means the page may not lock the
+    // pointer (e.g. a sandboxed frame) and we fall back to drag-to-look.
+    let lockFailures = 0;
+    const requestLock = async () => {
+      if (lookMode.current === 'drag') {
+        state().setWalking(true);
+        return;
+      }
+      try {
+        await canvas.requestPointerLock();
+        lockFailures = 0;
+      } catch {
+        lockFailures += 1;
+        if (lockFailures >= 2) {
+          lookMode.current = 'drag';
+          state().setLookMode('drag');
+          state().setWalking(true);
+        }
+      }
+    };
+
+    const onLockChange = () => {
+      const locked = document.pointerLockElement === canvas;
+      if (lookMode.current === 'lock') state().setWalking(locked);
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const s = state();
+      if (!s.started) return;
+      if (s.focusedPaintingId) {
+        // Pointer lock can only be re-acquired from a click, so after leaving
+        // focus the visitor clicks once to resume (the UI says so).
+        if (e.code === 'Escape' || e.code === 'KeyE' || e.code === 'KeyQ') s.unfocus();
+        return;
+      }
+      keys.current.add(e.code);
+      if (e.code === 'KeyE') tryFocusNearby();
+    };
+    const onKeyUp = (e: KeyboardEvent) => keys.current.delete(e.code);
+    const onBlur = () => keys.current.clear();
+
+    const onMouseMove = (e: MouseEvent) => {
+      if (document.pointerLockElement !== canvas) return;
+      yaw.current -= e.movementX * LOOK_SENSITIVITY;
+      pitch.current = THREE.MathUtils.clamp(pitch.current - e.movementY * LOOK_SENSITIVITY, -MAX_PITCH, MAX_PITCH);
+    };
+
+    // Drag: look around (drag mode) or pan the canvas (focus mode).
+    let drag: { x: number; y: number; moved: number } | null = null;
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      drag = { x: e.clientX, y: e.clientY, moved: 0 };
+      canvas.setPointerCapture(e.pointerId);
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      drag.moved += Math.abs(dx) + Math.abs(dy);
+      const s = state();
+      if (s.focusedPaintingId) {
+        const p = paintingById.get(s.focusedPaintingId)!;
+        const view = focusView(p, camera, size, focus.current.zoom);
+        const metresPerPx = (2 * view.distance * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / focus.current.zoom / size.height;
+        const pan = focus.current.pan;
+        pan.x = THREE.MathUtils.clamp(pan.x - dx * metresPerPx, -p.widthM / 2, p.widthM / 2);
+        pan.y = THREE.MathUtils.clamp(pan.y + dy * metresPerPx, -p.heightM / 2, p.heightM / 2);
+      } else if (lookMode.current === 'drag' && s.walking) {
+        yaw.current += dx * DRAG_SENSITIVITY;
+        pitch.current = THREE.MathUtils.clamp(pitch.current + dy * DRAG_SENSITIVITY, -MAX_PITCH, MAX_PITCH);
+      }
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      const wasClick = drag && drag.moved < 6;
+      drag = null;
+      if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+      if (!wasClick) return;
+      const s = state();
+      if (!s.started || s.focusedPaintingId) return;
+      if (lookMode.current === 'lock' && document.pointerLockElement !== canvas) {
+        void requestLock();
+        return;
+      }
+      if (lookMode.current === 'drag' && !s.walking) {
+        s.setWalking(true);
+        return;
+      }
+      if (tryFocusNearby()) return;
+      if (lookMode.current === 'drag') {
+        const id = pickPainting(e, canvas, camera, scene);
+        if (id) enterFocus(id);
+      }
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (!state().focusedPaintingId) return;
+      e.preventDefault();
+      const f = focus.current;
+      f.zoom = THREE.MathUtils.clamp(f.zoom * Math.exp(-e.deltaY * 0.0015), 1, 6);
+      if (f.zoom === 1) f.pan = { x: 0, y: 0 };
+    };
+
+    // Start button and "resume" clicks in the UI ask for pointer lock through this event.
+    const onRequestLook = () => void requestLock();
+
+    document.addEventListener('pointerlockchange', onLockChange);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('mousemove', onMouseMove);
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('museum:request-look', onRequestLook);
+    return () => {
+      document.removeEventListener('pointerlockchange', onLockChange);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('mousemove', onMouseMove);
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('wheel', onWheel);
+      window.removeEventListener('museum:request-look', onRequestLook);
+    };
+  }, [gl, camera, size, scene]);
+
+  // ---- per frame ---------------------------------------------------------
+  useFrame((_, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
+    const s = useMuseum.getState();
+    const focused = s.focusedPaintingId ? paintingById.get(s.focusedPaintingId) : undefined;
+
+    // Walking (only when not focused).
+    if (!focused && s.walking) {
+      const k = keys.current;
+      const fwd = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
+      const strafe = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
+      const speed = k.has('ShiftLeft') || k.has('ShiftRight') ? RUN_SPEED : WALK_SPEED;
+      const len = Math.hypot(fwd, strafe) || 1;
+      const sinY = Math.sin(yaw.current);
+      const cosY = Math.cos(yaw.current);
+      // Forward is −z rotated by yaw; right is +x rotated by yaw.
+      const tx = ((-sinY * fwd + cosY * strafe) / len) * speed * (fwd || strafe ? 1 : 0);
+      const tz = ((-cosY * fwd - sinY * strafe) / len) * speed * (fwd || strafe ? 1 : 0);
+      const ease = 1 - Math.exp(-dt * 9);
+      vel.current.x += (tx - vel.current.x) * ease;
+      vel.current.y += (tz - vel.current.y) * ease;
+    } else {
+      vel.current.multiplyScalar(Math.exp(-dt * 12));
+    }
+
+    const before: [number, number] = [pos.current[0], pos.current[1]];
+    pos.current[0] += vel.current.x * dt;
+    pos.current[1] += vel.current.y * dt;
+    resolveCollisions(pos.current, BODY_RADIUS, WORLD.colliders);
+    const moved = Math.hypot(pos.current[0] - before[0], pos.current[1] - before[1]);
+
+    // Footsteps and a very slight head bob.
+    const room = roomAt(pos.current);
+    stride.current += moved;
+    if (stride.current > STRIDE) {
+      stride.current = 0;
+      ambience.footstep(room?.def.theme ?? 'passage', vel.current.length() / RUN_SPEED);
+    }
+    const speedNorm = Math.min(1, vel.current.length() / WALK_SPEED);
+    bob.current += moved * 8.7;
+    const bobY = Math.sin(bob.current) * 0.012 * speedNorm;
+
+    if (room) s.setRoom(room.def.id);
+
+    // Walking camera pose.
+    const walkPos = camPos.current.set(pos.current[0], EYE_HEIGHT + bobY, pos.current[1]);
+    const walkQuat = camQuat.current.setFromEuler(new THREE.Euler(pitch.current, yaw.current, 0, 'YXZ'));
+
+    // Blend toward the focus view, so entering and leaving glide.
+    const f = focus.current;
+    f.blend += ((focused ? 1 : 0) - f.blend) * (1 - Math.exp(-dt * 4.5));
+    if (focused || f.blend > 0.001) {
+      const p = focused ?? lastFocused.current;
+      if (p) {
+        if (focused) lastFocused.current = focused;
+        const view = focusView(p, camera, size, f.zoom, f.pan);
+        const look = new THREE.Matrix4().lookAt(view.position, view.target, camera.up);
+        const focusQuat = new THREE.Quaternion().setFromRotationMatrix(look);
+        const t = smoothstep(f.blend);
+        camera.position.lerpVectors(walkPos, view.position, t);
+        camera.quaternion.slerpQuaternions(walkQuat, focusQuat, t);
+      }
+    } else {
+      camera.position.copy(walkPos);
+      camera.quaternion.copy(walkQuat);
+      lastFocused.current = undefined;
+    }
+
+    // Which painting is in front of the visitor.
+    if (!focused) s.setNearby(findNearby(pos.current, yaw.current));
+  });
+
+  const lastFocused = useRef<PlacedPainting | undefined>(undefined);
+  return null;
+}
+
+const smoothstep = (t: number) => t * t * (3 - 2 * t);
+
+function findNearby(pos: [number, number], yaw: number): string | null {
+  const fx = -Math.sin(yaw);
+  const fz = -Math.cos(yaw);
+  let best: { id: string; d: number } | null = null;
+  for (const p of WORLD.paintings) {
+    const vx = pos[0] - p.position[0];
+    const vz = pos[1] - p.position[2];
+    const along = vx * p.normal[0] + vz * p.normal[1];
+    if (along < 0.3 || along > 3.4) continue;
+    const rx = Math.cos(p.rotationY);
+    const rz = -Math.sin(p.rotationY);
+    const lateral = Math.abs(vx * rx + vz * rz);
+    if (lateral > p.widthM / 2 + 0.9) continue;
+    const facing = -(fx * p.normal[0] + fz * p.normal[1]);
+    if (facing < 0.55) continue;
+    const d = along + lateral * 0.5;
+    if (!best || d < best.d) best = { id: p.painting.id, d };
+  }
+  return best?.id ?? null;
+}
+
+const raycaster = new THREE.Raycaster();
+
+function pickPainting(e: PointerEvent, canvas: HTMLCanvasElement, camera: THREE.Camera, scene: THREE.Scene): string | null {
+  const rect = canvas.getBoundingClientRect();
+  const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  raycaster.far = 6;
+  for (const hit of raycaster.intersectObjects(scene.children, true)) {
+    const id = hit.object.userData.paintingId as string | undefined;
+    if (id) return id;
+    // Stop at the first solid surface that is not a painting.
+    if ((hit.object as THREE.Mesh).isMesh && hit.distance > 0.1) return null;
+  }
+  return null;
+}

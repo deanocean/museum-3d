@@ -1,0 +1,174 @@
+import { useEffect, useState } from 'react';
+import { ambience } from '../audio/ambience';
+import { getPainting } from '../content/paintings';
+import { getRoom } from '../content/rooms';
+import { SITE } from '../content/site';
+import { useMuseum, type Quality } from '../state/store';
+import { InfoCard } from './InfoCard';
+
+/** Everything drawn over the 3D view. */
+export function Overlay() {
+  const started = useMuseum((s) => s.started);
+  const walking = useMuseum((s) => s.walking);
+  const focused = useMuseum((s) => s.focusedPaintingId);
+
+  return (
+    <div className="overlay">
+      {!started && <StartScreen />}
+      {started && !walking && !focused && <PauseScreen />}
+      {started && walking && !focused && <WalkingHud />}
+      {started && <RoomToast />}
+      {started && <SoundToggle />}
+      {focused && <InfoCard paintingId={focused} />}
+    </div>
+  );
+}
+
+const requestLook = () => window.dispatchEvent(new Event('museum:request-look'));
+
+const CONTROLS: [string, string][] = [
+  ['W A S D', '走動'],
+  ['滑鼠', '環顧四周'],
+  ['Shift', '加快腳步'],
+  ['E 或點擊', '細看畫作'],
+  ['Esc', '暫停／返回'],
+];
+
+function Controls({ lookMode }: { lookMode: 'lock' | 'drag' }) {
+  const rows = lookMode === 'drag' ? CONTROLS.map(([k, v]): [string, string] => (k === '滑鼠' ? ['按住拖曳', v] : [k, v])) : CONTROLS;
+  return (
+    <dl className="controls">
+      {rows.map(([k, v]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function QualityPicker() {
+  const quality = useMuseum((s) => s.quality);
+  const setQuality = useMuseum((s) => s.setQuality);
+  const options: [Quality, string][] = [
+    ['high', '高畫質'],
+    ['medium', '流暢優先'],
+  ];
+  return (
+    <div className="quality" role="radiogroup" aria-label="畫質">
+      {options.map(([q, label]) => (
+        <button key={q} role="radio" aria-checked={quality === q} className={quality === q ? 'on' : ''} onClick={() => setQuality(q)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function StartScreen() {
+  const start = useMuseum((s) => s.start);
+  const enter = () => {
+    ambience.start();
+    start();
+    requestLook();
+  };
+  return (
+    <div className="screen start">
+      <div className="panel">
+        <p className="eyebrow">線上展館</p>
+        <h1>{SITE.name}</h1>
+        <p className="tagline">{SITE.tagline}</p>
+        <p className="lede">
+          從灑滿天光的圓形大廳出發，走進第一間陳列室「夜之廳」：在星空穹頂與一池靜水之間，與梵谷、惠斯勒、弗里德里希筆下的夜晚相遇。
+        </p>
+        <Controls lookMode="lock" />
+        <div className="actions">
+          <button className="primary" onClick={enter} autoFocus>
+            進入美術館
+          </button>
+          <QualityPicker />
+        </div>
+        <p className="fine">建議使用桌上型電腦或筆電，並開啟聲音。</p>
+      </div>
+    </div>
+  );
+}
+
+function PauseScreen() {
+  const lookMode = useMuseum((s) => s.lookMode);
+  return (
+    <div className="screen pause" onClick={requestLook}>
+      <div className="panel small" onClick={(e) => e.stopPropagation()}>
+        <h2>已暫停</h2>
+        <Controls lookMode={lookMode} />
+        <div className="actions">
+          <button className="primary" onClick={requestLook}>
+            繼續參觀
+          </button>
+          <QualityPicker />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function WalkingHud() {
+  const nearbyId = useMuseum((s) => s.nearbyPaintingId);
+  const lookMode = useMuseum((s) => s.lookMode);
+  const nearby = nearbyId ? getPainting(nearbyId) : null;
+  return (
+    <>
+      {lookMode === 'lock' && <div className={`reticle ${nearby ? 'active' : ''}`} />}
+      <div className={`nearby ${nearby ? 'show' : ''}`} aria-live="polite">
+        {nearby && (
+          <>
+            <span className="nearby-title">{nearby.title.zh}</span>
+            <span className="nearby-meta">
+              {nearby.artist.zh}・{nearby.year}
+            </span>
+            <span className="nearby-hint">按 E 或點擊細看</span>
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Room name fades in for a few seconds whenever the visitor enters a room. */
+function RoomToast() {
+  const roomId = useMuseum((s) => s.currentRoomId);
+  const [shown, setShown] = useState<string | null>(null);
+  useEffect(() => {
+    if (!roomId) return;
+    setShown(roomId);
+    const t = setTimeout(() => setShown(null), 4200);
+    return () => clearTimeout(t);
+  }, [roomId]);
+  const room = roomId ? getRoom(roomId) : null;
+  return (
+    <div className={`room-toast ${shown && room ? 'show' : ''}`}>
+      {room && (
+        <>
+          <span className="room-name">{room.name.zh}</span>
+          <span className="room-sub">{room.subtitle.zh}</span>
+        </>
+      )}
+    </div>
+  );
+}
+
+function SoundToggle() {
+  const muted = useMuseum((s) => s.muted);
+  const toggle = useMuseum((s) => s.toggleMuted);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.code === 'KeyM' && toggle();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [toggle]);
+  return (
+    <button className="sound" onClick={toggle} aria-pressed={!muted} title="聲音（M）">
+      {muted ? '聲音：關' : '聲音：開'}
+    </button>
+  );
+}

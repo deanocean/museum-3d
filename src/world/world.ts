@@ -120,6 +120,11 @@ function roomColliders(room: PlacedRoom): Segment[] {
       });
     }
   }
+  for (const { outline } of room.def.blocked ?? []) {
+    outline.forEach((p, i) => {
+      segments.push({ a: toWorld(p, room.placement), b: toWorld(outline[(i + 1) % outline.length], room.placement) });
+    });
+  }
   return segments;
 }
 

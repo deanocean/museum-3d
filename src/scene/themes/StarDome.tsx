@@ -1,0 +1,152 @@
+import { useFrame } from '@react-three/fiber';
+import { useMemo } from 'react';
+import * as THREE from 'three';
+import { useMuseum } from '../../state/store';
+
+const vertexShader = /* glsl */ `
+  varying vec3 vDir;
+  void main() {
+    vDir = normalize(position);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+/**
+ * Night sky on the inside of a hemisphere: three layers of stars that twinkle,
+ * a faint milky band, and a horizon glow. uSwirl (0..1) folds the sky into the
+ * rolling eddies of The Starry Night.
+ */
+const fragmentShader = /* glsl */ `
+  uniform float uTime;
+  uniform float uSwirl;
+  varying vec3 vDir;
+
+  float hash13(vec3 p) {
+    p = fract(p * 0.1031);
+    p += dot(p, p.zyx + 31.32);
+    return fract((p.x + p.y) * p.z);
+  }
+
+  float noise(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float n000 = hash13(i);
+    float n100 = hash13(i + vec3(1, 0, 0));
+    float n010 = hash13(i + vec3(0, 1, 0));
+    float n110 = hash13(i + vec3(1, 1, 0));
+    float n001 = hash13(i + vec3(0, 0, 1));
+    float n101 = hash13(i + vec3(1, 0, 1));
+    float n011 = hash13(i + vec3(0, 1, 1));
+    float n111 = hash13(i + vec3(1, 1, 1));
+    return mix(mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
+               mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y), f.z);
+  }
+
+  float fbm(vec3 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 5; i++) {
+      v += a * noise(p);
+      p *= 2.03;
+      a *= 0.5;
+    }
+    return v;
+  }
+
+  // One layer of point stars: a jittered star per grid cell, most cells empty.
+  vec3 stars(vec3 dir, float scale, float density, float seed) {
+    vec3 p = dir * scale;
+    vec3 cell = floor(p);
+    vec3 local = fract(p) - 0.5;
+    float h = hash13(cell + seed);
+    if (h > density) return vec3(0.0);
+    vec3 jitter = vec3(hash13(cell + seed + 1.7), hash13(cell + seed + 4.1), hash13(cell + seed + 9.3)) - 0.5;
+    float d = length(local - jitter * 0.7);
+    float size = mix(0.035, 0.11, pow(hash13(cell + seed + 2.9), 6.0));
+    float core = smoothstep(size, 0.0, d);
+    float halo = smoothstep(size * 4.0, 0.0, d) * 0.18;
+    float twinkle = 0.75 + 0.25 * sin(uTime * (1.0 + h * 5.0) + h * 40.0);
+    float temp = hash13(cell + seed + 7.7);
+    vec3 tint = mix(vec3(0.75, 0.85, 1.25), vec3(1.25, 1.0, 0.7), temp);
+    return tint * (core * 2.6 + halo) * twinkle;
+  }
+
+  void main() {
+    vec3 dir = normalize(vDir);
+    float alt = clamp(dir.y, 0.0, 1.0);
+
+    // Swirl: twist the sky around a few centres, like brush strokes.
+    vec3 sdir = dir;
+    if (uSwirl > 0.001) {
+      float t = uTime * 0.05;
+      float flow = fbm(dir * 2.2 + vec3(t, 0.0, -t));
+      float ang = (flow - 0.5) * 6.2832 * 0.9 * uSwirl;
+      float c = cos(ang), s = sin(ang);
+      sdir = normalize(vec3(c * dir.x - s * dir.z, dir.y, s * dir.x + c * dir.z));
+    }
+
+    vec3 zenith = vec3(0.006, 0.010, 0.030);
+    vec3 horizon = vec3(0.030, 0.050, 0.120);
+    vec3 col = mix(horizon, zenith, pow(alt, 0.6));
+
+    // Milky band across the dome.
+    float band = exp(-pow(dot(sdir, normalize(vec3(0.35, 0.25, 1.0))) * 3.2, 2.0));
+    float dust = fbm(sdir * 6.0);
+    col += vec3(0.05, 0.07, 0.13) * band * (0.5 + dust);
+
+    // Van Gogh strokes: bright banded eddies that only appear with uSwirl.
+    if (uSwirl > 0.001) {
+      float eddy = fbm(sdir * 3.5 + vec3(0.0, uTime * 0.03, 0.0));
+      float strokes = 0.5 + 0.5 * sin(eddy * 38.0 + dot(sdir, vec3(4.0, 1.0, 3.0)));
+      vec3 swirlCol = mix(vec3(0.10, 0.20, 0.55), vec3(0.85, 0.80, 0.45), smoothstep(0.62, 0.95, strokes * eddy * 1.6));
+      col = mix(col, swirlCol * (0.25 + strokes * 0.35), uSwirl * 0.75);
+    }
+
+    col += stars(sdir, 60.0, 0.35, 0.0);
+    col += stars(sdir, 140.0, 0.22, 17.0) * 0.7;
+    col += stars(sdir, 320.0, 0.16, 41.0) * 0.45;
+
+    // Fade toward the rim where the dome meets the walls.
+    col *= smoothstep(0.0, 0.12, alt) * 0.85 + 0.15;
+    gl_FragColor = vec4(col, 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+
+interface StarDomeProps {
+  radius: number;
+  /** Height of the dome's base ring. */
+  baseY: number;
+  /** Painting whose close-up view makes the sky swirl. */
+  swirlPaintingId?: string;
+}
+
+export function StarDome({ radius, baseY, swirlPaintingId }: StarDomeProps) {
+  const material = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader,
+        fragmentShader,
+        uniforms: { uTime: { value: 0 }, uSwirl: { value: 0 } },
+        side: THREE.BackSide,
+        depthWrite: false,
+      }),
+    [],
+  );
+
+  useFrame((_, delta) => {
+    material.uniforms.uTime.value += delta;
+    const { focusedPaintingId, nearbyPaintingId } = useMuseum.getState();
+    const active = swirlPaintingId && (focusedPaintingId === swirlPaintingId || nearbyPaintingId === swirlPaintingId);
+    const target = active ? 1 : 0;
+    const u = material.uniforms.uSwirl;
+    u.value += (target - u.value) * Math.min(1, delta * (active ? 0.35 : 0.8));
+  });
+
+  return (
+    <mesh position-y={baseY} material={material} renderOrder={-1}>
+      <sphereGeometry args={[radius, 96, 48, 0, Math.PI * 2, 0, Math.PI / 2]} />
+    </mesh>
+  );
+}

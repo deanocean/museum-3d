@@ -18,6 +18,22 @@ export function rectangle(width: number, depth: number): Vec2[] {
   ];
 }
 
+/** Moves an outline by (dx, dz). */
+export function offsetRect(outline: readonly Vec2[], dx: number, dz: number): Vec2[] {
+  return outline.map(([x, z]) => [x + dx, z + dz]);
+}
+
+/** Centre and size of an axis-aligned outline. */
+export function bounds(outline: readonly Vec2[]) {
+  const xs = outline.map((p) => p[0]);
+  const zs = outline.map((p) => p[1]);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minZ = Math.min(...zs);
+  const maxZ = Math.max(...zs);
+  return { minX, maxX, minZ, maxZ, cx: (minX + maxX) / 2, cz: (minZ + maxZ) / 2, w: maxX - minX, d: maxZ - minZ };
+}
+
 /**
  * Regular polygon with a flat wall facing north. Wall 0 is north and the rest
  * follow clockwise (for 8 sides: N, NE, E, SE, S, SW, W, NW).
