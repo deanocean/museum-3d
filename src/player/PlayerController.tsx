@@ -1,7 +1,8 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { ambience } from '../audio/ambience';
+import { THEMES } from '../scene/themes';
 import { useMuseum } from '../state/store';
 import { SPAWN } from '../world/layout';
 import { roomAt, WORLD, type PlacedPainting } from '../world/world';
@@ -29,8 +30,11 @@ const paintingById = new Map(WORLD.paintings.map((p) => [p.painting.id, p]));
 export function PlayerController() {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const gl = useThree((s) => s.gl);
-  const size = useThree((s) => s.size);
   const scene = useThree((s) => s.scene);
+  // Read the canvas size when needed rather than subscribing, so a resize does
+  // not tear down and rebind every input listener.
+  const getThree = useThree((s) => s.get);
+  const getSize = useCallback(() => getThree().size, [getThree]);
 
   const pos = useRef<[number, number]>([SPAWN.position[0], SPAWN.position[1]]);
   const yaw = useRef(SPAWN.yaw);
@@ -94,26 +98,35 @@ export function PlayerController() {
       state().focus(id);
     };
 
-    // Call only from a click. Browsers also refuse briefly after Esc, so one
-    // failure is forgiven; a second in a row means the page may not lock the
-    // pointer (e.g. a sandboxed frame) and we fall back to drag-to-look.
-    let lockFailures = 0;
-    const requestLock = async () => {
-      if (lookMode.current === 'drag') {
+    // Call only from a click. Chrome refuses for about a second after Esc, so
+    // failures count only when spaced out; two such failures mean the page may
+    // not lock the pointer at all (a sandboxed frame) and we fall back to
+    // drag-to-look. Lock mode is still tried again on later clicks.
+    let lastFailure = 0;
+    let spacedFailures = 0;
+    const onLockFailed = () => {
+      const now = performance.now();
+      if (now - lastFailure > 1500) spacedFailures += 1;
+      lastFailure = now;
+      if (spacedFailures >= 2 && lookMode.current === 'lock') {
+        lookMode.current = 'drag';
+        state().setLookMode('drag');
         state().setWalking(true);
-        return;
       }
+    };
+    const requestLock = async () => {
       try {
+        // Older browsers return undefined instead of a promise; pointerlockerror covers them.
         await canvas.requestPointerLock();
-        lockFailures = 0;
-      } catch {
-        lockFailures += 1;
-        if (lockFailures >= 2) {
-          lookMode.current = 'drag';
-          state().setLookMode('drag');
-          state().setWalking(true);
+        spacedFailures = 0;
+        if (lookMode.current === 'drag') {
+          lookMode.current = 'lock';
+          state().setLookMode('lock');
         }
+      } catch {
+        onLockFailed();
       }
+      if (lookMode.current === 'drag') state().setWalking(true);
     };
 
     const onLockChange = () => {
@@ -123,15 +136,20 @@ export function PlayerController() {
 
     const onKeyDown = (e: KeyboardEvent) => {
       const s = state();
-      if (!s.started) return;
+      if (!s.started || e.repeat) return;
       if (s.focusedPaintingId) {
         // Pointer lock can only be re-acquired from a click, so after leaving
         // focus the visitor clicks once to resume (the UI says so).
         if (e.code === 'Escape' || e.code === 'KeyE' || e.code === 'KeyQ') s.unfocus();
         return;
       }
+      // In drag mode the browser does not use Esc, so it pauses here.
+      if (e.code === 'Escape' && lookMode.current === 'drag') {
+        s.setWalking(false);
+        return;
+      }
       keys.current.add(e.code);
-      if (e.code === 'KeyE') tryFocusNearby();
+      if (e.code === 'KeyE' && s.walking) tryFocusNearby();
     };
     const onKeyUp = (e: KeyboardEvent) => keys.current.delete(e.code);
     const onBlur = () => keys.current.clear();
@@ -159,6 +177,7 @@ export function PlayerController() {
       const s = state();
       if (s.focusedPaintingId) {
         const p = paintingById.get(s.focusedPaintingId)!;
+        const size = getSize();
         const view = focusView(p, camera, size, focus.current.zoom);
         const metresPerPx = (2 * view.distance * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / focus.current.zoom / size.height;
         const pan = focus.current.pan;
@@ -203,6 +222,7 @@ export function PlayerController() {
     const onRequestLook = () => void requestLock();
 
     document.addEventListener('pointerlockchange', onLockChange);
+    document.addEventListener('pointerlockerror', onLockFailed);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
@@ -214,6 +234,7 @@ export function PlayerController() {
     window.addEventListener('museum:request-look', onRequestLook);
     return () => {
       document.removeEventListener('pointerlockchange', onLockChange);
+      document.removeEventListener('pointerlockerror', onLockFailed);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
@@ -224,7 +245,7 @@ export function PlayerController() {
       canvas.removeEventListener('wheel', onWheel);
       window.removeEventListener('museum:request-look', onRequestLook);
     };
-  }, [gl, camera, size, scene]);
+  }, [gl, camera, scene, getSize]);
 
   // ---- per frame ---------------------------------------------------------
   useFrame((_, rawDelta) => {
@@ -262,7 +283,7 @@ export function PlayerController() {
     stride.current += moved;
     if (stride.current > STRIDE) {
       stride.current = 0;
-      ambience.footstep(room?.def.theme ?? 'passage', vel.current.length() / RUN_SPEED);
+      ambience.footstep(room ? THEMES[room.def.theme].footsteps : 'stone', vel.current.length() / RUN_SPEED);
     }
     const speedNorm = Math.min(1, vel.current.length() / WALK_SPEED);
     bob.current += moved * 8.7;
@@ -272,7 +293,7 @@ export function PlayerController() {
 
     // Walking camera pose.
     const walkPos = camPos.current.set(pos.current[0], EYE_HEIGHT + bobY, pos.current[1]);
-    const walkQuat = camQuat.current.setFromEuler(new THREE.Euler(pitch.current, yaw.current, 0, 'YXZ'));
+    const walkQuat = camQuat.current.setFromEuler(scratch.euler.set(pitch.current, yaw.current, 0, 'YXZ'));
 
     // Blend toward the focus view, so entering and leaving glide.
     const f = focus.current;
@@ -281,9 +302,9 @@ export function PlayerController() {
       const p = focused ?? lastFocused.current;
       if (p) {
         if (focused) lastFocused.current = focused;
-        const view = focusView(p, camera, size, f.zoom, f.pan);
-        const look = new THREE.Matrix4().lookAt(view.position, view.target, camera.up);
-        const focusQuat = new THREE.Quaternion().setFromRotationMatrix(look);
+        const view = focusView(p, camera, getSize(), f.zoom, f.pan);
+        const look = scratch.matrix.lookAt(view.position, view.target, camera.up);
+        const focusQuat = scratch.quat.setFromRotationMatrix(look);
         const t = smoothstep(f.blend);
         camera.position.lerpVectors(walkPos, view.position, t);
         camera.quaternion.slerpQuaternions(walkQuat, focusQuat, t);
@@ -303,6 +324,7 @@ export function PlayerController() {
 }
 
 const smoothstep = (t: number) => t * t * (3 - 2 * t);
+const scratch = { euler: new THREE.Euler(), matrix: new THREE.Matrix4(), quat: new THREE.Quaternion() };
 
 function findNearby(pos: [number, number], yaw: number): string | null {
   const fx = -Math.sin(yaw);

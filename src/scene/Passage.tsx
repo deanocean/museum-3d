@@ -1,25 +1,43 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { plaster } from '../lib/proceduralTextures';
+import { plaster, wrapText } from '../lib/proceduralTextures';
 import { metricPlane } from '../lib/uvPlane';
 import type { Passage as PassageData } from '../world/world';
+import { THEMES } from './themes';
+
+const SERIF = '"Noto Serif TC", "Songti TC", "PMingLiU", serif';
+const SANS = '"Noto Sans TC", "PingFang TC", sans-serif';
 
 /**
- * A short vaulted-free corridor between two doorways: dim plaster walls and a
- * dark stone floor, so stepping through reads as a threshold between worlds.
+ * A short corridor between two doorways, dressed in the colours of the gallery
+ * it leads into: a threshold where the eye adjusts, with the gallery's title
+ * and introduction on the wall.
  */
 export function Passage({ passage }: { passage: PassageData }) {
-  const { a, b, width, height, length, rotationY } = passage;
+  const { a, b, width, height, length, rotationY, leadsTo } = passage;
+  const look = THEMES[leadsTo.def.theme].passage;
   const mats = useMemo(() => {
-    const t = plaster('#b3a998', 5, 0.08);
+    const t = plaster(look.wall, 5, 0.08);
     return {
       wall: new THREE.MeshStandardMaterial({ map: t.map, roughnessMap: t.roughness, roughness: 1 }),
-      floor: new THREE.MeshStandardMaterial({ color: '#2a2622', roughness: 0.45 }),
+      floor: new THREE.MeshStandardMaterial({ color: look.floor, roughness: 0.45 }),
     };
-  }, []);
+  }, [look]);
   const side = useMemo(() => metricPlane(length, height, 2.5), [length, height]);
   const cap = useMemo(() => metricPlane(width, length, 2.5), [width, length]);
+  const intro = useMemo(() => introTexture(leadsTo.def.name.zh, leadsTo.def.subtitle.zh, leadsTo.def.intro), [leadsTo]);
+  useEffect(
+    () => () => {
+      mats.wall.dispose();
+      mats.floor.dispose();
+      side.dispose();
+      cap.dispose();
+      intro.dispose();
+    },
+    [mats, side, cap, intro],
+  );
   const mid: [number, number, number] = [(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2];
+  const panelW = Math.min(length - 0.6, 2.2);
 
   return (
     <group position={mid} rotation-y={rotationY}>
@@ -28,7 +46,37 @@ export function Passage({ passage }: { passage: PassageData }) {
       <mesh geometry={cap} material={mats.wall} position-y={height} rotation-x={Math.PI / 2} />
       <mesh geometry={side} material={mats.wall} position={[width / 2, height / 2, 0]} rotation-y={-Math.PI / 2} receiveShadow />
       <mesh geometry={side} material={mats.wall} position={[-width / 2, height / 2, 0]} rotation-y={Math.PI / 2} receiveShadow />
-      <pointLight position={[0, height - 0.35, 0]} color="#ffe2c0" intensity={9} distance={7} decay={2} />
+      {/* Gallery title and introduction in white lettering on the side wall. */}
+      <mesh position={[width / 2 - 0.002, 1.6, 0]} rotation-y={-Math.PI / 2}>
+        <planeGeometry args={[panelW, panelW * 0.62]} />
+        <meshBasicMaterial map={intro} transparent toneMapped={false} />
+      </mesh>
+      {/* Warm wash along the floor from a slot in the ceiling. */}
+      <pointLight position={[0, height - 0.3, 0]} color={look.light} intensity={7} distance={length + 2} decay={2} />
     </group>
   );
+}
+
+function introTexture(title: string, subtitle: string, body?: string): THREE.CanvasTexture {
+  const W = 1100;
+  const H = 682;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = 'rgba(240,234,222,0.92)';
+  ctx.font = `600 64px ${SERIF}`;
+  ctx.fillText(title, 40, 110);
+  ctx.fillStyle = 'rgba(214,190,140,0.95)';
+  ctx.font = `40px ${SERIF}`;
+  ctx.fillText(subtitle, 40, 170);
+  if (body) {
+    ctx.fillStyle = 'rgba(240,234,222,0.82)';
+    ctx.font = `32px ${SANS}`;
+    wrapText(ctx, body, W - 80).forEach((line, i) => ctx.fillText(line, 40, 260 + i * 54));
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
 }

@@ -63,7 +63,7 @@ const fragmentShader = /* glsl */ `
     if (h > density) return vec3(0.0);
     vec3 jitter = vec3(hash13(cell + seed + 1.7), hash13(cell + seed + 4.1), hash13(cell + seed + 9.3)) - 0.5;
     float d = length(local - jitter * 0.7);
-    float size = mix(0.035, 0.11, pow(hash13(cell + seed + 2.9), 6.0));
+    float size = mix(0.05, 0.14, pow(hash13(cell + seed + 2.9), 6.0));
     float core = smoothstep(size, 0.0, d);
     float halo = smoothstep(size * 4.0, 0.0, d) * 0.18;
     float twinkle = 0.75 + 0.25 * sin(uTime * (1.0 + h * 5.0) + h * 40.0);

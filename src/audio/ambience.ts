@@ -7,7 +7,10 @@
  * layered in per theme through the same `beds` map.
  */
 
-type BedId = 'lobby' | 'night' | 'passage';
+/** A room theme picks its bed and floor sound in scene/themes/index.ts. */
+export type AmbienceBed = 'lobby' | 'night' | 'quiet';
+export type FootstepSurface = 'stone' | 'water';
+type BedId = AmbienceBed;
 
 interface Bed {
   gain: GainNode;
@@ -40,7 +43,7 @@ class Ambience {
     this.noise = this.noiseBuffer(4);
     this.beds.set('lobby', this.lobbyBed());
     this.beds.set('night', this.nightBed());
-    this.beds.set('passage', this.passageBed());
+    this.beds.set('quiet', this.quietBed());
   }
 
   setMuted(muted: boolean) {
@@ -48,9 +51,8 @@ class Ambience {
     this.master.gain.setTargetAtTime(muted ? 0 : 0.9, this.ctx.currentTime, 0.2);
   }
 
-  /** Cross-fade to the bed for a room theme. */
-  enter(theme: string) {
-    const id: BedId = theme === 'night' ? 'night' : theme === 'lobby' ? 'lobby' : 'passage';
+  /** Cross-fade to a bed. */
+  enter(id: AmbienceBed) {
     if (!this.ctx || id === this.current) return;
     const t = this.ctx.currentTime;
     for (const [bedId, bed] of this.beds) {
@@ -60,8 +62,8 @@ class Ambience {
     this.current = id;
   }
 
-  /** One footstep. `surface` is the room theme; `intensity` 0..1 from walking speed. */
-  footstep(surface: string, intensity: number) {
+  /** One footstep; `intensity` 0..1 from walking speed. */
+  footstep(surface: FootstepSurface, intensity: number) {
     const ctx = this.ctx;
     if (!ctx || !this.master || !this.noise || !this.reverb) return;
     const t = ctx.currentTime;
@@ -70,7 +72,7 @@ class Ambience {
     const filter = ctx.createBiquadFilter();
     const env = ctx.createGain();
     const level = 0.05 + intensity * 0.05;
-    if (surface === 'night') {
+    if (surface === 'water') {
       // A soft splash in shallow water.
       filter.type = 'bandpass';
       filter.frequency.value = 900 + Math.random() * 500;
@@ -152,6 +154,10 @@ class Ambience {
     let timer = 0;
     const chirp = () => {
       if (!this.ctx) return;
+      if (!this.audible('night')) {
+        timer = window.setTimeout(chirp, 1000);
+        return;
+      }
       const t = ctx.currentTime;
       const pitch = 4300 + Math.random() * 600;
       const pan = ctx.createStereoPanner();
@@ -178,7 +184,12 @@ class Ambience {
     return { gain, stop: () => (wind.stop(), lfo.stop(), clearTimeout(timer)) };
   }
 
-  private passageBed(): Bed {
+  /** True when a bed is audible, so generators can rest while it is faded out. */
+  private audible(id: BedId) {
+    return this.current === id;
+  }
+
+  private quietBed(): Bed {
     const gain = this.bedGain();
     return { gain, stop: () => undefined };
   }

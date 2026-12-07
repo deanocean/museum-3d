@@ -1,23 +1,22 @@
-import { Sparkles } from '@react-three/drei';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import type { Vec2 } from '../../content/types';
 import { bounds } from '../../lib/geometry';
 import { plaster, woodPlanks } from '../../lib/proceduralTextures';
 import { outlineGeometry } from '../../lib/uvPlane';
 import { useMuseum } from '../../state/store';
-import type { SpotSettings } from '../Painting';
-import { RoomShell } from '../RoomShell';
-import type { ThemeProps } from './types';
+import { RoomShell, WallStrip } from '../RoomShell';
+import { Fireflies } from './Fireflies';
 import { StarDome } from './StarDome';
+import type { ThemeProps } from './types';
 import { WaterMirror } from './WaterMirror';
 
-// Lights hide in the rim of the dome, so no fixtures are drawn.
-export const NIGHT_SPOT: SpotSettings = { color: '#ffdcae', intensity: 34, distance: 2.2, height: 4.4, fixture: false };
+const CORNICE = 0.32;
 
 /**
- * Gallery I: deep-blue plaster under an open starry dome, a floor of still
- * black water that mirrors the stars and the paintings, fireflies, and a
- * bench before The Starry Night.
+ * Gallery I, the night hall: deep-blue plaster under an open starry dome, a
+ * still pool that mirrors the sky, a slate path around it, a few fireflies
+ * over the water, and a bench before The Starry Night.
  */
 export function NightTheme({ room }: ThemeProps) {
   const quality = useMuseum((s) => s.quality);
@@ -25,106 +24,107 @@ export function NightTheme({ room }: ThemeProps) {
 
   const materials = useMemo(() => {
     const wallTex = plaster('#3e4f86', 7, 0.16);
+    const slateTex = plaster('#4a505e', 13, 0.22);
     return {
       wall: new THREE.MeshStandardMaterial({ map: wallTex.map, roughnessMap: wallTex.roughness, roughness: 1 }),
-      skirting: new THREE.MeshStandardMaterial({ color: '#0b0f1c', roughness: 0.35 }),
-      architrave: new THREE.MeshStandardMaterial({ color: '#121931', roughness: 0.5 }),
-      slate: (() => {
-        const t = plaster('#4a505e', 13, 0.22);
-        t.map.repeat.set(1, 1);
-        return new THREE.MeshStandardMaterial({ map: t.map, roughnessMap: t.roughness, roughness: 0.55, metalness: 0.05 });
-      })(),
-      coping: new THREE.MeshStandardMaterial({ color: '#3a3d45', roughness: 0.35 }),
+      // Blackened steel skirting and door frames.
+      steel: new THREE.MeshStandardMaterial({ color: '#15171c', roughness: 0.35, metalness: 0.8 }),
+      slate: new THREE.MeshStandardMaterial({ map: slateTex.map, roughnessMap: slateTex.roughness, roughness: 0.45, metalness: 0.05 }),
+      coping: new THREE.MeshStandardMaterial({ color: '#9b978d', roughness: 0.5 }),
+      cornice: new THREE.MeshStandardMaterial({ color: '#141b33', roughness: 0.7 }),
+      // Concealed cove light along the top of the walls: a cool glow that melts the wall into the sky.
+      cove: new THREE.MeshBasicMaterial({ color: new THREE.Color('#7f9cff').multiplyScalar(0.9), toneMapped: false }),
     };
   }, []);
+  useEffect(() => () => Object.values(materials).forEach((m) => m.dispose()), [materials]);
+
   const pool = def.blocked?.find((b) => b.kind === 'pool')?.outline;
   const benches = def.blocked?.filter((b) => b.kind === 'bench') ?? [];
   const walkway = useMemo(() => {
     const holes = pool ? [new THREE.Path(pool.map(([x, z]) => new THREE.Vector2(x, -z)))] : [];
     return outlineGeometry(def.polygon, 1.2, holes);
   }, [def.polygon, pool]);
-
-  // Dome must cover the room's corners.
+  useEffect(() => () => walkway.dispose(), [walkway]);
   const domeRadius = useMemo(() => Math.max(...def.polygon.map(([x, z]) => Math.hypot(x, z))) + 0.3, [def.polygon]);
-  const [minX, maxX, minZ, maxZ] = useMemo(() => {
-    const xs = def.polygon.map((p) => p[0]);
-    const zs = def.polygon.map((p) => p[1]);
-    return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
-  }, [def.polygon]);
+  const H = def.wallHeight;
 
   return (
     <RoomShell
       room={room}
       wallMaterial={materials.wall}
       wallTile={2.5}
-      skirting={{ material: materials.skirting, height: 0.14 }}
-      architrave={{ material: materials.architrave, width: 0.16 }}
+      skirting={{ material: materials.steel, height: 0.1 }}
+      architrave={{ material: materials.steel, width: 0.08 }}
     >
-      {/* Stone path around the pool */}
       <mesh geometry={walkway} material={materials.slate} receiveShadow />
       {pool && <Pool outline={pool} quality={quality} coping={materials.coping} />}
 
-      <StarDome radius={domeRadius} baseY={def.wallHeight} swirlPaintingId="starry-night" />
+      {/* Cornice with a hidden cove light where wall meets sky. */}
+      {room.walls.map((wall) => (
+        <group key={wall.index}>
+          <WallStrip wall={wall} from={-wall.length / 2} to={wall.length / 2} y={H - CORNICE / 2} height={CORNICE} depth={0.18} material={materials.cornice} />
+          <WallStrip wall={wall} from={-wall.length / 2} to={wall.length / 2} y={H + 0.01} height={0.02} depth={0.16} material={materials.cove} />
+        </group>
+      ))}
+      <StarDome radius={domeRadius} baseY={H} swirlPaintingId={def.swirlPaintingId} />
 
-      <Sparkles
-        count={70}
-        scale={[maxX - minX - 1.5, 2.6, maxZ - minZ - 1.5]}
-        position={[(minX + maxX) / 2, 1.6, (minZ + maxZ) / 2]}
-        size={2.4}
-        speed={0.18}
-        opacity={0.85}
-        color="#ffd27a"
-        noise={1.2}
-      />
+      {pool && <Fireflies area={pool} count={30} />}
 
       {benches.map((b, i) => {
         const box = bounds(b.outline);
         return <Bench key={i} position={[box.cx, 0, box.cz]} width={box.w} depth={box.d} />;
       })}
-
-      {/* Moonlight from the dome, and a faint sky fill so the walls read as deep blue, not void. */}
-      <directionalLight color="#a9bcff" intensity={1.3} position={[-4, 10, 3]} />
-      <hemisphereLight color="#7d93d9" groundColor="#0a1020" intensity={0.7} />
     </RoomShell>
   );
 }
 
-const POOL_DEPTH = 0.1;
-const COPING = 0.14;
+const POOL_DEPTH = 0.12;
+const COPING = 0.3;
 
-/** A shallow sunken pool with a stone lip; its surface mirrors the dome. */
-function Pool({ outline, quality, coping }: { outline: readonly (readonly [number, number])[]; quality: string; coping: THREE.Material }) {
+/** A shallow sunken pool with a pale stone lip and a faint light line under it. */
+function Pool({ outline, quality, coping }: { outline: readonly Vec2[]; quality: string; coping: THREE.Material }) {
   const surface = useMemo(() => outlineGeometry(outline, 4).rotateX(Math.PI / 2), [outline]);
+  const glow = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color('#9db4ff').multiplyScalar(0.55), toneMapped: false }), []);
+  useEffect(() => () => (surface.dispose(), glow.dispose()), [surface, glow]);
+  const { cx, cz } = bounds(outline);
   const edges = useMemo(
     () =>
       outline.map((a, i) => {
         const b = outline[(i + 1) % outline.length];
         const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        return { mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as const, len, angle: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+        const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as const;
+        const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        // Local +z of the edge group is (sin(−angle)·…); pick the side away from the pool centre.
+        const lz: Vec2 = [Math.sin(-angle), Math.cos(-angle)];
+        const out = (mid[0] - cx) * lz[0] + (mid[1] - cz) * lz[1] > 0 ? 1 : -1;
+        return { mid, len, angle, out };
       }),
-    [outline],
+    [outline, cx, cz],
   );
   return (
     <group>
-      {/* Water sits a little below the path; the surface plane is laid back into XY for Reflector. */}
+      {/* Water sits below the path; Reflector wants its plane in local XY, so the group lays it flat. */}
       <group position-y={-POOL_DEPTH * 0.6} rotation-x={-Math.PI / 2}>
         {quality === 'high' ? (
           <WaterMirror geometry={surface} />
         ) : (
           <mesh geometry={surface}>
-            <meshStandardMaterial color="#0a1124" roughness={0.1} metalness={0.7} />
+            <meshStandardMaterial color="#060a16" roughness={0.08} metalness={0.8} />
           </mesh>
         )}
       </group>
       {edges.map((e, i) => (
         <group key={i} position={[e.mid[0], 0, e.mid[1]]} rotation-y={-e.angle}>
-          {/* Inner side wall of the pool */}
           <mesh position={[0, -POOL_DEPTH / 2, 0]} material={coping}>
             <boxGeometry args={[e.len, POOL_DEPTH, 0.02]} />
           </mesh>
-          {/* Stone lip */}
-          <mesh position={[0, 0.02, 0]} material={coping} castShadow receiveShadow>
-            <boxGeometry args={[e.len + COPING, 0.04, COPING]} />
+          {/* Stone lip, overhanging the water by 6 cm. */}
+          <mesh position={[0, 0.025, e.out * (COPING / 2 - 0.06)]} material={coping} castShadow receiveShadow>
+            <boxGeometry args={[e.len + (COPING - 0.06) * 2, 0.05, COPING]} />
+          </mesh>
+          {/* Light line tucked under the lip. */}
+          <mesh position={[0, -0.012, -e.out * 0.05]} material={glow}>
+            <boxGeometry args={[e.len, 0.012, 0.01]} />
           </mesh>
         </group>
       ))}
@@ -132,21 +132,22 @@ function Pool({ outline, quality, coping }: { outline: readonly (readonly [numbe
   );
 }
 
-/** A plain gallery bench in dark oak. */
+/** A solid oak slab bench on blackened steel legs. */
 function Bench({ position, width, depth }: { position: [number, number, number]; width: number; depth: number }) {
   const material = useMemo(() => {
-    const tex = woodPlanks('#3b2a1e', 31, 3);
-    return new THREE.MeshStandardMaterial({ map: tex.map, roughnessMap: tex.roughness, roughness: 0.8 });
+    const tex = woodPlanks('#7a5a3e', 31, 3);
+    return new THREE.MeshStandardMaterial({ map: tex.map, roughnessMap: tex.roughness, roughness: 0.7 });
   }, []);
-  const legMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#111', roughness: 0.4, metalness: 0.7 }), []);
+  const legMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#15171c', roughness: 0.35, metalness: 0.8 }), []);
+  useEffect(() => () => (material.dispose(), legMaterial.dispose()), [material, legMaterial]);
   return (
     <group position={position}>
-      <mesh position-y={0.44} material={material} castShadow receiveShadow>
-        <boxGeometry args={[width, 0.06, depth]} />
+      <mesh position-y={0.42} material={material} castShadow receiveShadow>
+        <boxGeometry args={[width, 0.07, depth]} />
       </mesh>
-      {[-width / 2 + 0.15, width / 2 - 0.15].map((x) => (
-        <mesh key={x} position={[x, 0.205, 0]} material={legMaterial} castShadow>
-          <boxGeometry args={[0.05, 0.41, depth - 0.06]} />
+      {[-width / 2 + 0.18, width / 2 - 0.18].map((x) => (
+        <mesh key={x} position={[x, 0.195, 0]} material={legMaterial} castShadow>
+          <boxGeometry args={[0.06, 0.39, depth - 0.08]} />
         </mesh>
       ))}
     </group>

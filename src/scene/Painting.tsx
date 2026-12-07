@@ -1,22 +1,12 @@
-import { useThree } from '@react-three/fiber';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { FrameStyle } from '../content/types';
 import { wrapText } from '../lib/proceduralTextures';
+import { useMuseum } from '../state/store';
 import type { PlacedPainting } from '../world/world';
+import { spotFor } from './PaintingLights';
 import { usePaintingTexture } from './paintingTexture';
-
-export interface SpotSettings {
-  color: string;
-  /** Candela; scaled up for featured works. */
-  intensity: number;
-  /** Metres out from the wall where the fixture hangs. */
-  distance: number;
-  /** Height of the fixture. */
-  height: number;
-  /** Draw the track-light head (off where there is no ceiling to hang it from). */
-  fixture: boolean;
-}
+import type { ThemeEntry } from './themes';
 
 interface FrameSpec {
   /** Moulding width seen from the front, metres. */
@@ -50,87 +40,81 @@ const CANVAS_OFFSET = 0.045;
 
 interface PaintingProps {
   placed: PlacedPainting;
-  spot: SpotSettings;
+  theme: ThemeEntry;
 }
 
+/** Wall label: 20 × 10 cm, centre 1.35 m above the floor, 25 cm right of the frame. */
+const LABEL = { w: 0.2, h: 0.1, centreY: 1.35, gap: 0.25 };
+
 /**
- * One painting on a wall: canvas at true size, a moulded frame, a wall label
- * and a ceiling spotlight aimed at it.
+ * One painting on a wall: canvas at true size, a moulded frame, an optional
+ * fabric bay behind it, and a wall label. Its light comes from PaintingLights.
  */
-export function Painting({ placed, spot }: PaintingProps) {
-  const { painting, widthM: w, heightM: h, frame, featured } = placed;
-  const maxAnisotropy = useThree((s) => s.gl.capabilities.getMaxAnisotropy());
-  const texture = usePaintingTexture(painting, maxAnisotropy);
+export function Painting({ placed, theme }: PaintingProps) {
+  const { painting, widthM: w, heightM: h, frame } = placed;
+  const focused = useMuseum((s) => s.focusedPaintingId === painting.id);
+  const texture = usePaintingTexture(painting, focused);
   const spec = FRAMES[frame];
   const liner = spec.liner ?? 0;
-  // Outer moulding starts where the liner ends; the liner sits just proud of the canvas.
-  const frameGeometry = useMemo(
-    () => buildFrameGeometry(w, h, liner + spec.width, spec.depth, liner + 0.002),
-    [w, h, spec, liner],
-  );
+  const band = liner + spec.width;
+
+  const frameGeometry = useMemo(() => buildFrameGeometry(w, h, band, spec.depth, liner + 0.002), [w, h, band, spec, liner]);
   const linerGeometry = useMemo(
     () => (liner ? buildFrameGeometry(w, h, liner + 0.002, CANVAS_OFFSET + 0.008, 0.002) : null),
     [w, h, liner],
   );
   const frameMaterial = useMemo(() => spec.material(), [spec]);
   const linerMaterial = useMemo(() => gold(), []);
-  const label = useMemo(() => buildLabelTexture(placed), [placed]);
+  const label = useMemo(() => buildLabelTexture(placed, theme.label), [placed, theme.label]);
+  const fixture = useMemo(() => (theme.spot.fixture ? spotFor(placed).position : null), [placed, theme.spot.fixture]);
+  useEffect(
+    () => () => {
+      frameGeometry.dispose();
+      linerGeometry?.dispose();
+      frameMaterial.dispose();
+      linerMaterial.dispose();
+      label.dispose();
+    },
+    [frameGeometry, linerGeometry, frameMaterial, linerMaterial, label],
+  );
 
-  // Light geometry, in the painting's local frame (+z out of the wall).
-  const lightZ = spot.distance;
-  const lightY = spot.height - placed.position[1];
-  const reach = Math.max(w, h) / 2 + liner + spec.width + 0.55;
-  const dist = Math.hypot(lightZ, lightY);
-  const angle = Math.atan(reach / dist) * 1.08;
-  const lightRef = useRef<THREE.SpotLight>(null);
-  const targetRef = useRef<THREE.Object3D>(null);
-  useLayoutEffect(() => {
-    if (lightRef.current && targetRef.current) lightRef.current.target = targetRef.current;
-  }, []);
-
-  const labelX = w / 2 + liner + spec.width + 0.22;
+  const labelX = w / 2 + band + LABEL.gap + LABEL.w / 2;
+  const labelY = LABEL.centreY - placed.position[1];
+  const bay = theme.backing ? { w: w + band * 2 + 0.9, h: h + band * 2 + 0.9 } : null;
 
   return (
-    <group position={placed.position} rotation-y={placed.rotationY}>
-      <mesh position-z={CANVAS_OFFSET} userData={{ paintingId: painting.id }}>
-        <planeGeometry args={[w, h]} />
-        <meshStandardMaterial map={texture} roughness={0.62} metalness={0} />
-      </mesh>
-      {/* Stretcher depth: dark sides so the canvas reads as an object, not a decal. */}
-      <mesh position-z={(CANVAS_OFFSET - 0.004) / 2}>
-        <boxGeometry args={[w, h, CANVAS_OFFSET - 0.004]} />
-        <meshStandardMaterial color="#1a1410" roughness={0.9} />
-      </mesh>
-      <mesh geometry={frameGeometry} material={frameMaterial} castShadow receiveShadow />
-      {linerGeometry && <mesh geometry={linerGeometry} material={linerMaterial} />}
-
-      {/* Wall label, museum style: right of the work, a little below its centre. */}
-      <mesh position={[labelX + 0.13, -Math.min(h / 2, 0.25), 0.006]}>
-        <planeGeometry args={[0.26, 0.13]} />
-        <meshStandardMaterial map={label} roughness={0.85} />
-      </mesh>
-
-      <object3D ref={targetRef} position={[0, 0, CANVAS_OFFSET]} />
-      <spotLight
-        ref={lightRef}
-        position={[0, lightY, lightZ]}
-        color={spot.color}
-        intensity={spot.intensity * (featured ? 1.6 : 1)}
-        angle={angle}
-        penumbra={0.75}
-        decay={2}
-        distance={0}
-        castShadow={featured}
-        shadow-mapSize={[1024, 1024]}
-        shadow-bias={-0.0004}
-      />
-      {spot.fixture && (
-        <mesh position={[0, lightY + 0.08, lightZ]}>
+    <>
+      <group position={placed.position} rotation-y={placed.rotationY}>
+        {bay && (
+          <mesh position-z={0.004} receiveShadow>
+            <planeGeometry args={[bay.w, bay.h]} />
+            <meshStandardMaterial color={theme.backing} roughness={0.95} />
+          </mesh>
+        )}
+        <mesh position-z={CANVAS_OFFSET} userData={{ paintingId: painting.id }}>
+          <planeGeometry args={[w, h]} />
+          <meshStandardMaterial map={texture} roughness={0.62} metalness={0} userData={{ envScale: 0.35 }} />
+        </mesh>
+        {/* Stretcher depth: dark sides so the canvas reads as an object, not a decal. */}
+        <mesh position-z={(CANVAS_OFFSET - 0.004) / 2}>
+          <boxGeometry args={[w, h, CANVAS_OFFSET - 0.004]} />
+          <meshStandardMaterial color="#1a1410" roughness={0.9} />
+        </mesh>
+        <mesh geometry={frameGeometry} material={frameMaterial} castShadow receiveShadow />
+        {linerGeometry && <mesh geometry={linerGeometry} material={linerMaterial} />}
+        {/* Hidden while the work is in close view, where the info card takes its place. */}
+        <mesh position={[labelX, labelY, 0.008]} visible={!focused}>
+          <boxGeometry args={[LABEL.w, LABEL.h, 0.006]} />
+          <meshStandardMaterial map={label} roughness={theme.label === 'dark' ? 0.3 : 0.85} />
+        </mesh>
+      </group>
+      {fixture && (
+        <mesh position={[fixture.x, fixture.y + 0.08, fixture.z]}>
           <cylinderGeometry args={[0.045, 0.06, 0.16, 20]} />
           <meshStandardMaterial color="#0c0c0c" roughness={0.4} metalness={0.6} />
         </mesh>
       )}
-    </group>
+    </>
   );
 }
 
@@ -169,7 +153,7 @@ function buildFrameGeometry(w: number, h: number, band: number, depth: number, g
   return geo;
 }
 
-function buildLabelTexture(placed: PlacedPainting): THREE.Texture {
+function buildLabelTexture(placed: PlacedPainting, style: 'light' | 'dark'): THREE.Texture {
   const { painting } = placed;
   const W = 1024;
   const H = 512;
@@ -177,9 +161,11 @@ function buildLabelTexture(placed: PlacedPainting): THREE.Texture {
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#f3efe6';
+  const ink = style === 'dark' ? '#d8d0bc' : '#1d1a16';
+  const soft = style === 'dark' ? '#9a927f' : '#5a534a';
+  ctx.fillStyle = style === 'dark' ? '#121a33' : '#f3efe6';
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#1d1a16';
+  ctx.fillStyle = ink;
   ctx.textBaseline = 'top';
   const pad = 64;
   ctx.font = '600 64px "Noto Serif TC", "Songti TC", "PMingLiU", serif';
@@ -187,15 +173,15 @@ function buildLabelTexture(placed: PlacedPainting): THREE.Texture {
   titleLines.forEach((line, i) => ctx.fillText(line, pad, pad + i * 78));
   let y = pad + titleLines.length * 78 + 18;
   ctx.font = 'italic 34px Georgia, "Times New Roman", serif';
-  ctx.fillStyle = '#5a534a';
+  ctx.fillStyle = soft;
   ctx.fillText(wrapText(ctx, painting.title.en, W - pad * 2)[0], pad, y);
   y += 64;
   ctx.font = '40px "Noto Sans TC", "PingFang TC", sans-serif';
-  ctx.fillStyle = '#1d1a16';
+  ctx.fillStyle = ink;
   ctx.fillText(`${painting.artist.zh}　${painting.year}`, pad, y);
   y += 56;
   ctx.font = '32px "Noto Sans TC", "PingFang TC", sans-serif';
-  ctx.fillStyle = '#5a534a';
+  ctx.fillStyle = soft;
   ctx.fillText(wrapText(ctx, painting.collection.zh, W - pad * 2)[0], pad, y);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;

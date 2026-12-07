@@ -18,6 +18,14 @@ export function rectangle(width: number, depth: number): Vec2[] {
   ];
 }
 
+/** A circle as a polygon, for colliders and outlines. */
+export function circle(cx: number, cz: number, r: number, segments = 16): Vec2[] {
+  return Array.from({ length: segments }, (_, i) => {
+    const a = (i / segments) * Math.PI * 2;
+    return [cx + Math.cos(a) * r, cz + Math.sin(a) * r] as Vec2;
+  });
+}
+
 /** Moves an outline by (dx, dz). */
 export function offsetRect(outline: readonly Vec2[], dx: number, dz: number): Vec2[] {
   return outline.map(([x, z]) => [x + dx, z + dz]);

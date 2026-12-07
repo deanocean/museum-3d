@@ -18,6 +18,8 @@ export function Overlay() {
       {started && !walking && !focused && <PauseScreen />}
       {started && walking && !focused && <WalkingHud />}
       {started && <RoomToast />}
+      {started && !focused && <RoomCorner />}
+      {focused && <div className="focus-dim" />}
       {started && <SoundToggle />}
       {focused && <InfoCard paintingId={focused} />}
     </div>
@@ -154,6 +156,19 @@ function RoomToast() {
           <span className="room-sub">{room.subtitle.zh}</span>
         </>
       )}
+    </div>
+  );
+}
+
+/** The current room's name, small and steady in the bottom-left corner. */
+function RoomCorner() {
+  const roomId = useMuseum((s) => s.currentRoomId);
+  if (!roomId) return null;
+  const room = getRoom(roomId);
+  return (
+    <div className="room-corner">
+      {room.name.zh}
+      <span>{room.subtitle.zh}</span>
     </div>
   );
 }

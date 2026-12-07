@@ -12,8 +12,6 @@ import {
 } from '../lib/geometry';
 import { PASSAGES, ROOM_PLACEMENTS } from './layout';
 
-/** Thickness of every wall, built outward from the room's inner outline. */
-export const WALL_THICKNESS = 0.35;
 /** Default height of a painting's centre (museum standard ~1.5–1.6 m). */
 export const EYE_LEVEL = 1.55;
 
@@ -22,6 +20,8 @@ export interface PlacedRoom {
   placement: Placement;
   walls: Wall[];
   worldPolygon: Vec2[];
+  /** For each doorway, the id of the room the passage behind it leads to. */
+  doorLinks: (string | null)[];
 }
 
 export interface PlacedPainting {
@@ -47,6 +47,8 @@ export interface Passage {
   height: number;
   rotationY: number;
   length: number;
+  /** The gallery this passage leads into (the end that is not the lobby; else the far end). */
+  leadsTo: PlacedRoom;
 }
 
 export interface World {
@@ -82,7 +84,13 @@ export function solidSpans(wall: Wall, doorways: readonly Doorway[]): [number, n
 }
 
 function placeRoom(def: RoomDef, placement: Placement): PlacedRoom {
-  return { def, placement, walls: wallsOf(def.polygon), worldPolygon: def.polygon.map((p) => toWorld(p, placement)) };
+  return {
+    def,
+    placement,
+    walls: wallsOf(def.polygon),
+    worldPolygon: def.polygon.map((p) => toWorld(p, placement)),
+    doorLinks: def.doorways.map(() => null),
+  };
 }
 
 function placePaintings(room: PlacedRoom): PlacedPainting[] {
@@ -99,7 +107,7 @@ function placePaintings(room: PlacedRoom): PlacedPainting[] {
     return {
       painting,
       roomId: room.def.id,
-      frame: room.def.frame,
+      frame: spot.frame ?? room.def.frame,
       featured: spot.featured ?? false,
       position: [x, spot.centerHeight ?? EYE_LEVEL, z],
       rotationY: wall.facingAngle + room.placement.rotation,
@@ -135,16 +143,33 @@ function buildPassage(rooms: Map<string, PlacedRoom>, link: (typeof PASSAGES)[nu
     const door = room.def.doorways[side.doorway];
     if (!door) throw new Error(`Room "${side.roomId}" has no doorway ${side.doorway}.`);
     const wall = room.walls[door.wall];
-    return { door, centre: toWorld(pointOnWall(wall, door.offset), room.placement) };
+    const centre = toWorld(pointOnWall(wall, door.offset), room.placement);
+    const inwardEnd = toWorld(pointOnWall(wall, door.offset, 1), room.placement);
+    const inward: Vec2 = [inwardEnd[0] - centre[0], inwardEnd[1] - centre[1]];
+    room.doorLinks[side.doorway] = side === link.from ? link.to.roomId : link.from.roomId;
+    return { door, centre, inward };
   };
   const from = end(link.from);
   const to = end(link.to);
+  const name = `${link.from.roomId}#${link.from.doorway} ↔ ${link.to.roomId}#${link.to.doorway}`;
+  // The doors must face each other across the passage: opposite inward
+  // normals, and the passage running straight along them.
+  const facing = from.inward[0] * to.inward[0] + from.inward[1] * to.inward[1];
+  const gap = Math.hypot(to.centre[0] - from.centre[0], to.centre[1] - from.centre[1]);
+  if (gap < 0.05) throw new Error(`Passage ${name} has no length; move the rooms apart.`);
+  const along = -((to.centre[0] - from.centre[0]) * from.inward[0] + (to.centre[1] - from.centre[1]) * from.inward[1]) / gap;
+  if (facing > -0.999 || along < 0.999) {
+    throw new Error(`Passage ${name}: doorways do not face each other (check positions and rotations in layout.ts).`);
+  }
   if (Math.abs(from.door.width - to.door.width) > 1e-6 || Math.abs(from.door.height - to.door.height) > 1e-6) {
     throw new Error(`Doorways joined by a passage must be the same size (${link.from.roomId} ↔ ${link.to.roomId}).`);
   }
   const dx = to.centre[0] - from.centre[0];
   const dz = to.centre[1] - from.centre[1];
+  const fromRoom = rooms.get(link.from.roomId)!;
+  const toRoom = rooms.get(link.to.roomId)!;
   return {
+    leadsTo: toRoom.def.theme === 'lobby' ? fromRoom : toRoom,
     a: from.centre,
     b: to.centre,
     width: from.door.width,

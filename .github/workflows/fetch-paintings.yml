@@ -14,6 +14,7 @@ on:
     paths:
       - 'src/content/paintings.ts'
       - 'scripts/fetch-paintings.mjs'
+      - '.github/workflows/fetch-paintings.yml'
 
 permissions:
   contents: write
@@ -33,7 +34,7 @@ jobs:
       - name: Install sharp
         run: npm install --no-save --no-package-lock sharp@0.34
       - name: Fetch
-        run: node scripts/fetch-paintings.mjs ${{ inputs.force && '--force' || '' }}
+        run: node --experimental-strip-types scripts/fetch-paintings.mjs ${{ inputs.force && '--force' || '' }}
       - name: Commit images
         # Keep whatever downloaded even if one image failed.
         if: always()
@@ -45,5 +46,7 @@ jobs:
             echo "No image changes."
           else
             git commit -m "chore: fetch painting images"
+            # main may have moved while we downloaded.
+            git pull --rebase origin main
             git push
           fi

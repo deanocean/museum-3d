@@ -123,9 +123,18 @@ export function plaster(base: string, seed = 1, contrast = 0.08): { map: THREE.T
   };
 }
 
-/** Polished marble with soft veins. */
+/**
+ * Polished marble with soft, low-contrast veins. The texture holds a 2 × 2
+ * block of tiles with fine joints, so set the UV tile to two tiles' width.
+ */
 export function marble(base: string, vein: string, seed = 11): { map: THREE.Texture; roughness: THREE.Texture } {
   const size = 1024;
+  const joint = (x: number, y: number) => {
+    const half = size / 2;
+    const dx = Math.min(x % half, half - (x % half));
+    const dy = Math.min(y % half, half - (y % half));
+    return Math.min(dx, dy) < 1.6 ? 0.78 : 1;
+  };
   return {
     map: cached(`marble-${base}-${vein}-${seed}`, () => {
       const warp = fbm(size, seed, 6, 2);
@@ -139,15 +148,16 @@ export function marble(base: string, vein: string, seed = 11): { map: THREE.Text
           const s = Math.abs(Math.sin((t * 3 + warp[i] * 4.5) * Math.PI));
           const v = Math.pow(1 - s, 22) * 0.45 + Math.pow(1 - s, 120) * 0.35;
           const shade = 0.96 + (cloud[i] - 0.5) * 0.1;
-          return [lerp(br * shade, vr, v), lerp(bg * shade, vg, v), lerp(bb * shade, vb, v)];
+          const j = joint(x, y);
+          return [lerp(br * shade, vr, v) * j, lerp(bg * shade, vg, v) * j, lerp(bb * shade, vb, v) * j];
         },
         THREE.SRGBColorSpace,
       );
     }),
     roughness: cached(`marble-rough-${seed}`, () => {
-      const n = fbm(size / 2, seed + 9, 4, 8);
-      return toTexture(size / 2, (i) => {
-        const v = 40 + n[i] * 40;
+      const n = fbm(size, seed + 9, 4, 8);
+      return toTexture(size, (i, x, y) => {
+        const v = joint(x, y) < 1 ? 200 : 45 + n[i] * 35;
         return [v, v, v];
       }, THREE.NoColorSpace);
     }),

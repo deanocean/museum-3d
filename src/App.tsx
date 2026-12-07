@@ -6,6 +6,7 @@ import { ambience } from './audio/ambience';
 import { getRoom } from './content/rooms';
 import { PlayerController } from './player/PlayerController';
 import { Museum } from './scene/Museum';
+import { THEMES } from './scene/themes';
 import { useMuseum } from './state/store';
 import { Overlay } from './ui/Overlay';
 
@@ -19,7 +20,7 @@ export function App() {
         className="scene"
         shadows
         flat
-        dpr={quality === 'high' ? [1, 2] : [1, 1.25]}
+        dpr={quality === 'high' ? [1, 1.5] : [1, 1.15]}
         camera={{ fov: 62, near: 0.05, far: 80 }}
         gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
       >
@@ -44,7 +45,7 @@ function useAudioFollowsRoom() {
   const muted = useMuseum((s) => s.muted);
   const started = useMuseum((s) => s.started);
   useEffect(() => {
-    if (started && roomId) ambience.enter(getRoom(roomId).theme);
+    if (started && roomId) ambience.enter(THEMES[getRoom(roomId).theme].ambience);
   }, [roomId, started]);
   useEffect(() => ambience.setMuted(muted), [muted]);
 }

@@ -1,5 +1,29 @@
 import * as THREE from 'three';
-import type { PlacedPainting } from '../world/world';
+import { WORLD, type PlacedPainting } from '../world/world';
+
+const freeCache = new Map<string, number>();
+
+/** Clear floor in front of a painting, metres, before the ray meets a wall or obstacle. */
+function freeDistance(p: PlacedPainting): number {
+  const hit = freeCache.get(p.painting.id);
+  if (hit !== undefined) return hit;
+  const ox = p.position[0] + p.normal[0] * 0.1;
+  const oz = p.position[2] + p.normal[1] * 0.1;
+  const [dx, dz] = p.normal;
+  let best = 50;
+  for (const { a, b } of WORLD.colliders) {
+    // Ray (o + t·d) against segment (a + s·(b − a)).
+    const ex = b[0] - a[0];
+    const ez = b[1] - a[1];
+    const denom = dx * ez - dz * ex;
+    if (Math.abs(denom) < 1e-9) continue;
+    const t = ((a[0] - ox) * ez - (a[1] - oz) * ex) / denom;
+    const s = ((a[0] - ox) * dz - (a[1] - oz) * dx) / denom;
+    if (t > 0 && s >= 0 && s <= 1) best = Math.min(best, t + 0.1);
+  }
+  freeCache.set(p.painting.id, best);
+  return best;
+}
 
 /** Width of the info card on the right of the screen in focus mode, px. Keep in sync with ui/InfoCard. */
 export const INFO_CARD_WIDTH = 400;
@@ -35,7 +59,8 @@ export function focusView(
   const fill = 0.78;
   const dH = (p.heightM + 0.3) / (fill * 2 * tanHalf);
   const dW = (p.widthM + 0.3) / (fill * 2 * tanHalf * (freeWidth / viewport.height));
-  const distance = Math.max(dH, dW, 0.6);
+  // Never back the camera through a wall or into the pool: accept a tighter fit instead.
+  const distance = Math.min(Math.max(dH, dW, 0.6), Math.max(0.6, freeDistance(p) - 0.45));
   const d = Math.max(distance / zoom, 0.18);
   const visibleH = 2 * d * tanHalf;
   // Move the camera right by half the card so the work sits centred in the free area.

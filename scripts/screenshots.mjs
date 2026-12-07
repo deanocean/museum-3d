@@ -45,12 +45,13 @@ const VIEWS = [
   ['03-lobby-east', -2, 1, -Math.PI / 2 + 0.3, 0.05],
   ['04-passage', 0, -7, 0, 0],
   ['05-night-entry', 0, -12, 0, 0.05],
-  ['06-night-east', -2.5, -16, -Math.PI / 2, 0],
-  ['07-night-west', 2.5, -16, Math.PI / 2, 0],
-  ['08-night-dome', 0, -13, 0, 0.9],
-  ['09-night-pool', -4.5, -12.5, -0.7, -0.12],
-  ['10-focus-starry', 0, -17, 0, 0, 'starry-night'],
-  ['11-focus-cafe', 3, -17, -Math.PI / 2, 0, 'cafe-terrace'],
+  ['06-night-east', -2.5, -19, -Math.PI / 2 + 0.25, 0],
+  ['07-night-west', 2.5, -19, Math.PI / 2 - 0.25, 0],
+  ['08-night-dome', 0, -12.5, 0, 0.9],
+  ['09-night-pool', -5, -12.4, -0.75, -0.1],
+  ['10-night-bench', 1.5, -16.8, 0.25, -0.05],
+  ['11-focus-starry', 0, -19, 0, 0, 'starry-night'],
+  ['12-focus-cafe', 3, -18, -Math.PI / 2, 0, 'cafe-terrace'],
 ];
 
 const browser = await playwright.chromium.launch({

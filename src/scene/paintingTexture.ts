@@ -1,3 +1,4 @@
+import { useThree } from '@react-three/fiber';
 import { useEffect, useState } from 'react';
 import * as THREE from 'three';
 import manifest from '../content/generated/image-manifest.json';
@@ -5,7 +6,10 @@ import type { Painting } from '../content/types';
 import { wrapText } from '../lib/proceduralTextures';
 
 interface ManifestEntry {
+  /** Long edge 2048 px, hung in the rooms. */
   file: string;
+  /** Long edge 4096 px, loaded only while the work is in close view. */
+  fullFile?: string;
   width: number;
   height: number;
   sourceUrl: string;
@@ -18,42 +22,73 @@ export function imageEntry(id: string): ManifestEntry | undefined {
   return MANIFEST[id];
 }
 
-const loader = new THREE.TextureLoader();
-const loaded = new Map<string, Promise<THREE.Texture>>();
+// Decode off the main thread so walking does not stutter when an image arrives.
+const loader = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY' });
 
-function loadImage(entry: ManifestEntry, maxAnisotropy: number): Promise<THREE.Texture> {
-  let promise = loaded.get(entry.file);
-  if (!promise) {
-    promise = loader.loadAsync(`${import.meta.env.BASE_URL}${entry.file}`).then((tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = maxAnisotropy;
-      tex.generateMipmaps = true;
-      tex.minFilter = THREE.LinearMipmapLinearFilter;
-      return tex;
-    });
-    loaded.set(entry.file, promise);
-  }
-  return promise;
+async function loadTexture(file: string, gl: THREE.WebGLRenderer): Promise<THREE.Texture> {
+  const bitmap = await loader.loadAsync(`${import.meta.env.BASE_URL}${file}`);
+  const tex = new THREE.Texture(bitmap as unknown as HTMLImageElement);
+  tex.flipY = false;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = gl.capabilities.getMaxAnisotropy();
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.needsUpdate = true;
+  // Upload now, not on the first frame it is seen.
+  gl.initTexture(tex);
+  return tex;
 }
 
+const roomTextures = new Map<string, Promise<THREE.Texture>>();
+
 /**
- * The painting's texture: a quiet placeholder at once, swapped for the real
- * image when it has loaded. Images come from scripts/fetch-paintings.mjs.
+ * The painting's texture: a quiet placeholder at once, then the room-size
+ * image; while `detailed` is true the full-size image replaces it and is
+ * released again afterwards, so only one large image is in memory at a time.
+ * Images come from scripts/fetch-paintings.mjs.
  */
-export function usePaintingTexture(painting: Painting, maxAnisotropy: number): THREE.Texture {
-  const [texture, setTexture] = useState(() => placeholder(painting));
+export function usePaintingTexture(painting: Painting, detailed: boolean): THREE.Texture {
+  const gl = useThree((s) => s.gl);
+  const [base, setBase] = useState(() => placeholder(painting));
+  const [full, setFull] = useState<THREE.Texture | null>(null);
+  const entry = imageEntry(painting.id);
+
   useEffect(() => {
-    const entry = imageEntry(painting.id);
     if (!entry) return;
     let alive = true;
-    loadImage(entry, maxAnisotropy)
-      .then((tex) => alive && setTexture(tex))
-      .catch((err) => console.warn(`Could not load image for ${painting.id}`, err));
+    let promise = roomTextures.get(entry.file);
+    if (!promise) {
+      promise = loadTexture(entry.file, gl);
+      roomTextures.set(entry.file, promise);
+    }
+    promise.then((tex) => alive && setBase(tex)).catch((err) => console.warn(`Could not load ${entry.file}`, err));
     return () => {
       alive = false;
     };
-  }, [painting, maxAnisotropy]);
-  return texture;
+  }, [entry, gl]);
+
+  useEffect(() => {
+    if (!detailed || !entry?.fullFile) return;
+    let alive = true;
+    let loaded: THREE.Texture | null = null;
+    loadTexture(entry.fullFile, gl)
+      .then((tex) => {
+        loaded = tex;
+        if (alive) setFull(tex);
+        else tex.dispose();
+      })
+      .catch((err) => console.warn(`Could not load ${entry.fullFile}`, err));
+    return () => {
+      alive = false;
+      setFull(null);
+      if (loaded) {
+        (loaded.image as ImageBitmap | undefined)?.close?.();
+        loaded.dispose();
+      }
+    };
+  }, [detailed, entry, gl]);
+
+  return full ?? base;
 }
 
 const placeholders = new Map<string, THREE.Texture>();

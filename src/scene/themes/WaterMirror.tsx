@@ -13,7 +13,7 @@ const shader = {
   name: 'WaterMirror',
   uniforms: {
     color: { value: new THREE.Color('#c2cfee') },
-    deep: { value: new THREE.Color('#02040a') },
+    deep: { value: new THREE.Color('#03060e') },
     tDiffuse: { value: null as THREE.Texture | null },
     textureMatrix: { value: new THREE.Matrix4() },
     tRipples: { value: null as THREE.Texture | null },
@@ -58,7 +58,7 @@ const shader = {
     }`,
 };
 
-export function WaterMirror({ geometry, resolutionScale = 0.6 }: { geometry: THREE.BufferGeometry; resolutionScale?: number }) {
+export function WaterMirror({ geometry, resolutionScale = 0.75 }: { geometry: THREE.BufferGeometry; resolutionScale?: number }) {
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
   const mirror = useMemo(() => {
@@ -67,7 +67,8 @@ export function WaterMirror({ geometry, resolutionScale = 0.6 }: { geometry: THR
       textureWidth: 1024,
       textureHeight: 1024,
       clipBias: 0.002,
-      multisample: 4,
+      // The ripple distortion hides aliasing, so skip MSAA here.
+      multisample: 0,
     });
     const mat = m.material as THREE.ShaderMaterial;
     mat.uniforms.tRipples.value = waterRipples();

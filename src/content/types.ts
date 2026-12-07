@@ -51,11 +51,21 @@ export interface Doorway {
   height: number;
 }
 
-/** An arch on a wall that marks a gallery not built yet. Not walkable. */
+/** Closed doors on a wall that mark a gallery not built yet. Not walkable. */
 export interface FutureDoor {
   wall: number;
   offset: number;
   label: Localized;
+  width?: number;
+  height?: number;
+}
+
+/** The museum's front doors: drawn closed, daylight in the transom. */
+export interface Entrance {
+  wall: number;
+  offset: number;
+  width: number;
+  height: number;
 }
 
 export interface PaintingPlacement {
@@ -66,6 +76,8 @@ export interface PaintingPlacement {
   centerHeight?: number;
   /** Multiplier on real size; keep 1 unless a work is too small to read. */
   scale?: number;
+  /** Frame for this work; defaults to the room's frame. */
+  frame?: FrameStyle;
   /** Featured works get a brighter, tighter spotlight. */
   featured?: boolean;
 }
@@ -82,6 +94,11 @@ export interface RoomDef {
   wallHeight: number;
   doorways: readonly Doorway[];
   futureDoors?: readonly FutureDoor[];
+  entrance?: Entrance;
+  /** Two or three sentences shown on the wall of the passage leading in. */
+  intro?: string;
+  /** The work whose close view makes the night sky swirl (night theme). */
+  swirlPaintingId?: string;
   paintings: readonly PaintingPlacement[];
   /**
    * Floor areas visitors cannot walk into (a pool, a plinth), local outlines.
@@ -94,7 +111,7 @@ export interface RoomDef {
 
 export interface BlockedArea {
   /** What stands here; the theme draws it. */
-  kind: 'pool' | 'bench';
+  kind: 'pool' | 'bench' | 'pedestal' | 'column';
   /** Outline in the room's local coordinates. */
   outline: readonly Vec2[];
 }

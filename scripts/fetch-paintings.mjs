@@ -8,6 +8,9 @@
  *   commons → Wikimedia Commons API (original file, PD-Art)
  *   met     → The Met Collection API (Open Access, CC0)
  *
+ * Writes two sizes per work: <id>.jpg (long edge 2048, hung in the rooms)
+ * and <id>@full.jpg (long edge 4096, loaded only for the close-up view).
+ *
  * Usage: npm run fetch-paintings [-- --force]
  * Runs in CI (.github/workflows/fetch-paintings.yml); needs open internet.
  */
@@ -19,32 +22,18 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, 'public', 'paintings');
 const MANIFEST = path.join(ROOT, 'src', 'content', 'generated', 'image-manifest.json');
-const MAX_EDGE = 3072;
+const ROOM_EDGE = 2048;
+const FULL_EDGE = 4096;
 const QUALITY = 88;
 const USER_AGENT = 'museum-3d-fetcher/0.1 (static site build script; node)';
 const force = process.argv.includes('--force');
 
 const sharp = (await import('sharp')).default;
 
-/** Reads id + source of each painting without compiling TypeScript. */
+/** The painting list, imported straight from TypeScript (Node 22 strips the types). */
 async function readPaintingSources() {
-  const text = await readFile(path.join(ROOT, 'src', 'content', 'paintings.ts'), 'utf8');
-  const entries = [];
-  const re = /id:\s*'([^']+)'[\s\S]*?source:\s*\{([^}]*)\}/g;
-  for (const m of text.matchAll(re)) {
-    const body = m[2];
-    const kind = body.match(/kind:\s*'(commons|met)'/)?.[1];
-    const trim = /trimBorder:\s*true/.test(body);
-    if (kind === 'commons') {
-      entries.push({ id: m[1], trim, source: { kind, file: body.match(/file:\s*'([^']+)'/)[1] } });
-    } else if (kind === 'met') {
-      entries.push({ id: m[1], trim, source: { kind, objectId: Number(body.match(/objectId:\s*(\d+)/)[1]) } });
-    } else {
-      throw new Error(`Painting ${m[1]} has an unknown source: ${body}`);
-    }
-  }
-  if (entries.length === 0) throw new Error('No paintings found in src/content/paintings.ts');
-  return entries;
+  const { PAINTINGS } = await import(path.join(ROOT, 'src', 'content', 'paintings.ts'));
+  return PAINTINGS.map((p) => ({ id: p.id, source: p.source, trim: Boolean(p.source.trimBorder) }));
 }
 
 /** fetch with retries: Wikimedia answers 429 when downloads come too fast. */
@@ -102,10 +91,16 @@ async function main() {
   await mkdir(path.dirname(MANIFEST), { recursive: true });
   const manifest = (await exists(MANIFEST)) ? JSON.parse(await readFile(MANIFEST, 'utf8')) : {};
   const failures = [];
+  const sources = await readPaintingSources();
+  // Forget paintings that were removed from the list.
+  for (const id of Object.keys(manifest)) if (!sources.some((s) => s.id === id)) delete manifest[id];
 
-  for (const { id, source, trim } of await readPaintingSources()) {
+  for (const { id, source, trim } of sources) {
     const outFile = path.join(OUT_DIR, `${id}.jpg`);
-    if (!force && manifest[id] && Boolean(manifest[id].trimmed) === trim && (await exists(outFile))) {
+    const fullFile = path.join(OUT_DIR, `${id}@full.jpg`);
+    const current = manifest[id];
+    const upToDate = current && Boolean(current.trimmed) === trim && current.fullFile && (await exists(outFile)) && (await exists(fullFile));
+    if (!force && upToDate) {
       console.log(`skip  ${id} (already downloaded)`);
       continue;
     }
@@ -120,13 +115,19 @@ async function main() {
         ? await sharp(original, { limitInputPixels: false }).rotate().trim({ threshold: 40 }).toBuffer()
         : original;
       const image = sharp(base, { limitInputPixels: false }).rotate();
-      const out = await image
-        .resize({ width: MAX_EDGE, height: MAX_EDGE, fit: 'inside', withoutEnlargement: true })
-        .jpeg({ quality: QUALITY, mozjpeg: true, chromaSubsampling: '4:4:4' })
-        .toBuffer({ resolveWithObject: true });
+      const encode = (edge) =>
+        image
+          .clone()
+          .resize({ width: edge, height: edge, fit: 'inside', withoutEnlargement: true })
+          .jpeg({ quality: QUALITY, mozjpeg: true, chromaSubsampling: '4:4:4' })
+          .toBuffer({ resolveWithObject: true });
+      const out = await encode(ROOM_EDGE);
+      const full = await encode(FULL_EDGE);
       await writeFile(outFile, out.data);
+      await writeFile(fullFile, full.data);
       manifest[id] = {
         file: `paintings/${id}.jpg`,
+        fullFile: `paintings/${id}@full.jpg`,
         width: out.info.width,
         height: out.info.height,
         originalWidth: meta.width,
@@ -137,7 +138,7 @@ async function main() {
         licence: resolved.licence,
         fetchedAt: new Date().toISOString().slice(0, 10),
       };
-      console.log(`ok    ${id} ${meta.width}×${meta.height} → ${out.info.width}×${out.info.height}`);
+      console.log(`ok    ${id} ${meta.width}×${meta.height} → ${out.info.width}×${out.info.height}, full ${full.info.width}×${full.info.height}`);
     } catch (err) {
       failures.push(id);
       console.error(`FAIL  ${id}: ${err.message}`);
