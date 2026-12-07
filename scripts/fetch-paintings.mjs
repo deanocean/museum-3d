@@ -43,10 +43,21 @@ async function readPaintingSources() {
   return entries;
 }
 
+/** fetch with retries: Wikimedia answers 429 when downloads come too fast. */
+async function politeFetch(url, attempts = 5) {
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT } });
+    if (res.ok) return res;
+    const retryable = res.status === 429 || res.status >= 500;
+    if (!retryable || attempt >= attempts) throw new Error(`${res.status} ${res.statusText} for ${url}`);
+    const waitS = Number(res.headers.get('retry-after')) || 5 * 2 ** (attempt - 1);
+    console.log(`      ${res.status}, retrying in ${waitS}s`);
+    await new Promise((r) => setTimeout(r, waitS * 1000));
+  }
+}
+
 async function getJson(url) {
-  const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT } });
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText} for ${url}`);
-  return res.json();
+  return (await politeFetch(url)).json();
 }
 
 async function resolveCommons(file) {
@@ -97,8 +108,7 @@ async function main() {
     try {
       const resolved =
         source.kind === 'commons' ? await resolveCommons(source.file) : await resolveMet(source.objectId);
-      const res = await fetch(resolved.url, { headers: { 'User-Agent': USER_AGENT } });
-      if (!res.ok) throw new Error(`${res.status} downloading ${resolved.url}`);
+      const res = await politeFetch(resolved.url);
       const original = Buffer.from(await res.arrayBuffer());
       const image = sharp(original, { limitInputPixels: false }).rotate();
       const meta = await image.metadata();
@@ -124,7 +134,7 @@ async function main() {
       console.error(`FAIL  ${id}: ${err.message}`);
     }
     // Be polite to the source APIs.
-    await new Promise((r) => setTimeout(r, 500));
+    await new Promise((r) => setTimeout(r, 2000));
   }
 
   const sorted = Object.fromEntries(Object.entries(manifest).sort(([a], [b]) => a.localeCompare(b)));

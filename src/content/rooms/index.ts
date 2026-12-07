@@ -1,0 +1,14 @@
+import type { RoomDef } from '../types';
+import { lobby } from './lobby';
+import { night } from './night';
+
+/** Every built room. Add a new gallery here and place it in src/world/layout.ts. */
+export const ROOMS: readonly RoomDef[] = [lobby, night];
+
+const byId = new Map(ROOMS.map((r) => [r.id, r]));
+
+export function getRoom(id: string): RoomDef {
+  const room = byId.get(id);
+  if (!room) throw new Error(`Unknown room "${id}". Register it in src/content/rooms/index.ts.`);
+  return room;
+}
