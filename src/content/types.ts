@@ -1,0 +1,86 @@
+/**
+ * Content model for the museum.
+ *
+ * Everything a curator would change (which paintings exist, which room they
+ * hang in, what a room looks like) lives in plain data under src/content.
+ * Rendering code reads these types and never hard-codes a painting or a room.
+ */
+
+/** A point on the floor plan, in metres: [x, z]. North is -z. */
+export type Vec2 = readonly [number, number];
+
+export interface Localized {
+  zh: string;
+  en: string;
+}
+
+/** Where scripts/fetch-paintings.mjs downloads the canonical image from. */
+export type ImageSource =
+  | { kind: 'commons'; file: string }
+  | { kind: 'met'; objectId: number };
+
+export interface Painting {
+  id: string;
+  title: Localized;
+  artist: Localized;
+  /** Display string, e.g. "1889" or "約 1825–30". */
+  year: string;
+  medium: string;
+  /** Real size of the canvas, used to hang it at true scale. */
+  sizeCm: { w: number; h: number };
+  collection: Localized & { url?: string };
+  /** CC0 = museum open access; PD-Art = faithful photo of a public-domain work. */
+  license: 'CC0' | 'PD-Art';
+  source: ImageSource;
+  /** Two or three sentences for the info card. */
+  description: string;
+  /** Colours used for the placeholder until the real image is downloaded. */
+  palette: readonly string[];
+}
+
+export interface Doorway {
+  /** Index of the wall this opening is cut into. */
+  wall: number;
+  /** Metres from the wall's centre, positive toward the viewer's right when facing the wall from inside. */
+  offset: number;
+  width: number;
+  height: number;
+}
+
+/** An arch on a wall that marks a gallery not built yet. Not walkable. */
+export interface FutureDoor {
+  wall: number;
+  offset: number;
+  label: Localized;
+}
+
+export interface PaintingPlacement {
+  paintingId: string;
+  wall: number;
+  offset: number;
+  /** Height of the painting's centre above the floor. Defaults to eye level (1.55 m). */
+  centerHeight?: number;
+  /** Multiplier on real size; keep 1 unless a work is too small to read. */
+  scale?: number;
+  /** Featured works get a brighter, tighter spotlight. */
+  featured?: boolean;
+}
+
+export type ThemeId = 'lobby' | 'night';
+
+export interface RoomDef {
+  id: string;
+  name: Localized;
+  subtitle: Localized;
+  theme: ThemeId;
+  /** Floor outline in local coordinates; walls run from vertex i to i+1, clockwise seen from above. */
+  polygon: readonly Vec2[];
+  wallHeight: number;
+  doorways: readonly Doorway[];
+  futureDoors?: readonly FutureDoor[];
+  paintings: readonly PaintingPlacement[];
+  /** Picture-frame style for every painting in the room. */
+  frame: FrameStyle;
+}
+
+export type FrameStyle = 'gilded' | 'darkWood' | 'blackLacquer';

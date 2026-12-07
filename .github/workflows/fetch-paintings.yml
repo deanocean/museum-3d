@@ -1,0 +1,47 @@
+name: Fetch paintings
+
+# Downloads painting images from Wikimedia Commons / museum open-access APIs
+# and commits them, because the images are not checked in by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Re-download every image'
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - 'src/content/paintings.ts'
+      - 'scripts/fetch-paintings.mjs'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fetch-paintings
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install sharp
+        run: npm install --no-save --no-package-lock sharp@0.34
+      - name: Fetch
+        run: node scripts/fetch-paintings.mjs ${{ inputs.force && '--force' || '' }}
+      - name: Commit images
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/paintings src/content/generated/image-manifest.json
+          if git diff --cached --quiet; then
+            echo "No image changes."
+          else
+            git commit -m "chore: fetch painting images"
+            git push
+          fi

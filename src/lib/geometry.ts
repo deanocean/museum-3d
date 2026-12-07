@@ -1,0 +1,124 @@
+import type { Vec2 } from '../content/types';
+
+/**
+ * Floor-plan geometry helpers. All shapes are 2D on the x/z plane; north is -z.
+ * Walls run clockwise seen from above, so when you stand inside a room facing a
+ * wall, the wall runs from your left to your right.
+ */
+
+/** Rectangle centred on the origin. Walls: 0 north, 1 east, 2 south, 3 west. */
+export function rectangle(width: number, depth: number): Vec2[] {
+  const x = width / 2;
+  const z = depth / 2;
+  return [
+    [-x, -z],
+    [x, -z],
+    [x, z],
+    [-x, z],
+  ];
+}
+
+/**
+ * Regular polygon with a flat wall facing north. Wall 0 is north and the rest
+ * follow clockwise (for 8 sides: N, NE, E, SE, S, SW, W, NW).
+ * @param apothem distance from the centre to the middle of each wall
+ */
+export function regularPolygon(sides: number, apothem: number): Vec2[] {
+  const half = Math.PI / sides;
+  const radius = apothem / Math.cos(half);
+  const points: Vec2[] = [];
+  for (let k = 0; k < sides; k++) {
+    const angle = (k * 2 * Math.PI) / sides - half;
+    points.push([radius * Math.sin(angle), -radius * Math.cos(angle)]);
+  }
+  return points;
+}
+
+export interface Wall {
+  index: number;
+  start: Vec2;
+  end: Vec2;
+  center: Vec2;
+  length: number;
+  /** Unit vector from start to end (the viewer's right when facing the wall). */
+  dir: Vec2;
+  /** Unit vector pointing into the room. */
+  inward: Vec2;
+  /** Rotation about Y that turns a plane's +Z face toward the room. */
+  facingAngle: number;
+}
+
+export function wallsOf(polygon: readonly Vec2[]): Wall[] {
+  const centroid = polygonCentroid(polygon);
+  return polygon.map((start, index) => {
+    const end = polygon[(index + 1) % polygon.length];
+    const dx = end[0] - start[0];
+    const dz = end[1] - start[1];
+    const length = Math.hypot(dx, dz);
+    const dir: Vec2 = [dx / length, dz / length];
+    const center: Vec2 = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
+    // Pick whichever normal points toward the centroid, so either winding works.
+    let inward: Vec2 = [-dir[1], dir[0]];
+    const toCentroid = [centroid[0] - center[0], centroid[1] - center[1]];
+    if (inward[0] * toCentroid[0] + inward[1] * toCentroid[1] < 0) inward = [dir[1], -dir[0]];
+    const facingAngle = Math.atan2(inward[0], inward[1]);
+    return { index, start, end, center, length, dir, inward, facingAngle };
+  });
+}
+
+/** Point on a wall: `offset` metres from its centre along it, `out` metres off it into the room. */
+export function pointOnWall(wall: Wall, offset: number, out = 0): Vec2 {
+  return [
+    wall.center[0] + wall.dir[0] * offset + wall.inward[0] * out,
+    wall.center[1] + wall.dir[1] * offset + wall.inward[1] * out,
+  ];
+}
+
+export function polygonCentroid(polygon: readonly Vec2[]): Vec2 {
+  let x = 0;
+  let z = 0;
+  for (const p of polygon) {
+    x += p[0];
+    z += p[1];
+  }
+  return [x / polygon.length, z / polygon.length];
+}
+
+export function pointInPolygon(point: Vec2, polygon: readonly Vec2[]): boolean {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [xi, zi] = polygon[i];
+    const [xj, zj] = polygon[j];
+    const crosses = zi > point[1] !== zj > point[1];
+    if (crosses && point[0] < ((xj - xi) * (point[1] - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Rigid placement of a room on the world plan. */
+export interface Placement {
+  position: Vec2;
+  /** Radians about Y, counter-clockwise seen from above (three.js convention). */
+  rotation: number;
+}
+
+export function toWorld(p: Vec2, placement: Placement): Vec2 {
+  const c = Math.cos(placement.rotation);
+  const s = Math.sin(placement.rotation);
+  // three.js rotation about +Y maps (x, z) to (x·cos + z·sin, −x·sin + z·cos).
+  return [p[0] * c + p[1] * s + placement.position[0], -p[0] * s + p[1] * c + placement.position[1]];
+}
+
+export function toLocal(p: Vec2, placement: Placement): Vec2 {
+  const x = p[0] - placement.position[0];
+  const z = p[1] - placement.position[1];
+  const c = Math.cos(placement.rotation);
+  const s = Math.sin(placement.rotation);
+  return [x * c - z * s, x * s + z * c];
+}
+
+/** A wall segment in world space, used for collision. */
+export interface Segment {
+  a: Vec2;
+  b: Vec2;
+}
