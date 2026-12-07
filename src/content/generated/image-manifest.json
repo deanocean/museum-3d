@@ -46,10 +46,11 @@
   "two-men-moon": {
     "file": "paintings/two-men-moon.jpg",
     "width": 3072,
-    "height": 2486,
+    "height": 2464,
     "originalWidth": 4000,
     "originalHeight": 3237,
-    "sha256": "00dd383f08a36e0abbdcad52039b94c7fbe0a88a3c167d4dc06e8f23451fe6ad",
+    "trimmed": true,
+    "sha256": "5d60623c6e3dab16dd88e413a4659c2d3eee2dc531e5371b557ee0ba96cce409",
     "sourceUrl": "https://www.metmuseum.org/art/collection/search/438417",
     "licence": "CC0 (Met Open Access)",
     "fetchedAt": "2026-12-07"
