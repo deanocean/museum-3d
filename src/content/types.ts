@@ -15,9 +15,13 @@ export interface Localized {
 }
 
 /** Where scripts/fetch-paintings.mjs downloads the canonical image from. */
-export type ImageSource =
+export type ImageSource = (
   | { kind: 'commons'; file: string }
-  | { kind: 'met'; objectId: number };
+  | { kind: 'met'; objectId: number }
+) & {
+  /** Trim a dark photographic margin around the canvas when downloading. */
+  trimBorder?: boolean;
+};
 
 export interface Painting {
   id: string;

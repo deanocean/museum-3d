@@ -80,7 +80,7 @@ export const PAINTINGS = [
       url: 'https://www.metmuseum.org/art/collection/search/438417',
     },
     license: 'CC0',
-    source: { kind: 'met', objectId: 438417 },
+    source: { kind: 'met', objectId: 438417, trimBorder: true },
     description:
       '弗里德里希以這個構圖畫過數個版本。兩個背影站在枯樹與岩石旁，凝望一彎新月與一旁的金星；畫家讓觀眾也站在他們身後，一起安靜地看著夜空。',
     palette: ['#3a3326', '#7a6a48', '#c8b98a', '#1e1a14'],

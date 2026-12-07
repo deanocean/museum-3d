@@ -30,14 +30,18 @@ const sharp = (await import('sharp')).default;
 async function readPaintingSources() {
   const text = await readFile(path.join(ROOT, 'src', 'content', 'paintings.ts'), 'utf8');
   const entries = [];
-  const re =
-    /id:\s*'([^']+)'[\s\S]*?source:\s*\{\s*kind:\s*'(commons|met)',\s*(?:file:\s*'([^']+)'|objectId:\s*(\d+))\s*,?\s*\}/g;
+  const re = /id:\s*'([^']+)'[\s\S]*?source:\s*\{([^}]*)\}/g;
   for (const m of text.matchAll(re)) {
-    entries.push(
-      m[2] === 'commons'
-        ? { id: m[1], source: { kind: 'commons', file: m[3] } }
-        : { id: m[1], source: { kind: 'met', objectId: Number(m[4]) } },
-    );
+    const body = m[2];
+    const kind = body.match(/kind:\s*'(commons|met)'/)?.[1];
+    const trim = /trimBorder:\s*true/.test(body);
+    if (kind === 'commons') {
+      entries.push({ id: m[1], trim, source: { kind, file: body.match(/file:\s*'([^']+)'/)[1] } });
+    } else if (kind === 'met') {
+      entries.push({ id: m[1], trim, source: { kind, objectId: Number(body.match(/objectId:\s*(\d+)/)[1]) } });
+    } else {
+      throw new Error(`Painting ${m[1]} has an unknown source: ${body}`);
+    }
   }
   if (entries.length === 0) throw new Error('No paintings found in src/content/paintings.ts');
   return entries;
@@ -99,9 +103,9 @@ async function main() {
   const manifest = (await exists(MANIFEST)) ? JSON.parse(await readFile(MANIFEST, 'utf8')) : {};
   const failures = [];
 
-  for (const { id, source } of await readPaintingSources()) {
+  for (const { id, source, trim } of await readPaintingSources()) {
     const outFile = path.join(OUT_DIR, `${id}.jpg`);
-    if (!force && manifest[id] && (await exists(outFile))) {
+    if (!force && manifest[id] && Boolean(manifest[id].trimmed) === trim && (await exists(outFile))) {
       console.log(`skip  ${id} (already downloaded)`);
       continue;
     }
@@ -110,8 +114,12 @@ async function main() {
         source.kind === 'commons' ? await resolveCommons(source.file) : await resolveMet(source.objectId);
       const res = await politeFetch(resolved.url);
       const original = Buffer.from(await res.arrayBuffer());
-      const image = sharp(original, { limitInputPixels: false }).rotate();
-      const meta = await image.metadata();
+      const meta = await sharp(original, { limitInputPixels: false }).metadata();
+      // Some museum photos include a dark margin around the canvas; trim it when asked.
+      const base = trim
+        ? await sharp(original, { limitInputPixels: false }).rotate().trim({ threshold: 40 }).toBuffer()
+        : original;
+      const image = sharp(base, { limitInputPixels: false }).rotate();
       const out = await image
         .resize({ width: MAX_EDGE, height: MAX_EDGE, fit: 'inside', withoutEnlargement: true })
         .jpeg({ quality: QUALITY, mozjpeg: true, chromaSubsampling: '4:4:4' })
@@ -123,6 +131,7 @@ async function main() {
         height: out.info.height,
         originalWidth: meta.width,
         originalHeight: meta.height,
+        trimmed: trim,
         sha256: createHash('sha256').update(out.data).digest('hex'),
         sourceUrl: resolved.pageUrl,
         licence: resolved.licence,
