@@ -30,6 +30,7 @@ export function Fireflies({
   brightness = 1,
   pulse = true,
 }: MotesProps) {
+  const areaKey = JSON.stringify(area);
   const { geometry, material } = useMemo(() => {
     const b = bounds(area);
     const pos = new Float32Array(count * 3);
@@ -82,7 +83,9 @@ export function Fireflies({
         }`,
     });
     return { geometry, material };
-  }, [area, count, color, heights, size, brightness, pulse]);
+    // Keyed by value, so a parent re-render with equal (but new) arrays keeps the motes where they are.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [areaKey, count, color, heights[0], heights[1], size, brightness, pulse]);
   useEffect(() => () => (geometry.dispose(), material.dispose()), [geometry, material]);
 
   useFrame(({ size, viewport }, delta) => {

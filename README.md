@@ -33,10 +33,11 @@ npm run shots        # 建置後，用無頭 Chrome 拍審查截圖（需要 Pla
 
 1. 在 `src/content/paintings.ts` 加入畫作（附 Wikimedia Commons 檔名或大都會博物館 objectId）。
 2. 在 `src/content/rooms/` 新增房間檔，並在 `rooms/index.ts` 註冊。
-3. 在 `src/world/layout.ts` 放置房間並用走道連到大廳（把大廳對應的 `futureDoors` 改成 `doorways`）。
-4. 若是新風格，在 `src/scene/themes/` 新增主題元件並在 `themes/index.ts` 註冊。
-5. 推送後 GitHub Actions 會自動下載畫作圖檔並提交（`.github/workflows/fetch-paintings.yml`）。
+3. 在 `src/world/layout.ts` 放置房間並用走道連到大廳（把大廳對應的 `futureDoors` 改成 `doorways`）。`PASSAGES` 的 `from` 是大廳、`to` 是新展室，走道會用展室的配色與簡介。
+4. 若是新風格：在 `src/scene/themes/` 新增主題元件並在 `themes/index.ts` 註冊；`src/content/types.ts` 的 `ThemeId` 要加上新主題；若要新的環境音，在 `src/audio/ambience.ts` 加入 `AmbienceBed` 與對應的聲音床。
+5. 用 `npm run dev` 開啟頁面：載入時會檢查房間是否互相重疊、畫作是否超出牆面或擋到門，錯誤訊息會指出要改哪裡。
+6. 推送後 GitHub Actions 會自動下載畫作圖檔並提交（`.github/workflows/fetch-paintings.yml`）。
 
 ### 畫作圖檔
 
-圖檔不手動放入，由 `scripts/fetch-paintings.mjs` 從原始來源下載、縮到長邊 3072 px，並寫入 `src/content/generated/image-manifest.json`（含來源網址與授權）。尚未下載的畫會先顯示以畫作色調繪成的暫代畫面。
+圖檔不手動放入，由 `scripts/fetch-paintings.mjs` 從原始來源下載、產生長邊 2048 px 的展廳用圖與 4096 px 的近看用圖（`@full.jpg`，只在近看時載入），並寫入 `src/content/generated/image-manifest.json`（含來源網址與授權）。尚未下載的畫會先顯示以畫作色調繪成的暫代畫面。

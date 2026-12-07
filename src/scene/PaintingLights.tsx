@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useMuseum } from '../state/store';
 import { WORLD, type PlacedPainting } from '../world/world';
 import { THEMES } from './themes';
 
@@ -65,12 +66,16 @@ export function PaintingLights() {
   }, []);
 
   const lastPick = useRef(new THREE.Vector3(Infinity, 0, 0));
+  const lastRoom = useRef<string | null>(null);
   useFrame(({ camera }, delta) => {
-    // Re-rank only after the visitor has moved a little.
-    if (camera.position.distanceToSquared(lastPick.current) > 0.25) {
+    // Re-rank only after the visitor has moved a little, or crossed into another room.
+    const roomId = useMuseum.getState().currentRoomId;
+    if (camera.position.distanceToSquared(lastPick.current) > 0.25 || roomId !== lastRoom.current) {
       lastPick.current.copy(camera.position);
+      lastRoom.current = roomId;
+      // The room the visitor stands in comes first, so works behind a wall never take its lights.
       const ranked = spots
-        .map((s, i) => ({ i, d: s.target.distanceToSquared(camera.position) }))
+        .map((s, i) => ({ i, d: s.target.distanceToSquared(camera.position) + (WORLD.paintings[i].roomId === roomId ? 0 : 1e4) }))
         .sort((a, b) => a.d - b.d)
         .slice(0, POOL_SIZE)
         .map((r) => r.i);

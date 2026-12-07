@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { FrameStyle } from '../content/types';
-import { wrapText } from '../lib/proceduralTextures';
+import { textTexture, wrapText } from '../lib/proceduralTextures';
 import { useMuseum } from '../state/store';
 import type { PlacedPainting } from '../world/world';
 import { spotFor } from './PaintingLights';
@@ -18,20 +18,35 @@ interface FrameSpec {
 }
 
 const gold = () =>
-  new THREE.MeshStandardMaterial({ color: '#c9a04e', metalness: 1, roughness: 0.32, envMapIntensity: 1.2 });
+  new THREE.MeshStandardMaterial({
+    color: '#b08a45',
+    metalness: 0.9,
+    roughness: 0.4,
+    envMapIntensity: 1,
+  });
 
 const FRAMES: Record<FrameStyle, FrameSpec> = {
-  gilded: { width: 0.11, depth: 0.07, material: gold },
+  gilded: { width: 0.085, depth: 0.065, material: gold },
   darkWood: {
     width: 0.075,
     depth: 0.06,
     liner: 0.014,
-    material: () => new THREE.MeshStandardMaterial({ color: '#2b1c12', metalness: 0, roughness: 0.42 }),
+    material: () =>
+      new THREE.MeshStandardMaterial({
+        color: '#2b1c12',
+        metalness: 0,
+        roughness: 0.42,
+      }),
   },
   blackLacquer: {
     width: 0.05,
     depth: 0.05,
-    material: () => new THREE.MeshStandardMaterial({ color: '#0d0d0f', metalness: 0.1, roughness: 0.18 }),
+    material: () =>
+      new THREE.MeshStandardMaterial({
+        color: '#0d0d0f',
+        metalness: 0.1,
+        roughness: 0.18,
+      }),
   },
 };
 
@@ -59,10 +74,7 @@ export function Painting({ placed, theme }: PaintingProps) {
   const band = liner + spec.width;
 
   const frameGeometry = useMemo(() => buildFrameGeometry(w, h, band, spec.depth, liner + 0.002), [w, h, band, spec, liner]);
-  const linerGeometry = useMemo(
-    () => (liner ? buildFrameGeometry(w, h, liner + 0.002, CANVAS_OFFSET + 0.008, 0.002) : null),
-    [w, h, liner],
-  );
+  const linerGeometry = useMemo(() => (liner ? buildFrameGeometry(w, h, liner + 0.002, CANVAS_OFFSET + 0.008, 0.002) : null), [w, h, liner]);
   const frameMaterial = useMemo(() => spec.material(), [spec]);
   const linerMaterial = useMemo(() => gold(), []);
   const label = useMemo(() => buildLabelTexture(placed, theme.label), [placed, theme.label]);
@@ -155,36 +167,28 @@ function buildFrameGeometry(w: number, h: number, band: number, depth: number, g
 
 function buildLabelTexture(placed: PlacedPainting, style: 'light' | 'dark'): THREE.Texture {
   const { painting } = placed;
-  const W = 1024;
-  const H = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d')!;
-  const ink = style === 'dark' ? '#d8d0bc' : '#1d1a16';
-  const soft = style === 'dark' ? '#9a927f' : '#5a534a';
-  ctx.fillStyle = style === 'dark' ? '#121a33' : '#f3efe6';
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = ink;
-  ctx.textBaseline = 'top';
-  const pad = 64;
-  ctx.font = '600 64px "Noto Serif TC", "Songti TC", "PMingLiU", serif';
-  const titleLines = wrapText(ctx, painting.title.zh, W - pad * 2).slice(0, 2);
-  titleLines.forEach((line, i) => ctx.fillText(line, pad, pad + i * 78));
-  let y = pad + titleLines.length * 78 + 18;
-  ctx.font = 'italic 34px Georgia, "Times New Roman", serif';
-  ctx.fillStyle = soft;
-  ctx.fillText(wrapText(ctx, painting.title.en, W - pad * 2)[0], pad, y);
-  y += 64;
-  ctx.font = '40px "Noto Sans TC", "PingFang TC", sans-serif';
-  ctx.fillStyle = ink;
-  ctx.fillText(`${painting.artist.zh}　${painting.year}`, pad, y);
-  y += 56;
-  ctx.font = '32px "Noto Sans TC", "PingFang TC", sans-serif';
-  ctx.fillStyle = soft;
-  ctx.fillText(wrapText(ctx, painting.collection.zh, W - pad * 2)[0], pad, y);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  return textTexture(1024, 512, (ctx, W, H) => {
+    const ink = style === 'dark' ? '#d8d0bc' : '#1d1a16';
+    const soft = style === 'dark' ? '#9a927f' : '#5a534a';
+    ctx.fillStyle = style === 'dark' ? '#121a33' : '#f3efe6';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = ink;
+    ctx.textBaseline = 'top';
+    const pad = 64;
+    ctx.font = '600 64px "Noto Serif TC", "Songti TC", "PMingLiU", serif';
+    const titleLines = wrapText(ctx, painting.title.zh, W - pad * 2).slice(0, 2);
+    titleLines.forEach((line, i) => ctx.fillText(line, pad, pad + i * 78));
+    let y = pad + titleLines.length * 78 + 18;
+    ctx.font = 'italic 34px Georgia, "Times New Roman", serif';
+    ctx.fillStyle = soft;
+    ctx.fillText(wrapText(ctx, painting.title.en, W - pad * 2)[0], pad, y);
+    y += 64;
+    ctx.font = '40px "Noto Sans TC", "PingFang TC", sans-serif';
+    ctx.fillStyle = ink;
+    ctx.fillText(`${painting.artist.zh}　${painting.year}`, pad, y);
+    y += 56;
+    ctx.font = '32px "Noto Sans TC", "PingFang TC", sans-serif';
+    ctx.fillStyle = soft;
+    ctx.fillText(wrapText(ctx, painting.collection.zh, W - pad * 2)[0], pad, y);
+  });
 }

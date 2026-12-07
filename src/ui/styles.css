@@ -281,7 +281,11 @@ h1 {
   font-family: var(--serif);
   font-size: 14px;
   color: var(--ink-soft);
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
+  padding: 6px 12px;
+  border-radius: 3px;
+  background: rgba(10, 9, 8, 0.45);
+  backdrop-filter: blur(6px);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
 }
 .room-corner span {
   margin-left: 10px;

@@ -44,6 +44,7 @@ const VIEWS = [
   ['02-lobby-skylight', 0, 4, 0, 0.75],
   ['03-lobby-east', -2, 1, -Math.PI / 2 + 0.3, 0.05],
   ['04-passage', 0, -7, 0, 0],
+  ['04b-passage-intro', 0.3, -9.5, Math.PI / 2, 0.05],
   ['05-night-entry', 0, -12, 0, 0.05],
   ['06-night-east', -2.5, -19, -Math.PI / 2 + 0.25, 0],
   ['07-night-west', 2.5, -19, Math.PI / 2 - 0.25, 0],

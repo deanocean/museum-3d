@@ -115,10 +115,14 @@ export function plaster(base: string, seed = 1, contrast = 0.08): { map: THREE.T
     }),
     roughness: cached(`plaster-rough-${seed}`, () => {
       const n = fbm(size, seed + 3, 5, 6);
-      return toTexture(size, (i) => {
-        const v = 200 + (n[i] - 0.5) * 70;
-        return [v, v, v];
-      }, THREE.NoColorSpace);
+      return toTexture(
+        size,
+        (i) => {
+          const v = 200 + (n[i] - 0.5) * 70;
+          return [v, v, v];
+        },
+        THREE.NoColorSpace,
+      );
     }),
   };
 }
@@ -156,10 +160,14 @@ export function marble(base: string, vein: string, seed = 11): { map: THREE.Text
     }),
     roughness: cached(`marble-rough-${seed}`, () => {
       const n = fbm(size, seed + 9, 4, 8);
-      return toTexture(size, (i, x, y) => {
-        const v = joint(x, y) < 1 ? 200 : 45 + n[i] * 35;
-        return [v, v, v];
-      }, THREE.NoColorSpace);
+      return toTexture(
+        size,
+        (i, x, y) => {
+          const v = joint(x, y) < 1 ? 200 : 45 + n[i] * 35;
+          return [v, v, v];
+        },
+        THREE.NoColorSpace,
+      );
     }),
   };
 }
@@ -192,10 +200,14 @@ export function woodPlanks(base: string, seed = 21, planks = 6): { map: THREE.Te
     }),
     roughness: cached(`wood-rough-${seed}`, () => {
       const n = fbm(size / 2, seed + 4, 4, 16);
-      return toTexture(size / 2, (i) => {
-        const v = 120 + n[i] * 60;
-        return [v, v, v];
-      }, THREE.NoColorSpace);
+      return toTexture(
+        size / 2,
+        (i) => {
+          const v = 120 + n[i] * 60;
+          return [v, v, v];
+        },
+        THREE.NoColorSpace,
+      );
     }),
   };
 }
@@ -214,4 +226,31 @@ export function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: 
   }
   if (line) lines.push(line);
   return lines;
+}
+
+/**
+ * A canvas texture of text that redraws itself whenever more web-font glyphs
+ * arrive. Google Fonts serves CJK fonts in many unicode-range slices that can
+ * land after the first draw; without the redraw, late glyphs would stay in a
+ * fallback font, mid-line.
+ */
+export function textTexture(width: number, height: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  const redraw = () => {
+    ctx.save();
+    ctx.clearRect(0, 0, width, height);
+    draw(ctx, width, height);
+    ctx.restore();
+    tex.needsUpdate = true;
+  };
+  redraw();
+  document.fonts.addEventListener('loadingdone', redraw);
+  tex.addEventListener('dispose', () => document.fonts.removeEventListener('loadingdone', redraw));
+  return tex;
 }

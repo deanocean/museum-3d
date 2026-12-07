@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { getRoom } from '../../content/rooms';
 import type { Entrance, FutureDoor, Localized, Vec2 } from '../../content/types';
 import { bounds, circle, pointOnWall, type Wall } from '../../lib/geometry';
-import { marble, plaster, woodPlanks } from '../../lib/proceduralTextures';
+import { marble, plaster, woodPlanks, textTexture } from '../../lib/proceduralTextures';
 import { outlineGeometry } from '../../lib/uvPlane';
 import { WORLD } from '../../world/world';
 import { RoomShell, WallStrip } from '../RoomShell';
@@ -12,6 +12,9 @@ import { Fireflies } from './Fireflies';
 import type { ThemeProps } from './types';
 
 const SKYLIGHT_RADIUS = 2.6;
+/** Dust motes drift in the sun shaft under the skylight. */
+const DUST_AREA = circle(0.4, 0.6, 1.6, 12);
+const DUST_HEIGHTS: [number, number] = [0.4, 6];
 const WELL_HEIGHT = 1.4;
 const SERIF = '"Noto Serif TC", "Songti TC", "PMingLiU", serif';
 
@@ -28,11 +31,30 @@ export function LobbyTheme({ room }: ThemeProps) {
     const wall = plaster('#ece6da', 3, 0.05);
     const floor = marble('#eeeae2', '#c3bdb1', 11);
     return {
-      wall: new THREE.MeshStandardMaterial({ map: wall.map, roughnessMap: wall.roughness, roughness: 1 }),
-      limestone: new THREE.MeshStandardMaterial({ color: '#d9cfbc', roughness: 0.7 }),
-      darkStone: new THREE.MeshStandardMaterial({ color: '#5a5045', roughness: 0.35 }),
-      ceiling: new THREE.MeshStandardMaterial({ map: wall.map, roughness: 1, side: THREE.BackSide }),
-      floor: new THREE.MeshStandardMaterial({ map: floor.map, roughnessMap: floor.roughness, roughness: 1, userData: { envScale: 1.2 } }),
+      wall: new THREE.MeshStandardMaterial({
+        map: wall.map,
+        roughnessMap: wall.roughness,
+        roughness: 1,
+      }),
+      limestone: new THREE.MeshStandardMaterial({
+        color: '#d9cfbc',
+        roughness: 0.7,
+      }),
+      darkStone: new THREE.MeshStandardMaterial({
+        color: '#5a5045',
+        roughness: 0.35,
+      }),
+      ceiling: new THREE.MeshStandardMaterial({
+        map: wall.map,
+        roughness: 1,
+        side: THREE.BackSide,
+      }),
+      floor: new THREE.MeshStandardMaterial({
+        map: floor.map,
+        roughnessMap: floor.roughness,
+        roughness: 1,
+        userData: { envScale: 1.2 },
+      }),
     };
   }, []);
   useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
@@ -70,7 +92,7 @@ export function LobbyTheme({ room }: ThemeProps) {
       <SkyDisc y={H + WELL_HEIGHT} />
       <SkylightMuntins y={H + WELL_HEIGHT - 0.06} />
       <LightShaft height={H + WELL_HEIGHT} />
-      <Fireflies area={circle(0.4, 0.6, 1.6, 12)} count={40} color="#fff1d6" heights={[0.4, 6]} size={5} brightness={0.35} pulse={false} />
+      <Fireflies area={DUST_AREA} count={40} color="#fff1d6" heights={DUST_HEIGHTS} size={5} brightness={0.35} pulse={false} />
 
       {/* Limestone dado, entablature and cornice */}
       {room.walls.map((wall) => (
@@ -93,7 +115,9 @@ export function LobbyTheme({ room }: ThemeProps) {
         const to = room.doorLinks[i];
         if (!to) return null;
         const target = getRoom(to);
-        return <Sign key={i} wall={room.walls[door.wall]} offset={door.offset} y={door.height + 0.62} title={target.name} subtitle={target.subtitle} />;
+        return (
+          <Sign key={i} wall={room.walls[door.wall]} offset={door.offset} y={door.height + 0.62} title={target.name} subtitle={target.subtitle} />
+        );
       })}
       {(def.futureDoors ?? []).map((fd, i) => (
         <FutureDoorway key={i} wall={room.walls[fd.wall]} door={fd} stone={mats.limestone} />
@@ -120,7 +144,7 @@ function Sun({ height }: { height: number }) {
         ref={light}
         position={[-0.5, height, -0.9]}
         color="#fff0d8"
-        intensity={650}
+        intensity={480}
         angle={0.27}
         penumbra={0.35}
         decay={2}
@@ -220,7 +244,15 @@ function LightShaft({ height }: { height: number }) {
 }
 
 function SkylightMuntins({ y }: { y: number }) {
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#3a3833', metalness: 0.6, roughness: 0.4 }), []);
+  const mat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: '#3a3833',
+        metalness: 0.6,
+        roughness: 0.4,
+      }),
+    [],
+  );
   useEffect(() => () => mat.dispose(), [mat]);
   return (
     <group position-y={y}>
@@ -253,19 +285,26 @@ function Pilaster({ at, height, material }: { at: Vec2; height: number; material
   );
 }
 
-function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  draw(canvas.getContext('2d')!, w, h);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
-}
+const canvasTexture = textTexture;
 
 /** Bronze sign with gilt lettering above a doorway. */
-function Sign({ wall, offset, y, title, subtitle }: { wall: Wall; offset: number; y: number; title: Localized; subtitle?: Localized }) {
+const COMING_SOON: Localized = { zh: '籌備中', en: 'Coming soon' };
+
+function Sign({
+  wall,
+  offset,
+  y,
+  title,
+  subtitle,
+  muted = false,
+}: {
+  wall: Wall;
+  offset: number;
+  y: number;
+  title: Localized;
+  subtitle?: Localized;
+  muted?: boolean;
+}) {
   const tex = useMemo(
     () =>
       canvasTexture(1600, 440, (ctx, w, h) => {
@@ -279,12 +318,12 @@ function Sign({ wall, offset, y, title, subtitle }: { wall: Wall; offset: number
         ctx.font = `600 ${subtitle ? 120 : 132}px ${SERIF}`;
         ctx.fillText(title.zh, w / 2, subtitle ? 190 : 265);
         if (subtitle) {
-          ctx.font = `600 92px ${SERIF}`;
-          ctx.fillStyle = '#d4bf94';
+          ctx.font = `${muted ? 400 : 600} ${muted ? 80 : 92}px ${SERIF}`;
+          ctx.fillStyle = muted ? '#a39a8a' : '#d4bf94';
           ctx.fillText(subtitle.zh, w / 2, 340);
         }
       }),
-    [title, subtitle],
+    [title, subtitle, muted],
   );
   useEffect(() => () => tex.dispose(), [tex]);
   const [x, z] = pointOnWall(wall, offset, 0.03);
@@ -300,9 +339,21 @@ function useDoorMaterials() {
   const mats = useMemo(() => {
     const t = woodPlanks('#4a3324', 41, 2);
     return {
-      wood: new THREE.MeshStandardMaterial({ map: t.map, roughnessMap: t.roughness, roughness: 0.65 }),
-      panel: new THREE.MeshStandardMaterial({ map: t.map, color: '#d8c8b8', roughness: 0.55 }),
-      brass: new THREE.MeshStandardMaterial({ color: '#b08d4f', metalness: 1, roughness: 0.3 }),
+      wood: new THREE.MeshStandardMaterial({
+        map: t.map,
+        roughnessMap: t.roughness,
+        roughness: 0.65,
+      }),
+      panel: new THREE.MeshStandardMaterial({
+        map: t.map,
+        color: '#d8c8b8',
+        roughness: 0.55,
+      }),
+      brass: new THREE.MeshStandardMaterial({
+        color: '#b08d4f',
+        metalness: 1,
+        roughness: 0.3,
+      }),
     };
   }, []);
   useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
@@ -310,14 +361,42 @@ function useDoorMaterials() {
 }
 
 /** One door leaf with two raised panels, laid on the wall between offsets. */
-function DoorLeaf({ wall, from, to, height, mats }: { wall: Wall; from: number; to: number; height: number; mats: ReturnType<typeof useDoorMaterials> }) {
+function DoorLeaf({
+  wall,
+  from,
+  to,
+  height,
+  mats,
+}: {
+  wall: Wall;
+  from: number;
+  to: number;
+  height: number;
+  mats: ReturnType<typeof useDoorMaterials>;
+}) {
   const inset = 0.14;
   const lowerTop = height * 0.38;
   return (
     <>
       <WallStrip wall={wall} from={from} to={to} y={height / 2} height={height} depth={0.03} material={mats.wood} />
-      <WallStrip wall={wall} from={from + inset} to={to - inset} y={(inset + lowerTop) / 2} height={lowerTop - inset} depth={0.045} material={mats.panel} />
-      <WallStrip wall={wall} from={from + inset} to={to - inset} y={(lowerTop + inset + height - inset) / 2} height={height - inset - lowerTop - inset} depth={0.045} material={mats.panel} />
+      <WallStrip
+        wall={wall}
+        from={from + inset}
+        to={to - inset}
+        y={(inset + lowerTop) / 2}
+        height={lowerTop - inset}
+        depth={0.045}
+        material={mats.panel}
+      />
+      <WallStrip
+        wall={wall}
+        from={from + inset}
+        to={to - inset}
+        y={(lowerTop + inset + height - inset) / 2}
+        height={height - inset - lowerTop - inset}
+        depth={0.045}
+        material={mats.panel}
+      />
     </>
   );
 }
@@ -339,7 +418,7 @@ function FutureDoorway({ wall, door, stone }: { wall: Wall; door: FutureDoor; st
         <WallStrip key={dx} wall={wall} from={o + dx - 0.015} to={o + dx + 0.015} y={1.1} height={0.45} depth={0.08} material={mats.brass} />
       ))}
       <Stanchions wall={wall} offset={o} width={W + 0.6} brass={mats.brass} />
-      <Sign wall={wall} offset={o} y={Hd + 0.62} title={door.label} />
+      <Sign wall={wall} offset={o} y={Hd + 0.62} title={door.label} subtitle={COMING_SOON} muted />
     </group>
   );
 }
@@ -387,7 +466,14 @@ function Stanchions({ wall, offset, width, brass }: { wall: Wall; offset: number
 /** The museum's front doors: tall, closed, daylight through the transom. */
 function EntranceDoors({ wall, entrance, stone }: { wall: Wall; entrance: Entrance; stone: THREE.Material }) {
   const mats = useDoorMaterials();
-  const glow = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff4e0').multiplyScalar(1.4), toneMapped: false }), []);
+  const glow = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color('#fff4e0').multiplyScalar(1.4),
+        toneMapped: false,
+      }),
+    [],
+  );
   useEffect(() => () => glow.dispose(), [glow]);
   const { offset: o, width: W, height: Hd } = entrance;
   const [tx, tz] = pointOnWall(wall, o, 0.012);
@@ -412,8 +498,15 @@ function PlanLectern({ outline }: { outline: readonly Vec2[] }) {
   const tex = useMemo(() => planTexture(), []);
   const mats = useMemo(
     () => ({
-      stone: new THREE.MeshStandardMaterial({ color: '#e4dccd', roughness: 0.55 }),
-      top: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35, metalness: 0.25 }),
+      stone: new THREE.MeshStandardMaterial({
+        color: '#e4dccd',
+        roughness: 0.55,
+      }),
+      top: new THREE.MeshStandardMaterial({
+        map: tex,
+        roughness: 0.35,
+        metalness: 0.25,
+      }),
     }),
     [tex],
   );

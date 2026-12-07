@@ -117,12 +117,8 @@ export function PlayerController() {
     const requestLock = async () => {
       try {
         // Older browsers return undefined instead of a promise; pointerlockerror covers them.
+        // Success is only counted in onLockChange, when the pointer really is locked.
         await canvas.requestPointerLock();
-        spacedFailures = 0;
-        if (lookMode.current === 'drag') {
-          lookMode.current = 'lock';
-          state().setLookMode('lock');
-        }
       } catch {
         onLockFailed();
       }
@@ -131,6 +127,13 @@ export function PlayerController() {
 
     const onLockChange = () => {
       const locked = document.pointerLockElement === canvas;
+      if (locked) {
+        spacedFailures = 0;
+        if (lookMode.current === 'drag') {
+          lookMode.current = 'lock';
+          state().setLookMode('lock');
+        }
+      }
       if (lookMode.current === 'lock') state().setWalking(locked);
     };
 

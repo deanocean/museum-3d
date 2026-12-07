@@ -72,8 +72,20 @@ export interface Wall {
   facingAngle: number;
 }
 
+/** Twice the signed area in the x/z plane: negative for clockwise seen from above (+y). */
+export function signedArea2(polygon: readonly Vec2[]): number {
+  let sum = 0;
+  polygon.forEach((a, i) => {
+    const b = polygon[(i + 1) % polygon.length];
+    sum += a[0] * b[1] - b[0] * a[1];
+  });
+  return sum;
+}
+
 export function wallsOf(polygon: readonly Vec2[]): Wall[] {
-  const centroid = polygonCentroid(polygon);
+  // Inward is taken from the winding, which also holds for non-convex rooms
+  // (an apse, a cross plan) where the centroid can lie outside a wall's view.
+  const ccwInXZ = signedArea2(polygon) > 0;
   return polygon.map((start, index) => {
     const end = polygon[(index + 1) % polygon.length];
     const dx = end[0] - start[0];
@@ -81,10 +93,8 @@ export function wallsOf(polygon: readonly Vec2[]): Wall[] {
     const length = Math.hypot(dx, dz);
     const dir: Vec2 = [dx / length, dz / length];
     const center: Vec2 = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
-    // Pick whichever normal points toward the centroid, so either winding works.
-    let inward: Vec2 = [-dir[1], dir[0]];
-    const toCentroid = [centroid[0] - center[0], centroid[1] - center[1]];
-    if (inward[0] * toCentroid[0] + inward[1] * toCentroid[1] < 0) inward = [dir[1], -dir[0]];
+    // In x/z coordinates a positive signed area has the interior on the left of each edge, at (-dz, dx).
+    const inward: Vec2 = ccwInXZ ? [-dir[1], dir[0]] : [dir[1], -dir[0]];
     const facingAngle = Math.atan2(inward[0], inward[1]);
     return { index, start, end, center, length, dir, inward, facingAngle };
   });

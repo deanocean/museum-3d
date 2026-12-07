@@ -17,7 +17,9 @@ export interface RoomPlacement extends Placement {
 }
 
 export interface PassageLink {
+  /** The room a visitor comes from, usually the lobby. */
   from: { roomId: string; doorway: number };
+  /** The gallery the passage leads into: it takes this room's colours and intro text. */
   to: { roomId: string; doorway: number };
 }
 

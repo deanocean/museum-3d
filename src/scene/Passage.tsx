@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { plaster, wrapText } from '../lib/proceduralTextures';
+import { plaster, textTexture, wrapText } from '../lib/proceduralTextures';
 import { metricPlane } from '../lib/uvPlane';
 import type { Passage as PassageData } from '../world/world';
 import { THEMES } from './themes';
@@ -19,8 +19,15 @@ export function Passage({ passage }: { passage: PassageData }) {
   const mats = useMemo(() => {
     const t = plaster(look.wall, 5, 0.08);
     return {
-      wall: new THREE.MeshStandardMaterial({ map: t.map, roughnessMap: t.roughness, roughness: 1 }),
-      floor: new THREE.MeshStandardMaterial({ color: look.floor, roughness: 0.45 }),
+      wall: new THREE.MeshStandardMaterial({
+        map: t.map,
+        roughnessMap: t.roughness,
+        roughness: 1,
+      }),
+      floor: new THREE.MeshStandardMaterial({
+        color: look.floor,
+        roughness: 0.45,
+      }),
     };
   }, [look]);
   const side = useMemo(() => metricPlane(length, height, 2.5), [length, height]);
@@ -51,32 +58,28 @@ export function Passage({ passage }: { passage: PassageData }) {
         <planeGeometry args={[panelW, panelW * 0.62]} />
         <meshBasicMaterial map={intro} transparent toneMapped={false} />
       </mesh>
-      {/* Warm wash along the floor from a slot in the ceiling. */}
-      <pointLight position={[0, height - 0.3, 0]} color={look.light} intensity={7} distance={length + 2} decay={2} />
+      {/* A warm slot in the ceiling. No real light: the passage is lit by its own environment map, which keeps
+          the light count fixed and stops warm light spilling into the galleries. */}
+      <mesh position={[0, height - 0.005, 0]} rotation-x={Math.PI / 2}>
+        <planeGeometry args={[0.16, Math.max(0.2, length - 0.4)]} />
+        <meshBasicMaterial color={look.light} transparent opacity={0.75} />
+      </mesh>
     </group>
   );
 }
 
 function introTexture(title: string, subtitle: string, body?: string): THREE.CanvasTexture {
-  const W = 1100;
-  const H = 682;
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = 'rgba(240,234,222,0.92)';
-  ctx.font = `600 64px ${SERIF}`;
-  ctx.fillText(title, 40, 110);
-  ctx.fillStyle = 'rgba(214,190,140,0.95)';
-  ctx.font = `40px ${SERIF}`;
-  ctx.fillText(subtitle, 40, 170);
-  if (body) {
-    ctx.fillStyle = 'rgba(240,234,222,0.82)';
-    ctx.font = `32px ${SANS}`;
-    wrapText(ctx, body, W - 80).forEach((line, i) => ctx.fillText(line, 40, 260 + i * 54));
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
+  return textTexture(1100, 682, (ctx, W) => {
+    ctx.fillStyle = 'rgba(240,234,222,0.92)';
+    ctx.font = `600 64px ${SERIF}`;
+    ctx.fillText(title, 40, 110);
+    ctx.fillStyle = 'rgba(214,190,140,0.95)';
+    ctx.font = `40px ${SERIF}`;
+    ctx.fillText(subtitle, 40, 170);
+    if (body) {
+      ctx.fillStyle = 'rgba(240,234,222,0.82)';
+      ctx.font = `32px ${SANS}`;
+      wrapText(ctx, body, W - 80).forEach((line, i) => ctx.fillText(line, 40, 260 + i * 54));
+    }
+  });
 }

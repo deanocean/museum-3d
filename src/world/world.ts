@@ -93,6 +93,25 @@ function placeRoom(def: RoomDef, placement: Placement): PlacedRoom {
   };
 }
 
+/** Lowest a frame may come to the floor; tall works are raised to keep it. */
+const MIN_BOTTOM_CLEARANCE = 0.45;
+/** Room left around a canvas for its frame and a little air. */
+const FRAME_MARGIN = 0.15;
+
+/** Throws when a work would run past its wall, through the ceiling or over an opening. */
+function checkFits(room: PlacedRoom, id: string, wall: Wall, offset: number, w: number, h: number, centerY: number) {
+  const where = `Painting "${id}" in "${room.def.id}" wall ${wall.index}`;
+  const half = w / 2 + FRAME_MARGIN;
+  if (Math.abs(offset) + half > wall.length / 2) throw new Error(`${where} runs past the wall ends.`);
+  if (centerY + h / 2 + FRAME_MARGIN > room.def.wallHeight) throw new Error(`${where} runs into the ceiling.`);
+  if (centerY - h / 2 - FRAME_MARGIN < 0) throw new Error(`${where} runs into the floor.`);
+  const openings = [...room.def.doorways, ...(room.def.futureDoors ?? []).map((d) => ({ ...d, width: d.width ?? 2 })), ...(room.def.entrance ? [room.def.entrance] : [])];
+  for (const o of openings) {
+    if (o.wall !== wall.index) continue;
+    if (Math.abs(o.offset - offset) < o.width / 2 + half) throw new Error(`${where} overlaps an opening.`);
+  }
+}
+
 function placePaintings(room: PlacedRoom): PlacedPainting[] {
   return room.def.paintings.map((spot) => {
     const painting = getPainting(spot.paintingId);
@@ -101,6 +120,8 @@ function placePaintings(room: PlacedRoom): PlacedPainting[] {
     const scale = spot.scale ?? 1;
     const widthM = (painting.sizeCm.w / 100) * scale;
     const heightM = (painting.sizeCm.h / 100) * scale;
+    const centerHeight = spot.centerHeight ?? Math.max(EYE_LEVEL, heightM / 2 + MIN_BOTTOM_CLEARANCE);
+    checkFits(room, spot.paintingId, wall, spot.offset, widthM, heightM, centerHeight);
     const local = pointOnWall(wall, spot.offset);
     const [x, z] = toWorld(local, room.placement);
     const normalEnd = toWorld(pointOnWall(wall, spot.offset, 1), room.placement);
@@ -109,7 +130,7 @@ function placePaintings(room: PlacedRoom): PlacedPainting[] {
       roomId: room.def.id,
       frame: spot.frame ?? room.def.frame,
       featured: spot.featured ?? false,
-      position: [x, spot.centerHeight ?? EYE_LEVEL, z],
+      position: [x, centerHeight, z],
       rotationY: wall.facingAngle + room.placement.rotation,
       normal: [normalEnd[0] - x, normalEnd[1] - z],
       widthM,
@@ -166,10 +187,9 @@ function buildPassage(rooms: Map<string, PlacedRoom>, link: (typeof PASSAGES)[nu
   }
   const dx = to.centre[0] - from.centre[0];
   const dz = to.centre[1] - from.centre[1];
-  const fromRoom = rooms.get(link.from.roomId)!;
   const toRoom = rooms.get(link.to.roomId)!;
   return {
-    leadsTo: toRoom.def.theme === 'lobby' ? fromRoom : toRoom,
+    leadsTo: toRoom,
     a: from.centre,
     b: to.centre,
     width: from.door.width,
@@ -199,6 +219,7 @@ export function buildWorld(): World {
   if (unplaced.length) console.warn(`Rooms defined but not placed in layout.ts: ${unplaced.join(', ')}`);
 
   const placed = [...rooms.values()];
+  checkNoOverlap(placed);
   const passages = PASSAGES.map((link) => buildPassage(rooms, link));
   return {
     rooms: placed,
@@ -206,6 +227,30 @@ export function buildWorld(): World {
     paintings: placed.flatMap(placePaintings),
     colliders: [...placed.flatMap(roomColliders), ...passages.flatMap(passageColliders)],
   };
+}
+
+/** Rooms must not overlap: roomAt, fog and sound all assume one room per point. */
+function checkNoOverlap(rooms: PlacedRoom[]) {
+  const cross = (o: Vec2, a: Vec2, b: Vec2) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const EPS = 1e-6;
+  const properlyIntersect = (p1: Vec2, p2: Vec2, q1: Vec2, q2: Vec2) => {
+    const d1 = cross(q1, q2, p1);
+    const d2 = cross(q1, q2, p2);
+    const d3 = cross(p1, p2, q1);
+    const d4 = cross(p1, p2, q2);
+    return ((d1 > EPS && d2 < -EPS) || (d1 < -EPS && d2 > EPS)) && ((d3 > EPS && d4 < -EPS) || (d3 < -EPS && d4 > EPS));
+  };
+  for (let i = 0; i < rooms.length; i++) {
+    for (let j = i + 1; j < rooms.length; j++) {
+      const A = rooms[i].worldPolygon;
+      const B = rooms[j].worldPolygon;
+      const edgesCross = A.some((a1, ai) =>
+        B.some((b1, bi) => properlyIntersect(a1, A[(ai + 1) % A.length], b1, B[(bi + 1) % B.length])),
+      );
+      const contained = A.some((p) => pointInPolygon(p, B)) || B.some((p) => pointInPolygon(p, A));
+      if (edgesCross || contained) throw new Error(`Rooms "${rooms[i].def.id}" and "${rooms[j].def.id}" overlap; move one in layout.ts.`);
+    }
+  }
 }
 
 export const WORLD = buildWorld();

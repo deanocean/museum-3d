@@ -72,7 +72,7 @@ export interface PaintingPlacement {
   paintingId: string;
   wall: number;
   offset: number;
-  /** Height of the painting's centre above the floor. Defaults to eye level (1.55 m). */
+  /** Height of the painting's centre above the floor. Defaults to eye level (1.55 m), raised for tall works so the frame clears the floor by 45 cm. */
   centerHeight?: number;
   /** Multiplier on real size; keep 1 unless a work is too small to read. */
   scale?: number;
