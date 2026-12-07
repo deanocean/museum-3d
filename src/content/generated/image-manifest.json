@@ -1,1 +1,57 @@
-{}
+{
+  "cafe-terrace": {
+    "file": "paintings/cafe-terrace.jpg",
+    "width": 2348,
+    "height": 2945,
+    "originalWidth": 2348,
+    "originalHeight": 2945,
+    "sha256": "e879b8d72dadca7562b084565cb133ef8c0a5ef6161fd82580054ee3233e5bb6",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_-_Cafe_Terrace_at_Night_(Yorck).jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-07"
+  },
+  "falling-rocket": {
+    "file": "paintings/falling-rocket.jpg",
+    "width": 2312,
+    "height": 3072,
+    "originalWidth": 4371,
+    "originalHeight": 5807,
+    "sha256": "c7306f371c06013669173fae46188dad07c3ca590c9bb7f3bdf6aebf51d1416d",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Whistler-Nocturne_in_black_and_gold.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-07"
+  },
+  "starry-night": {
+    "file": "paintings/starry-night.jpg",
+    "width": 3072,
+    "height": 2433,
+    "originalWidth": 44567,
+    "originalHeight": 35291,
+    "sha256": "fd0083c52e1d8245f3a5816cc76934d5a15b7488e15b382515df19c58df74951",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-07"
+  },
+  "starry-night-rhone": {
+    "file": "paintings/starry-night-rhone.jpg",
+    "width": 3072,
+    "height": 2381,
+    "originalWidth": 5407,
+    "originalHeight": 4191,
+    "sha256": "08e243768192a6cf84c5af2b9727be9236906788fb617f640788aa2ed4d78e52",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Starry_Night_Over_the_Rhone.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-07"
+  },
+  "two-men-moon": {
+    "file": "paintings/two-men-moon.jpg",
+    "width": 3072,
+    "height": 2486,
+    "originalWidth": 4000,
+    "originalHeight": 3237,
+    "sha256": "00dd383f08a36e0abbdcad52039b94c7fbe0a88a3c167d4dc06e8f23451fe6ad",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/438417",
+    "licence": "CC0 (Met Open Access)",
+    "fetchedAt": "2026-12-07"
+  }
+}
