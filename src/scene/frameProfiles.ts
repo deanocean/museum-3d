@@ -9,7 +9,7 @@ import type { FrameStyle } from '../content/types';
  * canvas, in units of the moulding: d = 0 at the outer edge to 1 at the sight
  * edge, z = 0 at the wall to 1 at the moulding's full depth.
  */
-type P = [number, number];
+export type P = [number, number];
 
 function arc(cd: number, cz: number, r: number, fromDeg: number, toDeg: number, steps = 7): P[] {
   const pts: P[] = [];
@@ -64,7 +64,17 @@ export const PROFILES: Record<FrameStyle, (aspect: number) => P[]> = {
  */
 export function sweepFrame(style: FrameStyle, w: number, h: number, band: number, depth: number, gap = 0.002): THREE.BufferGeometry {
   const reach = band - gap;
-  const profile = PROFILES[style]((reach / depth) * 1).map(([d, z]): P => [d * reach, z * depth]);
+  return sweepProfile(PROFILES[style](reach / depth), w, h, band, depth, gap);
+}
+
+/**
+ * Sweeps any profile (in the units above: d from the outer edge to the sight
+ * edge, z off the wall) around a w × h opening; see sweepFrame. Door surrounds
+ * use it too, with the sill run below the floor where it is not wanted.
+ */
+export function sweepProfile(unitProfile: readonly P[], w: number, h: number, band: number, depth: number, gap = 0): THREE.BufferGeometry {
+  const reach = band - gap;
+  const profile = unitProfile.map(([d, z]): P => [d * reach, z * depth]);
   // Per-segment 2D normals (rotate the tangent -90°), then per-vertex: shared across a joint only when smooth.
   const segN = profile.slice(0, -1).map((p, i) => {
     const q = profile[i + 1];
