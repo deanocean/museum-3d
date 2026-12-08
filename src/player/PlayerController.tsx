@@ -6,12 +6,9 @@ import { THEMES } from '../scene/themes';
 import { useMuseum } from '../state/store';
 import { SPAWN } from '../world/layout';
 import { toWorld } from '../lib/geometry';
-import { PLACED_WORLDS } from '../world/paintingWorlds';
-import { portalAt, portalForWorld, roomToPainted } from '../world/portals';
 import { roomAt, WORLD, type PlacedPainting } from '../world/world';
 import { resolveCollisions } from './collision';
 import { focusView } from './focusPose';
-import { leavePaintingWorld, passThroughLight, takeTeleport } from './travel';
 
 const EYE_HEIGHT = 1.65;
 const BODY_RADIUS = 0.32;
@@ -90,22 +87,6 @@ export function PlayerController() {
         const [wx, wz] = toWorld([x, z], room.placement);
         api.teleport(wx, wz, yawRad + room.placement.rotation, pitchRad);
       },
-      /** Stands in a painted world just past the window, facing in (as if walked through). */
-      enterWorld(id: string, dx = 0, dz = 0, yawRad = 0, pitchRad = 0) {
-        const w = PLACED_WORLDS.find((p) => p.def.id === id)!;
-        api.teleport(w.eye[0] + dx, w.eye[1] + dz, yawRad, pitchRad);
-        useMuseum.setState({ paintingWorld: id, currentRoomId: portalForWorld(id)!.window.roomId, insideRoom: true });
-      },
-      /** Stands on the painter's spot before a painting's window. */
-      painterSpot(id: string, pitchRad = 0) {
-        const portal = portalForWorld(id)!;
-        api.teleport(portal.painterSpot[0], portal.painterSpot[1], portal.facingYaw, pitchRad);
-        useMuseum.setState({ paintingWorld: null });
-      },
-      async probe(id: string, x: number, y: number, z: number) {
-        const { builtWorlds } = await import('../scene/worlds/PaintingWorlds');
-        return builtWorlds.get(id)?.probe(gl, [x, y, z]);
-      },
       /** Where the visitor is, for scripts. */
       where() {
         const { currentRoomId, insideRoom, isolatedShown } = useMuseum.getState();
@@ -122,7 +103,7 @@ export function PlayerController() {
       },
       state() {
         const st = useMuseum.getState();
-        return { walking: st.walking, world: st.paintingWorld, room: st.currentRoomId, focused: st.focusedPaintingId };
+        return { walking: st.walking, room: st.currentRoomId, focused: st.focusedPaintingId };
       },
       focus(id: string, zoom = 1) {
         focus.current.zoom = zoom;
@@ -195,11 +176,6 @@ export function PlayerController() {
     const onKeyDown = (e: KeyboardEvent) => {
       const s = state();
       if (!s.started || e.repeat) return;
-      // Q steps back out of a painted world.
-      if (e.code === 'KeyQ' && s.paintingWorld) {
-        leavePaintingWorld();
-        return;
-      }
       if (s.focusedPaintingId) {
         if (e.code === 'Escape' || e.code === 'KeyE' || e.code === 'KeyQ') {
           s.unfocus();
@@ -338,41 +314,14 @@ export function PlayerController() {
       vel.current.multiplyScalar(Math.exp(-dt * 12));
     }
 
-    const jump = takeTeleport();
-    if (jump) {
-      pos.current = [jump.position[0], jump.position[1]];
-      yaw.current = jump.yaw;
-      vel.current.set(0, 0);
-    }
-
     const before: [number, number] = [pos.current[0], pos.current[1]];
     pos.current[0] += vel.current.x * dt;
     pos.current[1] += vel.current.y * dt;
     resolveCollisions(pos.current, BODY_RADIUS, WORLD.colliders);
     const moved = Math.hypot(pos.current[0] - before[0], pos.current[1] - before[1]);
 
-    // Through a painting's window: on the far side the visitor stands exactly
-    // where the window was showing them, so the step is seamless.
-    if (!s.paintingWorld && !focused) {
-      const portal = portalAt(pos.current);
-      const towardGlass = portal ? -(vel.current.x * portal.normal[0] + vel.current.y * portal.normal[1]) : 0;
-      if (portal && towardGlass > 0.2) {
-        const there = roomToPainted(portal, pos.current, EYE_HEIGHT, yaw.current);
-        pos.current = [there.position[0], there.position[1]];
-        yaw.current = there.yaw;
-        vel.current.rotateAround(scratch.origin, portal.facingYaw);
-        useMuseum.setState({ paintingWorld: portal.world.def.id });
-        passThroughLight();
-      }
-    } else if (s.paintingWorld) {
-      // Backing into the opening behind the painter's place leads out again.
-      const w = PLACED_WORLDS.find((p) => p.def.id === s.paintingWorld);
-      if (w && pos.current[1] - w.eye[1] > 0.27) leavePaintingWorld();
-    }
-
-    // Footsteps and a very slight head bob. In a painted world, the visitor is still in the hall it hangs in.
-    const inWorld = s.paintingWorld ? portalForWorld(s.paintingWorld) : undefined;
-    const room = inWorld ? WORLD.rooms.find((r) => r.def.id === inWorld.window.roomId)! : roomAt(pos.current);
+    // Footsteps and a very slight head bob.
+    const room = roomAt(pos.current);
     stride.current += moved;
     if (stride.current > STRIDE) {
       stride.current = 0;
@@ -418,7 +367,7 @@ export function PlayerController() {
 }
 
 const smoothstep = (t: number) => t * t * (3 - 2 * t);
-const scratch = { euler: new THREE.Euler(), matrix: new THREE.Matrix4(), quat: new THREE.Quaternion(), origin: new THREE.Vector2() };
+const scratch = { euler: new THREE.Euler(), matrix: new THREE.Matrix4(), quat: new THREE.Quaternion() };
 
 function findNearby(pos: [number, number], yaw: number): string | null {
   const fx = -Math.sin(yaw);

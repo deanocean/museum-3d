@@ -98,6 +98,26 @@
       "id": "ceramic_vase_03",
       "res": "1k",
       "use": "milkmaid: blue jug on the table (tinted)"
+    },
+    {
+      "id": "brass_pot_01",
+      "res": "1k",
+      "use": "brass pot hanging by the Milkmaid window"
+    },
+    {
+      "id": "wooden_broom",
+      "res": "1k",
+      "use": "broom leaning in the kitchen corner"
+    },
+    {
+      "id": "wooden_stool_02",
+      "res": "1k",
+      "use": "stool pushed back from the kitchen table"
+    },
+    {
+      "id": "wooden_candlestick",
+      "res": "1k",
+      "use": "candlestick on the hall table"
     }
   ]
 }
