@@ -37,10 +37,12 @@ export function Niche({ wall, offset, stone }: { wall: Wall; offset: number; sto
   const geos = useMemo(() => {
     const r = W / 2;
     // Half-cylinder recess, open toward the room, centred on the frame's face.
-    const back = new THREE.CylinderGeometry(r, r, SPRING, 48, 1, true, Math.PI / 2, Math.PI);
+    // A hair smaller than the opening, so its back never touches (and flickers against) the wall plane.
+    const rr = r - 0.015;
+    const back = new THREE.CylinderGeometry(rr, rr, SPRING, 48, 1, true, Math.PI / 2, Math.PI);
     back.translate(0, SPRING / 2, DEPTH);
     // Half-dome over it.
-    const dome = new THREE.SphereGeometry(r, 48, 16, Math.PI, Math.PI, 0, Math.PI / 2);
+    const dome = new THREE.SphereGeometry(rr, 48, 16, Math.PI, Math.PI, 0, Math.PI / 2);
     dome.translate(0, SPRING, DEPTH);
     // Spandrels: the flat face between the arch and the square head of the surround.
     const s = new THREE.Shape();
@@ -72,8 +74,9 @@ export function Niche({ wall, offset, stone }: { wall: Wall; offset: number; sto
   return (
     <group position={[x, 0, z]} rotation-y={wall.facingAngle}>
       <mesh geometry={geos.surround} material={stone} castShadow receiveShadow />
-      <mesh geometry={geos.back} material={mats.recess} receiveShadow />
-      <mesh geometry={geos.dome} material={mats.recess} receiveShadow />
+      {/* Curved recess lit live: the baked lightmap breaks up on its tight curve. */}
+      <mesh geometry={geos.back} material={mats.recess} receiveShadow userData={{ bake: 'skip' }} />
+      <mesh geometry={geos.dome} material={mats.recess} receiveShadow userData={{ bake: 'skip' }} />
       <mesh geometry={geos.spandrel} material={stone} receiveShadow />
       <mesh geometry={geos.arch} material={stone} castShadow />
       {/* Pedestal: dark marble, base and cap mouldings */}
@@ -87,7 +90,7 @@ export function Niche({ wall, offset, stone }: { wall: Wall; offset: number; sto
         <mesh position-y={1.24} material={mats.plinth} castShadow receiveShadow>
           <boxGeometry args={[0.58, 0.08, 0.58]} />
         </mesh>
-        <Prop id="marble_bust_01" position={[0, 1.31, 0]} scale={1.6} />
+        <Prop id="marble_bust_01" position={[0, 1.31, 0]} scale={2} />
       </group>
       <BustLight y={H + 0.6} z={DEPTH + 1.6} target={[0, 1.8, DEPTH]} />
     </group>
@@ -104,7 +107,7 @@ function BustLight({ y, z, target }: { y: number; z: number; target: [number, nu
   return (
     <>
       <object3D ref={t} position={target} />
-      <spotLight ref={light} position={[0.8, y, z]} color="#ffe8c8" intensity={18} angle={0.32} penumbra={0.8} decay={2} castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-0.0004} />
+      <spotLight ref={light} position={[0.8, y, z]} color="#ffe8c8" intensity={70} angle={0.3} penumbra={0.8} decay={2} castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-0.002} shadow-normalBias={0.02} />
     </>
   );
 }

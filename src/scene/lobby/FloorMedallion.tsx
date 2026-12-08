@@ -39,8 +39,8 @@ function marbleFill(ctx: CanvasRenderingContext2D, w: number, h: number, base: s
     ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
   ctx.strokeStyle = vein;
-  for (let i = 0; i < 14; i++) {
-    ctx.globalAlpha = 0.12 + rnd() * 0.2;
+  for (let i = 0; i < 40; i++) {
+    ctx.globalAlpha = 0.18 + rnd() * 0.3;
     ctx.lineWidth = 0.6 + rnd() * 1.6;
     ctx.beginPath();
     let x = rnd() * w;
@@ -66,8 +66,8 @@ function medallionTexture(rays: number): THREE.CanvasTexture {
   };
   const cream = layer('#cbbb9c', '#a3937a', 7);
   const dark = layer('#4a4540', '#8d857a', 11);
-  const rust = layer('#8e5f4c', '#c49a84', 13);
-  const verde = layer('#5f675c', '#a9b2a4', 17);
+  const rust = layer('#8a6b56', '#b99a85', 13);
+  const verde = layer('#5a6255', '#98a090', 17);
 
   return textTexture(N, N, (ctx) => {
     const c = N / 2;

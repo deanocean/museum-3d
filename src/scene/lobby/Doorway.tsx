@@ -222,7 +222,7 @@ function inscription(title: Localized, subtitle: Localized | undefined, muted: b
     if (subtitle) {
       cut(name, h * 0.38, h * 0.36, muted ? '#7a6548' : '#86622a', h * 0.05);
       ctx.globalAlpha = muted ? 0.8 : 1;
-      cut(subtitle.zh, h * 0.24, h * 0.8, muted ? '#7d7262' : '#8c6a32', h * 0.05);
+      cut(subtitle.zh, h * 0.24, h * 0.8, muted ? '#5f5040' : '#8c6a32', h * 0.05);
       ctx.globalAlpha = 1;
     } else {
       cut(name, h * 0.44, h * 0.52, '#86622a', h * 0.08);

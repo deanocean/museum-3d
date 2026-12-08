@@ -110,7 +110,6 @@ export function LobbyTheme({ room }: ThemeProps) {
       </mesh>
       <SkyDisc y={oculusY + WELL_HEIGHT} />
       <SkylightMuntins y={oculusY + WELL_HEIGHT - 0.06} />
-      <LightShaft height={oculusY + WELL_HEIGHT} />
       <DomeBounce />
       <Fireflies area={DUST_AREA} count={40} color="#fff1d6" heights={DUST_HEIGHTS} size={5} brightness={0.35} pulse={false} />
 
@@ -239,50 +238,6 @@ function DomeBounce() {
       <object3D ref={target} position={[0, 20, 0]} />
       <spotLight ref={light} position={[0.4, 2.2, 0.8]} color="#ffe6c4" intensity={140} angle={1.3} penumbra={0.7} decay={1.5} />
     </>
-  );
-}
-
-/** Faint cone of light from the skylight to the floor. */
-function LightShaft({ height }: { height: number }) {
-  const material = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        uniforms: { uColor: { value: new THREE.Color('#fff1d6') } },
-        vertexShader: /* glsl */ `
-          varying float vY; varying vec3 vN; varying vec3 vView;
-          void main() {
-            vY = uv.y;
-            vec4 wp = modelMatrix * vec4(position, 1.0);
-            vN = normalize(mat3(modelMatrix) * normal);
-            vView = normalize(cameraPosition - wp.xyz);
-            gl_Position = projectionMatrix * viewMatrix * wp;
-          }`,
-        fragmentShader: /* glsl */ `
-          uniform vec3 uColor; varying float vY; varying vec3 vN; varying vec3 vView;
-          void main() {
-            float edge = pow(clamp(1.0 - abs(dot(normalize(vN), normalize(vView))), 0.0, 1.0), 1.5);
-            // Soft everywhere: faded at the rim, at the floor and where it leaves the oculus, so no edge is ever seen.
-            float body = (1.0 - edge) * (1.0 - edge);
-            float a = body * smoothstep(0.0, 0.6, vY) * (1.0 - smoothstep(0.8, 1.0, vY)) * 0.035;
-            gl_FragColor = vec4(uColor * a, 1.0);
-          }`,
-      }),
-    [],
-  );
-  useEffect(() => () => material.dispose(), [material]);
-  // Leans the same way as the sun: from (−0.5, −0.9) at the top to (0.9, 1.6) on the floor.
-  const lean = Math.atan2(Math.hypot(1.4, 2.5), height);
-  const dir = Math.atan2(1.4, 2.5);
-  return (
-    <group position={[0.2, height / 2, 0.35]} rotation-y={dir}>
-      <mesh rotation-x={-lean} material={material}>
-        <cylinderGeometry args={[SKYLIGHT_RADIUS * 0.9, 2.1, height / Math.cos(lean), 48, 1, true]} />
-      </mesh>
-    </group>
   );
 }
 
