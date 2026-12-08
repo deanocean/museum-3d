@@ -71,6 +71,98 @@
       ],
       "source": "https://polyhaven.com/a/velour_velvet",
       "licence": "CC0"
+    },
+    "floor_tiles_06": {
+      "res": "2k",
+      "process": 2,
+      "maps": [
+        "diff",
+        "nor_gl",
+        "rough",
+        "ao"
+      ],
+      "source": "https://polyhaven.com/a/floor_tiles_06",
+      "licence": "CC0"
+    },
+    "painted_plaster_wall": {
+      "res": "2k",
+      "process": 2,
+      "maps": [
+        "diff",
+        "nor_gl",
+        "rough",
+        "ao"
+      ],
+      "source": "https://polyhaven.com/a/painted_plaster_wall",
+      "licence": "CC0"
+    },
+    "patterned_terracotta_tiling": {
+      "res": "2k",
+      "process": 2,
+      "maps": [
+        "diff",
+        "nor_gl",
+        "rough",
+        "ao"
+      ],
+      "source": "https://polyhaven.com/a/patterned_terracotta_tiling",
+      "licence": "CC0"
+    },
+    "medieval_wood": {
+      "res": "2k",
+      "process": 2,
+      "maps": [
+        "diff",
+        "nor_gl",
+        "rough",
+        "ao"
+      ],
+      "source": "https://polyhaven.com/a/medieval_wood",
+      "licence": "CC0"
+    },
+    "dark_wood": {
+      "res": "1k",
+      "process": 2,
+      "maps": [
+        "diff",
+        "nor_gl",
+        "rough",
+        "ao"
+      ],
+      "source": "https://polyhaven.com/a/dark_wood",
+      "licence": "CC0"
+    }
+  },
+  "models": {
+    "wicker_basket_01": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/wicker_basket_01",
+      "licence": "CC0"
+    },
+    "wicker_basket_02": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/wicker_basket_02",
+      "licence": "CC0"
+    },
+    "jug_01": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/jug_01",
+      "licence": "CC0"
+    },
+    "wooden_bowl_01": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/wooden_bowl_01",
+      "licence": "CC0"
+    },
+    "wooden_bucket_02": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/wooden_bucket_02",
+      "licence": "CC0"
+    },
+    "ceramic_vase_03": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/ceramic_vase_03",
+      "licence": "CC0"
     }
   }
 }
