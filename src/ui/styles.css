@@ -439,3 +439,12 @@ h1 {
   opacity: 1;
   transition: opacity 0.38s ease-in;
 }
+
+/* Full black, driven every frame from the scene (see setScreenDim). */
+.screen-dim {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
