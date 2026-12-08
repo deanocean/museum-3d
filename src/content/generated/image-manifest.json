@@ -38,6 +38,19 @@
     "licence": "Public domain",
     "fetchedAt": "2026-12-07"
   },
+  "fighting-temeraire": {
+    "file": "paintings/fighting-temeraire.jpg",
+    "fullFile": "paintings/fighting-temeraire@full.jpg",
+    "width": 2048,
+    "height": 1522,
+    "originalWidth": 5684,
+    "originalHeight": 4223,
+    "trimmed": false,
+    "sha256": "f046d1c3672363d1b8726fc3a206a2cdb593b0c4ac4bbcb002eb25e9c175b4e1",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:The_Fighting_Temeraire,_JMW_Turner,_National_Gallery.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-08"
+  },
   "little-street": {
     "file": "paintings/little-street.jpg",
     "fullFile": "paintings/little-street@full.jpg",
@@ -61,6 +74,19 @@
     "trimmed": false,
     "sha256": "b06955fc319ceb09221849dff518cbc9a64072626149a193ce078eece0ea4b3f",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Johannes_Vermeer_-_Het_melkmeisje_-_Google_Art_Project.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-08"
+  },
+  "raft-of-medusa": {
+    "file": "paintings/raft-of-medusa.jpg",
+    "fullFile": "paintings/raft-of-medusa@full.jpg",
+    "width": 2048,
+    "height": 1398,
+    "originalWidth": 5872,
+    "originalHeight": 4008,
+    "trimmed": false,
+    "sha256": "8b0237854747206e2f2cb24f109f07204404f5980cc14ed58b14dc1db341d807",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:JEAN_LOUIS_TH%C3%89ODORE_G%C3%89RICAULT_-_La_Balsa_de_la_Medusa_(Museo_del_Louvre,_1818-19).jpg",
     "licence": "Public domain",
     "fetchedAt": "2026-12-08"
   },
@@ -113,6 +139,19 @@
     "trimmed": false,
     "sha256": "3b4356d2208df4910579c7fed8c778ca69f1c3c58d2db99a2631eb74a5b52ae2",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Vermeer-view-of-delft.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-08"
+  },
+  "wanderer-fog": {
+    "file": "paintings/wanderer-fog.jpg",
+    "fullFile": "paintings/wanderer-fog@full.jpg",
+    "width": 1599,
+    "height": 2048,
+    "originalWidth": 2327,
+    "originalHeight": 2980,
+    "trimmed": false,
+    "sha256": "99676eb6c97d4a1abc327475b9945e9e21357dac5fef4c29fef11c785377b992",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Caspar_David_Friedrich_-_Wanderer_above_the_sea_of_fog.jpg",
     "licence": "Public domain",
     "fetchedAt": "2026-12-08"
   },
