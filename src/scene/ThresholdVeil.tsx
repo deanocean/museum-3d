@@ -26,6 +26,9 @@ export const veilFragment = /* glsl */ `
   uniform float uSeed;
   uniform vec2 uSize;
   uniform float uBack;
+  uniform vec3 uBase;
+  uniform vec3 uMist;
+  uniform float uStars;
   varying vec2 vUv;
   varying float vDist;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -37,7 +40,7 @@ export const veilFragment = /* glsl */ `
     vec2 p = vUv * uSize;
     // Barely-there drifting mist, so the dark is not flat.
     float m = noise(p * 0.8 + vec2(uTime * 0.03 + uSeed, -uTime * 0.02)) * 0.5 + noise(p * 2.1 - vec2(uTime * 0.05, uSeed)) * 0.25;
-    vec3 col = vec3(0.004, 0.006, 0.016) + vec3(0.006, 0.01, 0.025) * m * uBack;
+    vec3 col = uBase + uMist * m * uBack;
     float a = uAlpha * (0.9 + 0.2 * m);
     // Points of light at this slice's depth: two fine layers, pin-sharp at any
     // distance (never below a pixel, never swelling up close), each with its own
@@ -67,7 +70,7 @@ export const veilFragment = /* glsl */ `
       }
     }
     // Fade a slice's stars as the visitor walks up to it, so none sweeps past the eye.
-    stars *= smoothstep(0.35, 1.2, vDist);
+    stars *= smoothstep(0.35, 1.2, vDist) * uStars;
     col += stars * 0.6;
     a = max(a, min(1.0, dot(stars, vec3(0.33)) * 0.9));
     gl_FragColor = vec4(col, a);
@@ -75,10 +78,30 @@ export const veilFragment = /* glsl */ `
   }
 `;
 
+/**
+ * What a veil is made of: the night's star-pricked dark by default; a gallery
+ * may hang another (the summit's is cloud). Colours in sRGB.
+ */
+export interface VeilLook {
+  base: string;
+  mist: string;
+  stars: boolean;
+}
+export const NIGHT_VEIL: VeilLook = { base: '#0c0f1f', mist: '#121a2c', stars: true };
+
+/** The veil's look as shader uniforms, for any material built on veilFragment. */
+export function veilUniforms(look: VeilLook = NIGHT_VEIL) {
+  return {
+    uBase: { value: new THREE.Color(look.base) },
+    uMist: { value: new THREE.Color(look.mist) },
+    uStars: { value: look.stars ? 1 : 0 },
+  };
+}
+
 /** Slices of darkness over the last `depth` metres of a passage (see Passage), the farthest fully opaque. */
 const SLICES = 10;
 
-export function ThresholdVeil({ width, height, depth = 2.2 }: { width: number; height: number; depth?: number }) {
+export function ThresholdVeil({ width, height, depth = 2.2, look }: { width: number; height: number; depth?: number; look?: VeilLook }) {
   const materials = useMemo(
     () =>
       Array.from({ length: SLICES }, (_, i) => {
@@ -93,6 +116,7 @@ export function ThresholdVeil({ width, height, depth = 2.2 }: { width: number; h
             uSeed: { value: i * 1.731 },
             uSize: { value: new THREE.Vector2(width, height) },
             uBack: { value: i === 0 ? 1 : 0.3 },
+            ...veilUniforms(look),
           },
           transparent: i !== 0,
           depthWrite: i === 0,
@@ -101,7 +125,7 @@ export function ThresholdVeil({ width, height, depth = 2.2 }: { width: number; h
           side: THREE.DoubleSide,
         });
       }),
-    [width, height],
+    [width, height, look],
   );
   useEffect(() => () => materials.forEach((m) => m.dispose()), [materials]);
   useFrame((_, delta) => {

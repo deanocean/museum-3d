@@ -131,6 +131,30 @@
       ],
       "source": "https://polyhaven.com/a/dark_wood",
       "licence": "CC0"
+    },
+    "rock_face": {
+      "res": "2k",
+      "process": 2,
+      "maps": [
+        "diff",
+        "nor_gl",
+        "rough",
+        "ao"
+      ],
+      "source": "https://polyhaven.com/a/rock_face",
+      "licence": "CC0"
+    },
+    "rock_boulder_dry": {
+      "res": "1k",
+      "process": 2,
+      "maps": [
+        "diff",
+        "nor_gl",
+        "rough",
+        "ao"
+      ],
+      "source": "https://polyhaven.com/a/rock_boulder_dry",
+      "licence": "CC0"
     }
   },
   "models": {

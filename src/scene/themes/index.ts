@@ -3,10 +3,13 @@ import type { ThemeId } from '../../content/types';
 import type { AmbienceBed, FootstepSurface } from '../../audio/ambience';
 import type { EnvironmentSpec } from '../RoomEnvironment';
 import type { Passage as PassageData } from '../../world/world';
+import type { VeilLook } from '../ThresholdVeil';
 import { DelftHouse } from './delft/DelftHouse';
 import { DelftGang } from './delft/Gang';
 import { LobbyTheme } from './LobbyTheme';
 import { NightTheme } from './NightTheme';
+import { SublimeTheme } from './sublime/SublimeTheme';
+import { SUBLIME_FOG, SUMMIT_VEIL } from './sublime/weather';
 import type { ThemeProps } from './types';
 
 /** How a theme lights the paintings hung in it. */
@@ -49,6 +52,8 @@ export interface ThemeEntry {
   isolated?: boolean;
   /** The theme draws the room's works itself (as windows of light, say) instead of framed paintings. */
   drawsPaintings?: boolean;
+  /** What the veil at the threshold of an isolated gallery is made of (default: the night's starry dark). */
+  veil?: VeilLook;
   /** Look of the passage that leads into a room of this theme. */
   passage: { wall: string; floor: string; light: string };
 }
@@ -87,5 +92,20 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     footsteps: 'stone',
     isolated: true,
     passage: { wall: '#d9d0bf', floor: '#2a2622', light: '#fff0d8' },
+  },
+  sublime: {
+    Component: SublimeTheme,
+    // Open daylight (or storm-dark): a soft, warm key keeps each work readable against the sky.
+    spot: { color: '#fff0dc', intensity: 18, distance: 4.5, belowCeiling: 6.5, fixture: false },
+    label: 'dark',
+    labels: false,
+    environment: { zenith: '#a9b6c8', horizon: '#d8c7ad', ground: '#4a4540', intensity: 0.6 },
+    ambience: 'sublime',
+    footsteps: 'stone',
+    // Mutated every frame by the theme: the haze follows the weather.
+    fog: SUBLIME_FOG,
+    isolated: true,
+    veil: SUMMIT_VEIL,
+    passage: { wall: '#b8ac9b', floor: '#4a443c', light: '#ffe6c4' },
   },
 };

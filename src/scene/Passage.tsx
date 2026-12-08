@@ -69,7 +69,7 @@ function PlainPassage({ passage }: { passage: PassageData }) {
         // Set back a little from the gallery's edge, so a visitor stepping out is never so close to the
         // first slice that the camera's near plane cuts through it.
         <group position-z={(towardB ? 1 : -1) * (length / 2 - 0.22)} rotation-y={towardB ? Math.PI : 0}>
-          <ThresholdVeil width={width} height={height} depth={length - 0.6} />
+          <ThresholdVeil width={width} height={height} depth={length - 0.6} look={THEMES[leadsTo.def.theme].veil} />
         </group>
       )}
       {/* Gallery title and introduction in white lettering on the side wall. */}

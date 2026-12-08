@@ -10,7 +10,7 @@ import sprites from '../content/generated/sound-sprites.json';
  */
 
 /** A room theme picks its bed and floor sound in scene/themes/index.ts. */
-export type AmbienceBed = 'lobby' | 'night' | 'quiet' | 'delft';
+export type AmbienceBed = 'lobby' | 'night' | 'quiet' | 'delft' | 'sublime';
 export type FootstepSurface = 'stone' | 'water';
 type BedId = AmbienceBed;
 
@@ -24,6 +24,8 @@ class Ambience {
   private master: GainNode | null = null;
   private reverb: ConvolverNode | null = null;
   private beds = new Map<BedId, Bed>();
+  /** The summit's wind, louder as the storm comes on (see setGale). */
+  private gale: GainNode | null = null;
   private current: BedId | null = null;
   private noise: AudioBuffer | null = null;
   /** Recorded single steps in shallow water; empty until loaded. */
@@ -50,6 +52,7 @@ class Ambience {
     this.beds.set('night', this.nightBed());
     this.beds.set('quiet', this.quietBed());
     this.beds.set('delft', this.delftBed());
+    this.beds.set('sublime', this.sublimeBed());
     this.loadWading();
   }
 
@@ -260,6 +263,86 @@ class Ambience {
     e.connect(this.reverb!);
     src.start(t + 0.08);
     src.stop(t + 1.05);
+  }
+
+  /**
+   * High open air on a summit: a broad wind that rises and falls in gusts,
+   * a thin whistle over the rock; in the storm it turns to a gale (setGale)
+   * and thunder rolls in after the lightning (thunder).
+   */
+  private sublimeBed(): Bed {
+    const ctx = this.ctx!;
+    const gain = this.bedGain();
+    const low = this.loopNoise();
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 420;
+    const lowLevel = ctx.createGain();
+    lowLevel.gain.value = 0.11;
+    const gust = ctx.createOscillator();
+    gust.frequency.value = 0.07;
+    const gustDepth = ctx.createGain();
+    gustDepth.gain.value = 0.06;
+    gust.connect(gustDepth).connect(lowLevel.gain);
+    gust.start();
+    low.connect(lp).connect(lowLevel).connect(gain);
+
+    const high = this.loopNoise();
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 900;
+    bp.Q.value = 3;
+    const sweep = ctx.createOscillator();
+    sweep.frequency.value = 0.045;
+    const sweepDepth = ctx.createGain();
+    sweepDepth.gain.value = 350;
+    sweep.connect(sweepDepth).connect(bp.frequency);
+    sweep.start();
+    const highLevel = ctx.createGain();
+    highLevel.gain.value = 0.018;
+    high.connect(bp).connect(highLevel).connect(gain);
+
+    // The gale: a rougher, louder layer only the storm opens.
+    const galeSrc = this.loopNoise();
+    const galeFilter = ctx.createBiquadFilter();
+    galeFilter.type = 'lowpass';
+    galeFilter.frequency.value = 1100;
+    const gale = ctx.createGain();
+    gale.gain.value = 0;
+    galeSrc.connect(galeFilter).connect(gale).connect(gain);
+    this.gale = gale;
+    return { gain, stop: () => (low.stop(), high.stop(), galeSrc.stop(), gust.stop(), sweep.stop()) };
+  }
+
+  /** How stormy the summit is, 0 … 1. */
+  setGale(k: number) {
+    if (!this.ctx || !this.gale) return;
+    this.gale.gain.setTargetAtTime(0.16 * k, this.ctx.currentTime, 0.8);
+  }
+
+  /** A roll of thunder `delay` seconds from now, `strength` 0 … 1. */
+  thunder(delay: number, strength: number) {
+    const ctx = this.ctx;
+    if (!ctx || !this.master || !this.noise || !this.reverb || !this.audible('sublime')) return;
+    const t = ctx.currentTime + delay;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(900, t);
+    lp.frequency.exponentialRampToValueAtTime(120, t + 3.5);
+    const env = ctx.createGain();
+    const peak = 0.5 * strength;
+    env.gain.setValueAtTime(0.0001, t);
+    // A crack, then the long roll with a second swell in it.
+    env.gain.exponentialRampToValueAtTime(peak, t + 0.08 + (1 - strength) * 0.4);
+    env.gain.exponentialRampToValueAtTime(peak * 0.35, t + 0.9);
+    env.gain.linearRampToValueAtTime(peak * 0.55, t + 1.6);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + 5.5);
+    src.connect(lp).connect(env);
+    env.connect(this.master);
+    env.connect(this.reverb);
+    src.start(t, Math.random() * 2, 5.6);
   }
 
   /** True when a bed is audible, so generators can rest while it is faded out. */

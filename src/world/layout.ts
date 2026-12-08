@@ -28,11 +28,14 @@ export const ROOM_PLACEMENTS: readonly RoomPlacement[] = [
   { roomId: 'night', position: [0, -17], rotation: 0 },
   // South-east of the lobby, its front door (wall 2) facing the lobby's wall 3 down an 8 m corridor: 8 + 8 + 9 m out at 135°.
   { roomId: 'figurative', position: [25 * Math.SQRT1_2, 25 * Math.SQRT1_2], rotation: (-3 * Math.PI) / 4 },
+  // South-west of the lobby, its doorway (local z = 0, wall 17) facing the lobby's wall 5 down a 3 m passage; the ridge runs on away from the lobby.
+  { roomId: 'sublime', position: [-11 * Math.SQRT1_2, 11 * Math.SQRT1_2], rotation: (3 * Math.PI) / 4 },
 ];
 
 export const PASSAGES: readonly PassageLink[] = [
   { from: { roomId: 'lobby', doorway: 0 }, to: { roomId: 'night', doorway: 0 } },
   { from: { roomId: 'lobby', doorway: 1 }, to: { roomId: 'figurative', doorway: 0 } },
+  { from: { roomId: 'lobby', doorway: 2 }, to: { roomId: 'sublime', doorway: 0 } },
 ];
 
 /** Where a visitor appears: just inside the lobby's south side, facing north. */
