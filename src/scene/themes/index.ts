@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import type { ThemeId } from '../../content/types';
 import type { AmbienceBed, FootstepSurface } from '../../audio/ambience';
 import type { EnvironmentSpec } from '../RoomEnvironment';
+import { FigurativeTheme } from './FigurativeTheme';
 import { LobbyTheme } from './LobbyTheme';
 import { NightTheme } from './NightTheme';
 import type { ThemeProps } from './types';
@@ -42,6 +43,8 @@ export interface ThemeEntry {
    * hidden, so the room may be open to the sky with nothing behind it.
    */
   isolated?: boolean;
+  /** The theme draws the room's works itself (as windows of light, say) instead of framed paintings. */
+  drawsPaintings?: boolean;
   /** Look of the passage that leads into a room of this theme. */
   passage: { wall: string; floor: string; light: string };
 }
@@ -67,5 +70,19 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     footsteps: 'water',
     isolated: true,
     passage: { wall: '#1c2647', floor: '#15171d', light: '#ffcf96' },
+  },
+  figurative: {
+    Component: FigurativeTheme,
+    // No picture lights: the works shine by themselves, as windows of light in a camera obscura.
+    spot: { color: '#fff1dc', intensity: 0, distance: 2.8, belowCeiling: 0.05, fixture: false },
+    label: 'dark',
+    labels: false,
+    environment: { zenith: '#2a2620', horizon: '#14120f', ground: '#050505', intensity: 0.6 },
+    ambience: 'quiet',
+    footsteps: 'stone',
+    fog: { color: '#020202', density: 0.045 },
+    isolated: true,
+    drawsPaintings: true,
+    passage: { wall: '#1d1b18', floor: '#121110', light: '#ffe8c4' },
   },
 };

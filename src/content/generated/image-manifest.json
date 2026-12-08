@@ -12,9 +12,9 @@
     "licence": "Public domain",
     "fetchedAt": "2026-12-07"
   },
-  "dutch-courtyard": {
-    "file": "paintings/dutch-courtyard.jpg",
-    "fullFile": "paintings/dutch-courtyard@full.jpg",
+  "delft-courtyard": {
+    "file": "paintings/delft-courtyard.jpg",
+    "fullFile": "paintings/delft-courtyard@full.jpg",
     "width": 1717,
     "height": 2048,
     "originalWidth": 3465,

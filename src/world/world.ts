@@ -11,6 +11,7 @@ import {
   type Wall,
 } from '../lib/geometry';
 import { PASSAGES, ROOM_PLACEMENTS } from './layout';
+import { paintingWorldColliders } from './paintingWorlds';
 
 /** Default height of a painting's centre (museum standard ~1.5–1.6 m). */
 export const EYE_LEVEL = 1.55;
@@ -225,7 +226,7 @@ export function buildWorld(): World {
     rooms: placed,
     passages,
     paintings: placed.flatMap(placePaintings),
-    colliders: [...placed.flatMap(roomColliders), ...passages.flatMap(passageColliders)],
+    colliders: [...placed.flatMap(roomColliders), ...passages.flatMap(passageColliders), ...paintingWorldColliders()],
   };
 }
 

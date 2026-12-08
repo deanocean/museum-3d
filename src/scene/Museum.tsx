@@ -7,6 +7,7 @@ import { PaintingLights } from './PaintingLights';
 import { Passage } from './Passage';
 import { RoomEnvironment } from './RoomEnvironment';
 import { THEMES } from './themes';
+import { PaintingWorlds } from './worlds/PaintingWorlds';
 
 /** Everything static in the world: rooms, passages and paintings, all driven by data. */
 export function Museum() {
@@ -19,7 +20,9 @@ export function Museum() {
           <RoomVisibility key={room.def.id} roomId={room.def.id}>
             <RoomEnvironment spec={theme.environment} bakeId={room.def.id} bakeGain={theme.bakeGain}>
               <Component room={room} />
-              {WORLD.paintings
+              {/* Some themes hang their works themselves (the hall of forms shows them as windows). */}
+              {!theme.drawsPaintings &&
+                WORLD.paintings
                 .filter((p) => p.roomId === room.def.id)
                 .map((p) => (
                   <Painting key={p.painting.id} placed={p} theme={theme} />
@@ -39,6 +42,8 @@ export function Museum() {
           </RoomVisibility>
         );
       })}
+      {/* The paintings one can walk into, each a world of its own far from the museum. */}
+      <PaintingWorlds />
       <WorldTransition />
       <PaintingLights />
       <Atmosphere />

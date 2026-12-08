@@ -89,7 +89,7 @@ export interface PaintingPlacement {
   featured?: boolean;
 }
 
-export type ThemeId = 'lobby' | 'night';
+export type ThemeId = 'lobby' | 'night' | 'figurative';
 
 export interface RoomDef {
   id: string;
