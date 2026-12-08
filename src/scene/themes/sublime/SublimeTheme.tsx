@@ -11,7 +11,7 @@ import { CloudSea, Mist } from './CloudSea';
 import { Crag } from './Crag';
 import { Peaks } from './Peaks';
 import { Sky } from './Sky';
-import { settleWeather, stepWeather, WEATHER } from './weather';
+import { settleWeather, stepWeather, SUMMIT_VEIL, WEATHER } from './weather';
 
 /**
  * Gallery VII, the sublime: a ridge of rock above a sea of cloud, open to the
@@ -84,7 +84,7 @@ export function SublimeTheme({ room }: ThemeProps) {
       <directionalLight ref={sun} target={target} />
       <hemisphereLight ref={sky} />
       {def.doorways.map((door, i) => (
-        <LightDoor key={i} roomId={def.id} wall={room.walls[door.wall]} offset={door.offset} width={door.width} height={door.height} />
+        <LightDoor key={i} roomId={def.id} wall={room.walls[door.wall]} offset={door.offset} width={door.width} height={door.height} look={SUMMIT_VEIL} lineColor="#fff4e2" />
       ))}
     </group>
   );

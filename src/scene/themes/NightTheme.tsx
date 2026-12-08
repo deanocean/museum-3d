@@ -7,7 +7,7 @@ import { WORLD } from '../../world/world';
 import { constellationObjects } from './constellations';
 import { PaintingSupports, supportStyle } from './PaintingSupports';
 import { setScreenDim } from '../../ui/screenDim';
-import { veilFragment, veilVertex } from '../ThresholdVeil';
+import { veilFragment, veilUniforms, veilVertex, type VeilLook } from '../ThresholdVeil';
 import { StarDome } from './StarDome';
 import type { ThemeProps } from './types';
 import { WaterMirror } from './WaterMirror';
@@ -144,10 +144,10 @@ function Sky({ swirlPaintingId }: { swirlPaintingId?: string }) {
  * of the frame darkens into the starred dark of the passage veil beyond, so
  * stepping through is one continuous fall into night.
  */
-export function LightDoor({ roomId, wall, offset, width, height }: { roomId: string; wall: Wall; offset: number; width: number; height: number }) {
+export function LightDoor({ roomId, wall, offset, width, height, look, lineColor = '#ffe2b8' }: { roomId: string; wall: Wall; offset: number; width: number; height: number; look?: VeilLook; lineColor?: string }) {
   const materials = useMemo(
     () => ({
-      line: new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe2b8').multiplyScalar(1.4), toneMapped: false }),
+      line: new THREE.MeshBasicMaterial({ color: new THREE.Color(lineColor).multiplyScalar(1.4), toneMapped: false }),
       dark: new THREE.ShaderMaterial({
         vertexShader: veilVertex,
         fragmentShader: veilFragment,
@@ -157,13 +157,14 @@ export function LightDoor({ roomId, wall, offset, width, height }: { roomId: str
           uSeed: { value: 3.3 },
           uSize: { value: new THREE.Vector2(width, height) },
           uBack: { value: 1 },
+          ...veilUniforms(look),
         },
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
       }),
     }),
-    [width, height],
+    [width, height, look, lineColor],
   );
   const pane = useRef<THREE.Mesh>(null);
   const dim = useRef(0);
@@ -189,7 +190,7 @@ export function LightDoor({ roomId, wall, offset, width, height }: { roomId: str
     } else if (dim.current > 0) {
       dim.current = Math.max(0, dim.current - delta / 1.1);
     } else return;
-    setScreenDim(dim.current);
+    setScreenDim(dim.current, look?.base);
   });
   useEffect(() => () => Object.values(materials).forEach((m) => m.dispose()), [materials]);
   const [x, z] = pointOnWall(wall, offset, 0.01);

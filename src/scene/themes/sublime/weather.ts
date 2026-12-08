@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Vec2 } from '../../../content/types';
+import type { VeilLook } from '../../ThresholdVeil';
 
 /**
  * The summit's weather. Each painting brings its own sky, and the sky the
@@ -205,3 +206,6 @@ export function settleWeather(at: Vec2) {
   for (const id of Object.keys(weights) as WeatherId[]) weights[id] = weightsAt(at)[id];
   stepWeather(at, 0);
 }
+
+/** The threshold is cloud: one walks in through pale, warm, starless mist (and fades out into it). */
+export const SUMMIT_VEIL: VeilLook = { base: '#cbbba8', mist: '#3a3226', stars: false };
