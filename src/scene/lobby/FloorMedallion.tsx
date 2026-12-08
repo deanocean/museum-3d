@@ -4,7 +4,7 @@ import { textTexture } from '../../lib/proceduralTextures';
 
 /**
  * An inlaid marble rosette in the floor under the oculus, echoing the dome:
- * a dark border ring, a band of cream, sixteen long points in two marbles
+ * a soft grey border ring, a band of cream, sixteen long points in two pale marbles
  * (one ray under each coffer column), and a dark disc at the centre where the
  * lectern stands. Laid a hair above the floor.
  */
@@ -64,10 +64,10 @@ function medallionTexture(rays: number): THREE.CanvasTexture {
     marbleFill(c.getContext('2d')!, N, N, base, vein, seed);
     return c;
   };
-  const cream = layer('#cbbb9c', '#a3937a', 7);
-  const dark = layer('#4a4540', '#8d857a', 11);
-  const rust = layer('#8a6b56', '#b99a85', 13);
-  const verde = layer('#5a6255', '#98a090', 17);
+  const cream = layer('#d4c6aa', '#b0a185', 7);
+  const dark = layer('#9a8f80', '#bdb3a4', 11);
+  const rust = layer('#bca68e', '#d2c0aa', 13);
+  const verde = layer('#a9a796', '#c6c4b3', 17);
 
   return textTexture(N, N, (ctx) => {
     const c = N / 2;
@@ -106,7 +106,7 @@ function medallionTexture(rays: number): THREE.CanvasTexture {
     fillWith(cream, circle(R * 0.36));
     fillWith(dark, circle(R * 0.32));
     // Thin brass fillets between the stones.
-    ctx.strokeStyle = 'rgba(176,140,80,0.9)';
+    ctx.strokeStyle = 'rgba(176,140,80,0.55)';
     ctx.lineWidth = 3;
     for (const r of [R * 0.995, R * 0.93, R * 0.36, R * 0.32]) {
       ctx.beginPath();
