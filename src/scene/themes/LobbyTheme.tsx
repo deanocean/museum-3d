@@ -70,7 +70,7 @@ export function LobbyTheme({ room }: ThemeProps) {
       room={room}
       wallMaterial={mats.wall}
       wallTile={3}
-      skirting={{ material: mats.darkStone, height: 0.18 }}
+      skirting={{ material: mats.darkStone, height: 0.2, depth: 0.03, profile: 'plinth' }}
       architrave={{ material: mats.limestone, width: 0.22 }}
     >
       <mesh geometry={floor} material={mats.floor} receiveShadow />
@@ -97,10 +97,10 @@ export function LobbyTheme({ room }: ThemeProps) {
           {solidSpans(wall, def.doorways).map(([from, to]) => (
             <WallStrip key={from} wall={wall} from={from} to={to} y={0.5} height={1.0} depth={0.012} material={mats.limestone} />
           ))}
-          <WallStrip wall={wall} from={-wall.length / 2} to={wall.length / 2} y={1.02} height={0.05} depth={0.04} material={mats.limestone} />
-          <WallStrip wall={wall} from={-wall.length / 2} to={wall.length / 2} y={H - 0.9} height={0.14} depth={0.06} material={mats.limestone} />
+          <WallStrip wall={wall} from={-wall.length / 2} to={wall.length / 2} y={1.02} height={0.07} depth={0.045} material={mats.limestone} profile="chairRail" />
+          <WallStrip wall={wall} from={-wall.length / 2} to={wall.length / 2} y={H - 0.9} height={0.14} depth={0.06} material={mats.limestone} profile="band" />
           <WallStrip wall={wall} from={-wall.length / 2} to={wall.length / 2} y={H - 0.5} height={0.5} depth={0.03} material={mats.limestone} />
-          <WallStrip wall={wall} from={-wall.length / 2} to={wall.length / 2} y={H - 0.12} height={0.24} depth={0.16} material={mats.limestone} />
+          <WallStrip wall={wall} from={-wall.length / 2} to={wall.length / 2} y={H - 0.17} height={0.34} depth={0.24} material={mats.limestone} profile="cornice" />
         </group>
       ))}
 

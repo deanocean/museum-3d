@@ -1,12 +1,13 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { useMuseum } from '../../state/store';
 
 const vertexShader = /* glsl */ `
+  attribute vec3 skyDir;
   varying vec3 vDir;
   void main() {
-    vDir = normalize(position);
+    vDir = normalize(skyDir);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
@@ -118,6 +119,11 @@ interface StarDomeProps {
   radius: number;
   /** Height of the dome's base ring. */
   baseY: number;
+  /**
+   * A shallow barrel vault over a rectangular room instead of a dome: spans
+   * `span` metres (across z) and runs `length` metres (along x), rising `rise`.
+   */
+  vault?: { length: number; span: number; rise: number };
   /** Painting whose close-up view makes the sky swirl. */
   swirlPaintingId?: string;
 }
@@ -125,14 +131,62 @@ interface StarDomeProps {
 /** For the light bake: the painted sky glows faintly, a soft blue fill for the whole room. */
 const DOME_GLOW = { bakeEmit: { color: '#22345f', strength: 0.5 } };
 
-export function StarDome({ radius, baseY, swirlPaintingId }: StarDomeProps) {
+/** Hemisphere, with the sky looked up by direction from its centre. */
+function domeGeometry(radius: number): THREE.BufferGeometry {
+  const g = new THREE.SphereGeometry(radius, 96, 48, 0, Math.PI * 2, 0, Math.PI / 2);
+  g.setAttribute('skyDir', g.getAttribute('position').clone());
+  return g;
+}
+
+/**
+ * Barrel vault: an elliptical arch swept along x. Each point looks up the sky
+ * as if it were on a dome, so stars keep their size across the curve.
+ */
+function vaultGeometry({ length, span, rise }: { length: number; span: number; rise: number }): THREE.BufferGeometry {
+  const segX = 48;
+  const segA = 48;
+  const pos: number[] = [];
+  const sky: number[] = [];
+  const index: number[] = [];
+  for (let i = 0; i <= segX; i++) {
+    const x = -length / 2 + (length * i) / segX;
+    for (let j = 0; j <= segA; j++) {
+      const t = (Math.PI * j) / segA;
+      const z = -Math.cos(t) * (span / 2);
+      const y = Math.sin(t) * rise;
+      pos.push(x, y, z);
+      sky.push((x / (length / 2)) * 0.7, Math.sin(t) + 0.35, -Math.cos(t) * 0.9);
+    }
+  }
+  for (let i = 0; i < segX; i++) {
+    for (let j = 0; j < segA; j++) {
+      const a = i * (segA + 1) + j;
+      const b = a + segA + 1;
+      index.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('skyDir', new THREE.Float32BufferAttribute(sky, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+export function StarDome({ radius, baseY, vault, swirlPaintingId }: StarDomeProps) {
+  const geometry = useMemo(
+    () => (vault ? vaultGeometry(vault) : domeGeometry(radius)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [radius, vault?.length, vault?.span, vault?.rise],
+  );
+  useEffect(() => () => geometry.dispose(), [geometry]);
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
         vertexShader,
         fragmentShader,
         uniforms: { uTime: { value: 0 }, uSwirl: { value: 0 } },
-        side: THREE.BackSide,
+        side: THREE.DoubleSide,
         depthWrite: false,
       }),
     [],
@@ -148,8 +202,6 @@ export function StarDome({ radius, baseY, swirlPaintingId }: StarDomeProps) {
   });
 
   return (
-    <mesh position-y={baseY} material={material} renderOrder={-1} userData={DOME_GLOW}>
-      <sphereGeometry args={[radius, 96, 48, 0, Math.PI * 2, 0, Math.PI / 2]} />
-    </mesh>
+    <mesh position-y={baseY} geometry={geometry} material={material} renderOrder={-1} userData={DOME_GLOW} />
   );
 }

@@ -14,6 +14,12 @@ import { THEMES } from './themes';
  * a light fades out, jumps to its new painting, and fades back in.
  */
 const POOL_SIZE = 8;
+/**
+ * The first slots also cast shadows, so the works nearest the visitor show the
+ * thin shadow a frame throws on the wall below it. Their shadow maps are drawn
+ * only when a light moves, since nothing in a gallery does.
+ */
+const SHADOW_SLOTS = 3;
 const FADE_PER_SECOND = 3;
 
 export interface PaintingSpot {
@@ -45,6 +51,19 @@ interface Slot {
   level: number;
 }
 
+/** Keeps slots already on a wanted painting, and hands the free ones the rest. */
+function assign(slots: Slot[], wanted: number[]) {
+  const keep = new Set(wanted);
+  for (const s of slots) s.wanted = s.assigned !== null && keep.has(s.assigned) ? s.assigned : null;
+  const covered = new Set(slots.map((s) => s.wanted));
+  const free = slots.filter((s) => s.wanted === null);
+  for (const i of wanted) {
+    if (covered.has(i)) continue;
+    const slot = free.shift();
+    if (slot) slot.wanted = i;
+  }
+}
+
 export function PaintingLights() {
   const spots = useMemo(() => WORLD.paintings.map(spotFor), []);
   const slots = useRef<Slot[]>([]);
@@ -52,8 +71,18 @@ export function PaintingLights() {
 
   useLayoutEffect(() => {
     const g = group.current!;
-    slots.current = Array.from({ length: POOL_SIZE }, () => {
+    slots.current = Array.from({ length: POOL_SIZE }, (_, i) => {
       const light = new THREE.SpotLight('#ffffff', 0, 0, 0.5, 0.65, 2);
+      if (i < SHADOW_SLOTS) {
+        light.castShadow = true;
+        light.shadow.mapSize.set(1024, 1024);
+        light.shadow.bias = -0.0004;
+        light.shadow.normalBias = 0.01;
+        light.shadow.camera.near = 0.3;
+        light.shadow.camera.far = 6;
+        light.shadow.autoUpdate = false;
+        light.shadow.needsUpdate = true;
+      }
       g.add(light, light.target);
       return { light, assigned: null, wanted: null, level: 0 };
     });
@@ -79,16 +108,9 @@ export function PaintingLights() {
         .sort((a, b) => a.d - b.d)
         .slice(0, POOL_SIZE)
         .map((r) => r.i);
-      const keep = new Set(ranked);
-      // Slots already on a wanted painting stay; the rest are freed for new ones.
-      for (const s of slots.current) s.wanted = s.assigned !== null && keep.has(s.assigned) ? s.assigned : null;
-      const covered = new Set(slots.current.map((s) => s.wanted));
-      const free = slots.current.filter((s) => s.wanted === null);
-      for (const i of ranked) {
-        if (covered.has(i)) continue;
-        const slot = free.shift();
-        if (slot) slot.wanted = i;
-      }
+      // The nearest works take the shadow-casting slots; the rest share the plain ones.
+      assign(slots.current.slice(0, SHADOW_SLOTS), ranked.slice(0, SHADOW_SLOTS));
+      assign(slots.current.slice(SHADOW_SLOTS), ranked.slice(SHADOW_SLOTS));
     }
 
     for (const slot of slots.current) {
@@ -103,6 +125,7 @@ export function PaintingLights() {
             slot.light.target.position.copy(s.target);
             slot.light.color.copy(s.color);
             slot.light.angle = s.angle;
+            if (slot.light.castShadow) slot.light.shadow.needsUpdate = true;
           }
         }
       } else if (slot.assigned !== null) {

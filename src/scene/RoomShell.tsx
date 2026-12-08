@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { pointOnWall, type Wall } from '../lib/geometry';
 import { metricPlane } from '../lib/uvPlane';
+import { mouldingGeometry, type MouldingName } from './mouldings';
 import { solidSpans, type PlacedRoom } from '../world/world';
 
 export interface RoomShellProps {
@@ -10,7 +11,7 @@ export interface RoomShellProps {
   /** Texture tile size for walls, metres. */
   wallTile?: number;
   /** Skirting board along the foot of every wall; omit for none. */
-  skirting?: { material: THREE.Material; height: number };
+  skirting?: { material: THREE.Material; height: number; depth?: number; profile?: MouldingName };
   /** Moulded frame around each walk-through doorway. */
   architrave?: { material: THREE.Material; width: number };
   /** Rendered inside the room's local frame (floor, ceiling, decor, lights). */
@@ -48,8 +49,9 @@ export function RoomShell({ room, wallMaterial, wallTile = 3, skirting, architra
               to={to}
               y={skirting.height / 2}
               height={skirting.height}
-              depth={0.018}
+              depth={skirting.depth ?? 0.018}
               material={skirting.material}
+              profile={skirting.profile}
             />
           )),
         )}
@@ -116,10 +118,25 @@ interface WallStripProps {
   height: number;
   depth: number;
   material: THREE.Material;
+  /** Run a moulding profile instead of a plain box. */
+  profile?: MouldingName;
 }
 
-/** A thin box laid flat against a wall between two offsets (skirting, frames, rails). */
-export function WallStrip({ wall, from, to, y, height, depth, material }: WallStripProps) {
+/** A strip laid against a wall between two offsets (skirting, cornices, rails, door surrounds): a box, or a moulding. */
+export function WallStrip({ wall, from, to, y, height, depth, material, profile }: WallStripProps) {
+  if (profile) {
+    const [px, pz] = pointOnWall(wall, (from + to) / 2, 0);
+    return (
+      <mesh
+        position={[px, y - height / 2, pz]}
+        rotation-y={wall.facingAngle}
+        geometry={mouldingGeometry(profile, to - from, height, depth)}
+        material={material}
+        castShadow
+        receiveShadow
+      />
+    );
+  }
   const [x, z] = pointOnWall(wall, (from + to) / 2, depth / 2);
   return (
     <mesh position={[x, y, z]} rotation-y={wall.facingAngle} material={material} castShadow receiveShadow>

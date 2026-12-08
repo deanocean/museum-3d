@@ -13,6 +13,8 @@ import type { ThemeProps } from './types';
 import { WaterMirror } from './WaterMirror';
 
 const CORNICE = 0.32;
+/** How far the vault rises above the wall tops, metres. */
+const VAULT_RISE = 1.9;
 
 /**
  * Gallery I, the night hall: deep-blue plaster under an open starry dome, a
@@ -34,7 +36,7 @@ export function NightTheme({ room }: ThemeProps) {
       // Large honed basalt flags: the scanned stone's joints and wear, in a cool near-black.
       slate: scannedMaterial('marble_01', { uvTile: 1.2, color: '#2a2f3a', useColorMap: false, roughness: 0.5, sizeScale: 1.4 }, { map: slateTex.map, roughnessMap: slateTex.roughness, roughness: 0.45, metalness: 0.05 }),
       coping: new THREE.MeshStandardMaterial({ color: '#9b978d', roughness: 0.5 }),
-      cornice: new THREE.MeshStandardMaterial({ color: '#141b33', roughness: 0.7 }),
+      cornice: new THREE.MeshStandardMaterial({ color: '#33447a', roughness: 0.9 }),
       // Concealed cove light along the top of the walls: a cool glow that melts the wall into the sky.
       cove: new THREE.MeshBasicMaterial({ color: new THREE.Color('#7f9cff').multiplyScalar(0.35), toneMapped: false }),
     };
@@ -50,6 +52,22 @@ export function NightTheme({ room }: ThemeProps) {
   useEffect(() => () => walkway.dispose(), [walkway]);
   const domeRadius = useMemo(() => Math.max(...def.polygon.map(([x, z]) => Math.hypot(x, z))) + 0.3, [def.polygon]);
   const H = def.wallHeight;
+  // A shallow barrel vault across the short span, along the long axis.
+  const box = bounds(def.polygon);
+  const vault = useMemo(() => ({ length: box.w, span: box.d, rise: VAULT_RISE }), [box.w, box.d]);
+  const lunette = useMemo(() => {
+    const shape = new THREE.Shape();
+    shape.moveTo(-box.d / 2 - 0.01, 0);
+    shape.absellipse(0, 0, box.d / 2 + 0.01, VAULT_RISE + 0.01, Math.PI, 0, true);
+    shape.lineTo(-box.d / 2 - 0.01, 0);
+    const g = new THREE.ShapeGeometry(shape, 32);
+    // Metric UVs for the plaster.
+    const uv = g.getAttribute('uv');
+    const p = g.getAttribute('position');
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / 2.5, p.getY(i) / 2.5);
+    return g;
+  }, [box.d]);
+  useEffect(() => () => lunette.dispose(), [lunette]);
 
   return (
     <RoomShell
@@ -65,11 +83,17 @@ export function NightTheme({ room }: ThemeProps) {
       {/* Cornice with a hidden cove light where wall meets sky. */}
       {room.walls.map((wall) => (
         <group key={wall.index}>
-          <WallStrip wall={wall} from={-wall.length / 2} to={wall.length / 2} y={H - CORNICE / 2} height={CORNICE} depth={0.18} material={materials.cornice} />
+          <WallStrip wall={wall} from={-wall.length / 2} to={wall.length / 2} y={H - CORNICE / 2} height={CORNICE} depth={0.22} material={materials.cornice} profile="cove" />
           <WallStrip wall={wall} from={-wall.length / 2} to={wall.length / 2} y={H + 0.01} height={0.02} depth={0.16} material={materials.cove} />
         </group>
       ))}
-      <StarDome radius={domeRadius} baseY={H} swirlPaintingId={def.swirlPaintingId} />
+      <StarDome radius={domeRadius} baseY={H} vault={vault} swirlPaintingId={def.swirlPaintingId} />
+      {/* Lunettes: the end walls carried up under the curve of the vault. */}
+      {room.walls
+        .filter((w) => Math.abs(w.inward[0]) > 0.99)
+        .map((w) => (
+          <mesh key={w.index} geometry={lunette} material={materials.wall} position={[w.center[0], H, w.center[1]]} rotation-y={w.facingAngle} receiveShadow />
+        ))}
 
       {pool && <Fireflies area={pool} count={30} />}
 
