@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { FrameStyle } from '../content/types';
 import { textTexture, wrapText } from '../lib/proceduralTextures';
+import { scannedMaterial } from '../lib/scannedMaterial';
 import { useMuseum } from '../state/store';
 import type { PlacedPainting } from '../world/world';
 import { spotFor } from './PaintingLights';
@@ -96,14 +97,19 @@ export function Painting({ placed, theme }: PaintingProps) {
   const labelX = w / 2 + band + LABEL.gap + LABEL.w / 2;
   const labelY = LABEL.centreY - placed.position[1];
   const bay = theme.backing ? { w: w + band * 2 + 0.9, h: h + band * 2 + 0.9 } : null;
+  // Velvet-covered bay behind the work: scanned nap and sheen in the theme's colour.
+  const bayMaterial = useMemo(
+    () => (theme.backing ? scannedMaterial('velour_velvet', { uvTile: 1.2, color: theme.backing, useColorMap: false, roughness: 1 }) : null),
+    [theme.backing],
+  );
+  useEffect(() => () => bayMaterial?.dispose(), [bayMaterial]);
 
   return (
     <>
       <group position={placed.position} rotation-y={placed.rotationY}>
         {bay && (
-          <mesh position-z={0.004} receiveShadow>
+          <mesh position-z={0.004} material={bayMaterial!} receiveShadow>
             <planeGeometry args={[bay.w, bay.h]} />
-            <meshStandardMaterial color={theme.backing} roughness={0.95} />
           </mesh>
         )}
         <mesh position-z={CANVAS_OFFSET} userData={{ paintingId: painting.id, bake: 'occluder' }}>

@@ -30,6 +30,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install sharp
+        run: npm install --no-save --no-package-lock sharp@0.34
       - name: Fetch
         run: node scripts/fetch-assets.mjs ${{ inputs.catalog && 'catalog' || '' }}
       - name: Commit

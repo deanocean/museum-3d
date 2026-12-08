@@ -4,6 +4,7 @@ import { getRoom } from '../../content/rooms';
 import type { Entrance, FutureDoor, Localized, Vec2 } from '../../content/types';
 import { bounds, circle, pointOnWall, type Wall } from '../../lib/geometry';
 import { marble, plaster, woodPlanks, textTexture } from '../../lib/proceduralTextures';
+import { scannedMaterial } from '../../lib/scannedMaterial';
 import { outlineGeometry } from '../../lib/uvPlane';
 import { WORLD } from '../../world/world';
 import { RoomShell, WallStrip } from '../RoomShell';
@@ -31,11 +32,8 @@ export function LobbyTheme({ room }: ThemeProps) {
     const wall = plaster('#ece6da', 3, 0.05);
     const floor = marble('#eeeae2', '#c3bdb1', 11);
     return {
-      wall: new THREE.MeshStandardMaterial({
-        map: wall.map,
-        roughnessMap: wall.roughness,
-        roughness: 1,
-      }),
+      // Scanned plaster surface (relief, roughness, occlusion) under the warm white paint.
+      wall: scannedMaterial('white_plaster_02', { uvTile: 3, color: '#ece6da', useColorMap: false, normalScale: 0.4, aoIntensity: 0.25 }, { map: wall.map, roughnessMap: wall.roughness }),
       limestone: new THREE.MeshStandardMaterial({
         color: '#d9cfbc',
         roughness: 0.7,
@@ -49,12 +47,11 @@ export function LobbyTheme({ room }: ThemeProps) {
         roughness: 1,
         side: THREE.BackSide,
       }),
-      floor: new THREE.MeshStandardMaterial({
-        map: floor.map,
-        roughnessMap: floor.roughness,
-        roughness: 1,
-        userData: { envScale: 1.2 },
-      }),
+      // Honed limestone flags, scanned; a little sheen so the skylight reads on them.
+      floor: Object.assign(
+        scannedMaterial('marble_01', { uvTile: 2.4, roughness: 0.55, sizeScale: 1.4 }, { map: floor.map, roughnessMap: floor.roughness }),
+        { userData: { envScale: 1.2 } },
+      ),
     };
   }, []);
   useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
@@ -339,11 +336,7 @@ function useDoorMaterials() {
   const mats = useMemo(() => {
     const t = woodPlanks('#4a3324', 41, 2);
     return {
-      wood: new THREE.MeshStandardMaterial({
-        map: t.map,
-        roughnessMap: t.roughness,
-        roughness: 0.65,
-      }),
+      wood: scannedMaterial('european_walnut_veneer_04', { uvTile: 1, color: '#8a6a52', roughness: 0.8 }, { map: t.map, roughnessMap: t.roughness }),
       panel: new THREE.MeshStandardMaterial({
         map: t.map,
         color: '#d8c8b8',

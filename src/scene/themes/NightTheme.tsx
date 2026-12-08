@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Vec2 } from '../../content/types';
 import { bounds } from '../../lib/geometry';
 import { plaster, woodPlanks } from '../../lib/proceduralTextures';
+import { scannedMaterial } from '../../lib/scannedMaterial';
 import { outlineGeometry } from '../../lib/uvPlane';
 import { useMuseum } from '../../state/store';
 import { RoomShell, WallStrip } from '../RoomShell';
@@ -26,10 +27,12 @@ export function NightTheme({ room }: ThemeProps) {
     const wallTex = plaster('#3e4f86', 7, 0.16);
     const slateTex = plaster('#4a505e', 13, 0.22);
     return {
-      wall: new THREE.MeshStandardMaterial({ map: wallTex.map, roughnessMap: wallTex.roughness, roughness: 1 }),
+      // Scanned plaster relief under deep-blue limewash.
+      wall: scannedMaterial('white_plaster_02', { uvTile: 2.5, color: '#3e4f86', useColorMap: false, normalScale: 0.7, aoIntensity: 0.5 }, { map: wallTex.map, roughnessMap: wallTex.roughness }),
       // Blackened steel skirting and door frames.
       steel: new THREE.MeshStandardMaterial({ color: '#15171c', roughness: 0.35, metalness: 0.8 }),
-      slate: new THREE.MeshStandardMaterial({ map: slateTex.map, roughnessMap: slateTex.roughness, roughness: 0.45, metalness: 0.05 }),
+      // Large honed basalt flags: the scanned stone's joints and wear, in a cool near-black.
+      slate: scannedMaterial('marble_01', { uvTile: 1.2, color: '#2a2f3a', useColorMap: false, roughness: 0.5, sizeScale: 1.4 }, { map: slateTex.map, roughnessMap: slateTex.roughness, roughness: 0.45, metalness: 0.05 }),
       coping: new THREE.MeshStandardMaterial({ color: '#9b978d', roughness: 0.5 }),
       cornice: new THREE.MeshStandardMaterial({ color: '#141b33', roughness: 0.7 }),
       // Concealed cove light along the top of the walls: a cool glow that melts the wall into the sky.
@@ -136,7 +139,7 @@ function Pool({ outline, quality, coping }: { outline: readonly Vec2[]; quality:
 function Bench({ position, width, depth }: { position: [number, number, number]; width: number; depth: number }) {
   const material = useMemo(() => {
     const tex = woodPlanks('#7a5a3e', 31, 3);
-    return new THREE.MeshStandardMaterial({ map: tex.map, roughnessMap: tex.roughness, roughness: 0.7 });
+    return scannedMaterial('oak_veneer_01', { uvTile: width, roughness: 0.75 }, { map: tex.map, roughnessMap: tex.roughness, roughness: 0.7 });
   }, []);
   const legMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: '#15171c', roughness: 0.35, metalness: 0.8 }), []);
   useEffect(() => () => (material.dispose(), legMaterial.dispose()), [material, legMaterial]);

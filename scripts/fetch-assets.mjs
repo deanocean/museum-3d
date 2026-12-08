@@ -17,6 +17,19 @@ const API = 'https://api.polyhaven.com';
 // Poly Haven asks API users for a descriptive User-Agent.
 const HEADERS = { 'User-Agent': 'museum-3d-asset-fetch (non-commercial virtual gallery)' };
 const MAPS = ['diff', 'nor_gl', 'rough', 'ao'];
+/**
+ * Stored sizes: the colour map at the listed resolution, the surface maps at
+ * half of it (they read at a glance, and this halves the download). Bump
+ * PROCESS when this changes, so existing sets are fetched again.
+ */
+const PROCESS = 2;
+const sharp = (await import('sharp')).default;
+async function store(buf, map, file) {
+  const img = sharp(buf);
+  const { width } = await img.metadata();
+  const size = map === 'diff' ? width : Math.max(256, Math.round(width / 2));
+  await img.resize(size, size).jpeg({ quality: map === 'diff' ? 84 : 88, mozjpeg: true }).toFile(file);
+}
 
 async function politeFetch(url, attempts = 5) {
   for (let i = 0; ; i++) {
@@ -52,7 +65,7 @@ async function fetchTextures() {
   let failed = 0;
   for (const { id, res = '2k' } of textures) {
     const dir = path.join('public/textures', id);
-    if (manifest.textures[id]?.res === res && (await exists(path.join(dir, 'diff.jpg')))) continue;
+    if (manifest.textures[id]?.res === res && manifest.textures[id]?.process === PROCESS && (await exists(path.join(dir, 'diff.jpg')))) continue;
     try {
       const files = await (await politeFetch(`${API}/files/${id}`)).json();
       await mkdir(dir, { recursive: true });
@@ -62,12 +75,12 @@ async function fetchTextures() {
         const entry = key && files[key]?.[res]?.jpg;
         if (!entry) continue;
         const buf = Buffer.from(await (await politeFetch(entry.url)).arrayBuffer());
-        await writeFile(path.join(dir, `${map}.jpg`), buf);
+        await store(buf, map, path.join(dir, `${map}.jpg`));
         got.push(map);
         await new Promise((r) => setTimeout(r, 500));
       }
       if (!got.includes('diff')) throw new Error(`no diff map at ${res}`);
-      manifest.textures[id] = { res, maps: got, source: `https://polyhaven.com/a/${id}`, licence: 'CC0' };
+      manifest.textures[id] = { res, process: PROCESS, maps: got, source: `https://polyhaven.com/a/${id}`, licence: 'CC0' };
       console.log(`${id}: ${got.join(', ')}`);
     } catch (e) {
       failed++;
