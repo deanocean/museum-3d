@@ -46,7 +46,7 @@ jobs:
             echo "No image changes."
           else
             git commit -m "chore: fetch painting images"
-            # main may have moved while we downloaded.
-            git pull --rebase origin main
-            git push
+            # The branch may have moved while we downloaded (main on push; any branch when run by hand).
+            git pull --rebase origin "$GITHUB_REF_NAME"
+            git push origin "HEAD:$GITHUB_REF_NAME"
           fi
