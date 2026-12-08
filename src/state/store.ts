@@ -23,6 +23,14 @@ interface MuseumState {
    * all rooms. Lags the visitor's position by a short fade, see WorldTransition.
    */
   isolatedShown: string | null;
+  /**
+   * The gallery whose approach corridor the visitor is walking (null
+   * elsewhere): the gallery starts loading then. `atDoorOf` is set in the
+   * last stretch, before its door, where the gallery's world is put on screen
+   * behind the still-closed door.
+   */
+  approachOf: string | null;
+  atDoorOf: string | null;
   /** A soft fade to dark covering the moment the visible world changes. */
   veil: boolean;
   quality: Quality;
@@ -54,6 +62,8 @@ export const useMuseum = create<MuseumState>((set) => ({
   currentRoomId: null,
   insideRoom: true,
   isolatedShown: null,
+  approachOf: null,
+  atDoorOf: null,
   veil: false,
   quality: 'high',
   muted: false,

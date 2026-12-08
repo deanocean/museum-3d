@@ -45,6 +45,8 @@ export interface Passage {
   b: Vec2;
   width: number;
   height: number;
+  /** Width of each end's doorway (a, then b); equal to `width` unless the room drawn an approach corridor. */
+  doorWidths: [number, number];
   rotationY: number;
   length: number;
   /** The gallery this passage leads into (the end that is not the lobby; else the far end). */
@@ -182,7 +184,8 @@ function buildPassage(rooms: Map<string, PlacedRoom>, link: (typeof PASSAGES)[nu
   if (facing > -0.999 || along < 0.999) {
     throw new Error(`Passage ${name}: doorways do not face each other (check positions and rotations in layout.ts).`);
   }
-  if (Math.abs(from.door.width - to.door.width) > 1e-6 || Math.abs(from.door.height - to.door.height) > 1e-6) {
+  const approach = rooms.get(link.to.roomId)!.def.approach;
+  if (!approach && (Math.abs(from.door.width - to.door.width) > 1e-6 || Math.abs(from.door.height - to.door.height) > 1e-6)) {
     throw new Error(`Doorways joined by a passage must be the same size (${link.from.roomId} ↔ ${link.to.roomId}).`);
   }
   const dx = to.centre[0] - from.centre[0];
@@ -192,8 +195,9 @@ function buildPassage(rooms: Map<string, PlacedRoom>, link: (typeof PASSAGES)[nu
     leadsTo: toRoom,
     a: from.centre,
     b: to.centre,
-    width: from.door.width,
-    height: from.door.height,
+    width: approach?.width ?? from.door.width,
+    height: approach?.height ?? from.door.height,
+    doorWidths: [from.door.width, to.door.width],
     rotationY: Math.atan2(dx, dz),
     length: Math.hypot(dx, dz),
   };
@@ -204,10 +208,19 @@ function passageColliders(p: Passage): Segment[] {
   const uz = (p.b[1] - p.a[1]) / p.length;
   const nx = -uz * (p.width / 2);
   const nz = ux * (p.width / 2);
-  return [
+  const segments: Segment[] = [
     { a: [p.a[0] + nx, p.a[1] + nz], b: [p.b[0] + nx, p.b[1] + nz] },
     { a: [p.a[0] - nx, p.a[1] - nz], b: [p.b[0] - nx, p.b[1] - nz] },
   ];
+  // Where a doorway is wider than the corridor, close the strip between them.
+  ([[p.a, p.doorWidths[0]], [p.b, p.doorWidths[1]]] as const).forEach(([end, doorW]) => {
+    if (doorW <= p.width + 1e-6) return;
+    const k = doorW / p.width;
+    for (const s of [1, -1]) {
+      segments.push({ a: [end[0] + s * nx, end[1] + s * nz], b: [end[0] + s * nx * k, end[1] + s * nz * k] });
+    }
+  });
+  return segments;
 }
 
 export function buildWorld(): World {

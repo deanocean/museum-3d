@@ -187,6 +187,7 @@ export function CrossWindow({
   broken = false,
   brightness = 2.4,
   view = 'street',
+  outside = { distance: 3.5, size: 9 },
 }: {
   o: Opening;
   depth: number;
@@ -195,8 +196,10 @@ export function CrossWindow({
   brightness?: number;
   /** What the window looks onto, painted on a plane a few metres outside. */
   view?: 'street' | 'courtyard';
+  /** How far out the painted view hangs, and its size: keep it clear of rooms and passages beyond the wall. */
+  outside?: { distance: number; size: number };
 }) {
-  const { glass, cames, outside } = useMemo(() => {
+  const { glass, cames, outsideMat } = useMemo(() => {
     const rep = (t: THREE.Texture) => {
       const c = t.clone();
       c.repeat.set(o.width / 0.9, (o.top - o.bottom) / 0.9);
@@ -208,7 +211,7 @@ export function CrossWindow({
       // Old glass: milky and seedy, so the world outside shows only as soft shapes.
       glass: new THREE.MeshBasicMaterial({ map: rep(glassTint(broken)), color: new THREE.Color(b, b, b * 0.96), transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide }),
       cames: new THREE.MeshBasicMaterial({ map: rep(leadCames(broken)), color: '#2a2622', alphaTest: 0.5, side: THREE.DoubleSide }),
-      outside: new THREE.MeshBasicMaterial({ map: outsideView(view), color: new THREE.Color(1.5, 1.48, 1.4) }),
+      outsideMat: new THREE.MeshBasicMaterial({ map: outsideView(view), color: new THREE.Color(1.5, 1.48, 1.4) }),
     };
   }, [o.width, o.top, o.bottom, broken, brightness, view]);
   const h = o.top - o.bottom;
@@ -223,8 +226,8 @@ export function CrossWindow({
       <mesh position={[o.offset, o.bottom + h / 2, z - 0.005]} material={cames}>
         <planeGeometry args={[o.width, h]} />
       </mesh>
-      <mesh position={[o.offset, o.bottom + h / 2 + 0.8, -depth - 3.5]} material={outside}>
-        <planeGeometry args={[9, 9]} />
+      <mesh position={[o.offset, o.bottom + h / 2 + outside.size * 0.09, -depth - outside.distance]} material={outsideMat}>
+        <planeGeometry args={[outside.size, outside.size]} />
       </mesh>
       {/* Frame, mullion and transom. */}
       {[

@@ -88,7 +88,9 @@ export const figurative: RoomDef = {
     [-4, 3],
   ],
   wallHeight: 4.2,
-  doorways: [{ wall: 2, offset: 0, width: 2.6, height: 3.8 }],
+  // The front door: a Dutch house door, reached from the lobby down a narrow side passage (gang).
+  doorways: [{ wall: 2, offset: 0, width: 1.2, height: 2.4 }],
+  approach: { width: 1.7, height: 3.0 },
   intro:
     '1660 年前後，台夫特一戶人家的前廳。三面牆上各有一個畫框，大得像門：框是畫的邊，框後就是畫裡的房間。原畫掛在旁邊，地上的銅腳印是畫家當年站的地方。',
   paintings: [

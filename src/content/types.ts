@@ -114,6 +114,12 @@ export interface RoomDef {
   blocked?: readonly BlockedArea[];
   /** Picture-frame style for every painting in the room. */
   frame: FrameStyle;
+  /**
+   * The passage leading in is a corridor of its own size (narrower and lower
+   * than the doorways at its ends), ending at this room's doorway; the theme
+   * draws it. The doorways may then differ in size.
+   */
+  approach?: { width: number; height: number };
 }
 
 export interface BlockedArea {
