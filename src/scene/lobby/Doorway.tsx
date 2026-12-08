@@ -70,9 +70,9 @@ function useDoorwayMaterials() {
   const mats = useMemo(() => {
     const t = woodPlanks('#4a3324', 41, 2);
     return {
-      stone: new THREE.MeshStandardMaterial({ color: '#dcd2bf', roughness: 0.68 }),
-      wood: scannedMaterial('european_walnut_veneer_04', { uvTile: 1, color: '#7a5a43', roughness: 0.6 }, { map: t.map, roughnessMap: t.roughness }),
-      field: scannedMaterial('european_walnut_veneer_04', { uvTile: 1, color: '#6b4d38', roughness: 0.5 }, { map: t.map, color: '#d8c8b8', roughness: 0.5 }),
+      stone: new THREE.MeshStandardMaterial({ color: '#d2c5ae', roughness: 0.62 }),
+      wood: scannedMaterial('european_walnut_veneer_04', { uvTile: 1, color: '#7a5a43', roughness: 0.38 }, { map: t.map, roughnessMap: t.roughness }),
+      field: scannedMaterial('european_walnut_veneer_04', { uvTile: 1, color: '#6b4d38', roughness: 0.32 }, { map: t.map, color: '#d8c8b8', roughness: 0.32 }),
       brass: new THREE.MeshStandardMaterial({ color: '#b8955a', metalness: 1, roughness: 0.28 }),
     };
   }, []);
@@ -208,11 +208,11 @@ function inscription(title: Localized, subtitle: Localized | undefined, muted: b
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const cut = (text: string, size: number, yy: number, gold: string, spacing: number) => {
-      ctx.font = `600 ${size}px ${SERIF}`;
+      ctx.font = `700 ${size}px ${SERIF}`;
       (ctx as CanvasRenderingContext2D & { letterSpacing?: string }).letterSpacing = `${spacing}px`;
       // Incision: the upper edge of a V-cut falls in shadow, the lower catches light.
-      ctx.fillStyle = 'rgba(70,55,35,0.55)';
-      ctx.fillText(text, w / 2, yy - 3);
+      ctx.fillStyle = 'rgba(60,45,25,0.75)';
+      ctx.fillText(text, w / 2, yy - 4);
       ctx.fillStyle = 'rgba(255,250,235,0.35)';
       ctx.fillText(text, w / 2, yy + 3);
       ctx.fillStyle = gold;
@@ -220,12 +220,12 @@ function inscription(title: Localized, subtitle: Localized | undefined, muted: b
     };
     const name = title.zh.replace('　', ' · ');
     if (subtitle) {
-      cut(name, h * 0.36, h * 0.4, muted ? '#9b8a6c' : '#b48a3e', h * 0.06);
+      cut(name, h * 0.38, h * 0.36, muted ? '#7a6548' : '#86622a', h * 0.05);
       ctx.globalAlpha = muted ? 0.8 : 1;
-      cut(subtitle.zh, h * 0.17, h * 0.78, muted ? '#8f8471' : '#9c7a40', h * 0.05);
+      cut(subtitle.zh, h * 0.24, h * 0.8, muted ? '#7d7262' : '#8c6a32', h * 0.05);
       ctx.globalAlpha = 1;
     } else {
-      cut(name, h * 0.42, h * 0.52, '#b48a3e', h * 0.08);
+      cut(name, h * 0.44, h * 0.52, '#86622a', h * 0.08);
     }
   });
 }

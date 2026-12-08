@@ -255,7 +255,9 @@ function LightShaft({ height }: { height: number }) {
           uniform vec3 uColor; varying float vY; varying vec3 vN; varying vec3 vView;
           void main() {
             float edge = pow(clamp(1.0 - abs(dot(normalize(vN), normalize(vView))), 0.0, 1.0), 1.5);
-            float a = (1.0 - edge) * smoothstep(0.0, 0.7, vY) * 0.05;
+            // Soft everywhere: faded at the rim, at the floor and where it leaves the oculus, so no edge is ever seen.
+            float body = (1.0 - edge) * (1.0 - edge);
+            float a = body * smoothstep(0.0, 0.6, vY) * (1.0 - smoothstep(0.8, 1.0, vY)) * 0.035;
             gl_FragColor = vec4(uColor * a, 1.0);
           }`,
       }),

@@ -53,8 +53,8 @@ function cofferRings(spec: DomeSpec): { rings: number[]; top: number } {
   const phiTop = Math.acos(spec.oculus / spec.radius);
   const arc = (phi: number) => Math.hypot(spec.radius * Math.sin(phi), spec.rise * Math.cos(phi));
   const rings = [0.035];
-  // Leave a plain band below the oculus about a fifth of the remaining height.
-  const limit = phiTop - 0.2;
+  // Coffers run nearly to the oculus, leaving only a narrow plain ring at its lip.
+  const limit = phiTop - 0.07;
   for (;;) {
     const phi = rings[rings.length - 1];
     const width = (spec.radius * Math.cos(phi) * 2 * Math.PI) / spec.columns;
@@ -149,7 +149,7 @@ function buildCoffers(spec: DomeSpec): { geometry: THREE.BufferGeometry; rosette
       const pc = (s2.p0 + s2.p1) / 2;
       const at = new THREE.Vector3(...domePoint(spec, tm, pc, s2.d - 0.005));
       const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), inwardNormal(spec, tm, pc));
-      const size = cellW * 0.17;
+      const size = cellW * 0.26;
       rosettes.push(new THREE.Matrix4().compose(at, q, new THREE.Vector3(size, size, size)));
     }
   }
@@ -202,14 +202,23 @@ function springRing(radius: number): THREE.BufferGeometry {
   return new THREE.LatheGeometry(pts, 192);
 }
 
-/** The lip of the oculus: a round bronze-dark ring with a fillet. */
+/** The lip of the oculus: a broad stone torus with a fillet and a bead stepping out onto the dome. */
 function oculusLip(radius: number): THREE.BufferGeometry {
   const pts: THREE.Vector2[] = [];
-  for (let i = 0; i <= 10; i++) {
-    const a = Math.PI / 2 + (i / 10) * Math.PI;
-    pts.push(new THREE.Vector2(radius + 0.11 + 0.11 * Math.cos(a), 0.11 * Math.sin(a)));
+  const add = (dr: number, y: number) => pts.push(new THREE.Vector2(radius + dr, y));
+  add(0, 0.3);
+  for (let i = 0; i <= 12; i++) {
+    const a = Math.PI / 2 + (i / 12) * Math.PI;
+    add(0.18 + 0.18 * Math.cos(a), 0.12 + 0.18 * Math.sin(a));
   }
-  return new THREE.LatheGeometry(pts.reverse(), 96);
+  add(0.2, -0.06);
+  add(0.3, -0.06);
+  for (let i = 0; i <= 6; i++) {
+    const a = Math.PI + (i / 6) * Math.PI;
+    add(0.36 + 0.06 * Math.cos(a), -0.06 + 0.06 * Math.sin(a));
+  }
+  add(0.5, -0.02);
+  return new THREE.LatheGeometry(pts, 128);
 }
 
 export function CofferedDome({ spec, y }: { spec: DomeSpec; y: number }) {
@@ -231,7 +240,7 @@ export function CofferedDome({ spec, y }: { spec: DomeSpec; y: number }) {
       plaster: Object.assign(new THREE.MeshStandardMaterial({ color: '#e2d6c2', roughness: 0.92 }), { userData: { envScale: 0.45 } }),
       plasterBack: Object.assign(new THREE.MeshStandardMaterial({ color: '#e2d6c2', roughness: 0.92, side: THREE.DoubleSide }), { userData: { envScale: 0.45 } }),
       stone: new THREE.MeshStandardMaterial({ color: '#d9cfbc', roughness: 0.7, side: THREE.DoubleSide }),
-      gilt: new THREE.MeshStandardMaterial({ color: '#c9a25a', metalness: 1, roughness: 0.35, side: THREE.DoubleSide }),
+      gilt: new THREE.MeshStandardMaterial({ color: '#b8924f', metalness: 0.85, roughness: 0.55, side: THREE.DoubleSide }),
     }),
     [],
   );
