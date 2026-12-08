@@ -337,11 +337,8 @@ function useDoorMaterials() {
     const t = woodPlanks('#4a3324', 41, 2);
     return {
       wood: scannedMaterial('european_walnut_veneer_04', { uvTile: 1, color: '#8a6a52', roughness: 0.8 }, { map: t.map, roughnessMap: t.roughness }),
-      panel: new THREE.MeshStandardMaterial({
-        map: t.map,
-        color: '#d8c8b8',
-        roughness: 0.55,
-      }),
+      // Raised panels in the same walnut, a shade deeper and with a waxed sheen.
+      panel: scannedMaterial('european_walnut_veneer_04', { uvTile: 1, color: '#74563f', roughness: 0.6 }, { map: t.map, color: '#d8c8b8', roughness: 0.55 }),
       brass: new THREE.MeshStandardMaterial({
         color: '#b08d4f',
         metalness: 1,

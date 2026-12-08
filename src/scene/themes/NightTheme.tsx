@@ -111,8 +111,7 @@ const COPING = 0.3;
 /** A shallow sunken pool with a pale stone lip and a faint light line under it. */
 function Pool({ outline, quality, coping }: { outline: readonly Vec2[]; quality: string; coping: THREE.Material }) {
   const surface = useMemo(() => outlineGeometry(outline, 4).rotateX(Math.PI / 2), [outline]);
-  const glow = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color('#9db4ff').multiplyScalar(0.3), toneMapped: false }), []);
-  useEffect(() => () => (surface.dispose(), glow.dispose()), [surface, glow]);
+  useEffect(() => () => surface.dispose(), [surface]);
   const { cx, cz } = bounds(outline);
   const edges = useMemo(
     () =>
@@ -148,10 +147,6 @@ function Pool({ outline, quality, coping }: { outline: readonly Vec2[]; quality:
           {/* Stone lip, overhanging the water by 6 cm. */}
           <mesh position={[0, 0.025, e.out * (COPING / 2 - 0.06)]} material={coping} castShadow receiveShadow>
             <boxGeometry args={[e.len + (COPING - 0.06) * 2, 0.05, COPING]} />
-          </mesh>
-          {/* Light line tucked under the lip: tall enough not to alias into a sawtooth at a distance. */}
-          <mesh position={[0, -0.03, -e.out * 0.045]} material={glow}>
-            <boxGeometry args={[e.len, 0.035, 0.01]} />
           </mesh>
         </group>
       ))}

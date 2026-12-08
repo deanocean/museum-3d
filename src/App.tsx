@@ -1,5 +1,5 @@
 import { Canvas } from '@react-three/fiber';
-import { Bloom, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
 import { Suspense, useEffect } from 'react';
 import { ambience } from './audio/ambience';
@@ -30,6 +30,8 @@ export function App() {
           <PlayerController />
         </Suspense>
         <EffectComposer multisampling={quality === 'high' ? 4 : 0}>
+          {/* Contact shadow where live objects (frames, benches, stanchions) meet walls and floors; the bake covers the architecture. */}
+          <>{quality === 'high' && <N8AO aoRadius={0.5} distanceFalloff={0.6} intensity={1.6} halfRes quality="medium" />}</>
           <Bloom mipmapBlur luminanceThreshold={0.9} luminanceSmoothing={0.2} intensity={0.6} />
           <Vignette offset={0.28} darkness={0.55} />
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
