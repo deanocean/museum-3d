@@ -106,6 +106,6 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     fog: SUBLIME_FOG,
     isolated: true,
     veil: SUMMIT_VEIL,
-    passage: { wall: '#3d3a36', floor: '#26241f', light: '#ffd9a8' },
+    passage: { wall: '#b8ac9b', floor: '#4a443c', light: '#ffe6c4' },
   },
 };

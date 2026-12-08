@@ -16,6 +16,8 @@ const VIEWS = [
   ['01-lobby-spawn', 0, 5.5, 0, 0.02],
   ['02-lobby-skylight', 0, 4, 0, 0.75],
   ['03-lobby-east', -2, 1, -Math.PI / 2 + 0.3, 0.05],
+  ['03b-lobby-door', 3.2, 0, -Math.PI / 2, 0.12],
+  ['03c-lobby-entrance', 0, -3, Math.PI, 0.12],
   ['04-passage', 0, -7, 0, 0],
   ['04b-passage-intro', 0.3, -9.5, Math.PI / 2, 0.05],
   ['05-night-entry', 0, -12, 0, 0.05],

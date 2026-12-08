@@ -25,7 +25,7 @@ export const lobby: RoomDef = {
     { wall: 6, offset: 0, label: { zh: '第三室　光之花園', en: 'Gallery III' } },
     { wall: 7, offset: 0, label: { zh: '第五室　光影劇場', en: 'Gallery V' } },
   ],
-  entrance: { wall: 4, offset: 0, width: 3.2, height: 4.4 },
+  entrance: { wall: 4, offset: 0, width: 3.2, height: 4.0 },
   paintings: [],
   blocked: [
     // Lectern with the museum plan, at the centre.
