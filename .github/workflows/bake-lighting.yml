@@ -34,7 +34,11 @@ jobs:
           node-version: 22
       - name: Rooms to bake
         id: rooms
-        run: echo "ids=${{ inputs.rooms || '' }}$( [ -z '${{ inputs.rooms }}' ] && node scripts/bake-manifest.mjs stale )" >> "$GITHUB_OUTPUT"
+        env:
+          ROOMS: ${{ inputs.rooms }}
+        run: |
+          if [ -n "$ROOMS" ]; then ids="$(echo "$ROOMS" | tr -cd 'a-z0-9 _-')"; else ids="$(node scripts/bake-manifest.mjs stale)"; fi
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
       - name: Install Blender
         if: steps.rooms.outputs.ids != ''
         run: |
@@ -45,7 +49,11 @@ jobs:
         run: |
           for id in ${{ steps.rooms.outputs.ids }}; do
             echo "::group::bake $id"
-            blender -b --factory-startup -P scripts/blender/bake_room.py -- "$id" 1024 128
+            rm -f "public/bake/$id.glb" "public/bake/$id.hdr"
+            # --python-exit-code: a Python error fails the step instead of passing silently.
+            blender -b --factory-startup --python-exit-code 1 -P scripts/blender/bake_room.py -- "$id" 1024 128
+            # Record only a bake that produced both files.
+            test -s "public/bake/$id.glb" && test -s "public/bake/$id.hdr"
             node scripts/bake-manifest.mjs record "$id"
             echo "::endgroup::"
           done
@@ -59,6 +67,5 @@ jobs:
             echo "No changes."
           else
             git commit -m "chore: bake lighting (${{ steps.rooms.outputs.ids }})"
-            git pull --rebase origin main
-            git push
+            for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 5; done
           fi

@@ -24,7 +24,7 @@ if (cmd === 'stale') {
   const ids = (await readdir('bake/input')).filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -4));
   const stale = [];
   for (const i of ids) {
-    const built = await access(`public/bake/${i}.hdr`).then(() => true, () => false);
+    const built = (await access(`public/bake/${i}.hdr`).then(() => true, () => false)) && (await access(`public/bake/${i}.glb`).then(() => true, () => false));
     if (!built || manifest.bakes[i]?.input !== (await inputHash(i))) stale.push(i);
   }
   console.log(stale.join(' '));

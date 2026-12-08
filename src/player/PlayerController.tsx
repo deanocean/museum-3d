@@ -69,6 +69,12 @@ export function PlayerController() {
         s.unfocus();
         s.setWalking(true);
       },
+      /** Every bake group in the scene (rooms, with their passages). */
+      bakeGroups() {
+        const ids = new Set<string>();
+        scene.traverse((o) => o.userData.bakeId && ids.add(o.userData.bakeId as string));
+        return [...ids];
+      },
       /** Packs a bake group for scripts/export-bake.mjs. */
       async exportBake(bakeId: string) {
         const { exportBake } = await import('../scene/bake/exportBake');

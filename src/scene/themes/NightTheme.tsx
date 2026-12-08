@@ -34,7 +34,7 @@ export function NightTheme({ room }: ThemeProps) {
       // Blackened steel skirting and door frames.
       steel: new THREE.MeshStandardMaterial({ color: '#15171c', roughness: 0.35, metalness: 0.8 }),
       // Large honed basalt flags: the scanned stone's joints and wear, in a cool near-black.
-      slate: scannedMaterial('marble_01', { uvTile: 1.2, color: '#2a2f3a', useColorMap: false, roughness: 0.5, sizeScale: 1.4 }, { map: slateTex.map, roughnessMap: slateTex.roughness, roughness: 0.45, metalness: 0.05 }),
+      slate: scannedMaterial('marble_01', { uvTile: 1.2, color: '#2a2f3a', useColorMap: false, roughness: 0.4, sizeScale: 1.4 }, { map: slateTex.map, roughnessMap: slateTex.roughness, roughness: 0.45, metalness: 0.05 }),
       coping: new THREE.MeshStandardMaterial({ color: '#9b978d', roughness: 0.5 }),
       cornice: new THREE.MeshStandardMaterial({ color: '#33447a', roughness: 0.9 }),
       // Concealed cove light along the top of the walls: a cool glow that melts the wall into the sky.

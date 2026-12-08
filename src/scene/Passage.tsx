@@ -62,7 +62,7 @@ export function Passage({ passage }: { passage: PassageData }) {
           the light count fixed and stops warm light spilling into the galleries. */}
       <mesh position={[0, height - 0.005, 0]} rotation-x={Math.PI / 2}>
         <planeGeometry args={[0.16, Math.max(0.2, length - 0.4)]} />
-        <meshBasicMaterial color={look.light} transparent opacity={0.75} />
+        <meshBasicMaterial color={look.light} transparent opacity={0.35} />
       </mesh>
     </group>
   );

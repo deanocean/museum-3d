@@ -36,8 +36,24 @@ npm run shots        # 建置後，用無頭 Chrome 拍審查截圖（需要 Pla
 3. 在 `src/world/layout.ts` 放置房間並用走道連到大廳（把大廳對應的 `futureDoors` 改成 `doorways`）。`PASSAGES` 的 `from` 是大廳、`to` 是新展室，走道會用展室的配色與簡介。
 4. 若是新風格：在 `src/scene/themes/` 新增主題元件並在 `themes/index.ts` 註冊；`src/content/types.ts` 的 `ThemeId` 要加上新主題；若要新的環境音，在 `src/audio/ambience.ts` 加入 `AmbienceBed` 與對應的聲音床。
 5. 用 `npm run dev` 開啟頁面：載入時會檢查房間是否互相重疊、畫作是否超出牆面或擋到門，錯誤訊息會指出要改哪裡。
-6. 推送後 GitHub Actions 會自動下載畫作圖檔並提交（`.github/workflows/fetch-paintings.yml`）。
+6. 材質：要用的掃描材質加進 `src/content/assets.json`（Poly Haven id，可在 `scripts/catalog/` 查），主題裡用 `scannedMaterial(id, { uvTile, ... })` 建材質。
+7. 推送後 GitHub Actions 會自動下載畫作圖檔與材質並提交（`fetch-paintings.yml`、`fetch-assets.yml`）。
+8. 房間幾何定案後烘焙光照：`npm run build && node scripts/export-bake.mjs`，推送 `bake/input/` 後 `bake-lighting.yml` 會在 Blender 烘焙並提交光照貼圖（見下方「烘焙光照」）。
 
 ### 畫作圖檔
 
 圖檔不手動放入，由 `scripts/fetch-paintings.mjs` 從原始來源下載、產生長邊 2048 px 的展廳用圖與 4096 px 的近看用圖（`@full.jpg`，只在近看時載入），並寫入 `src/content/generated/image-manifest.json`（含來源網址與授權）。尚未下載的畫會先顯示以畫作色調繪成的暫代畫面。
+
+### 材質
+
+掃描材質（CC0）列在 `src/content/assets.json`，由 `scripts/fetch-assets.mjs` 在 GitHub Actions 下載到 `public/textures/<id>/`（顏色圖、法線、粗糙度、AO；表面圖存成一半解析度）。`sizeM` 是一次貼圖重複所涵蓋的實際尺寸；`scannedMaterial` 的 `uvTile` 是該網格的 UV 一個單位等於幾公尺，兩者決定貼圖重複次數。`useColorMap: false` 只取表面質感、顏色用 `color`，適合把材質染成主題色。尚未下載時會用程式產生的備用材質。
+
+### 烘焙光照
+
+間接光、柔和陰影與發光面（星空拱頂、天窗、燈槽）的光，由 Blender 預先算好；畫作投射燈的直射光仍即時計算。
+
+1. `npm run build && node scripts/export-bake.mjs`：以無頭 Chrome（需要 Playwright）開啟 `?debug&nobake`，把每個烘焙群組（房間＋通往它的走道）的網格與燈光寫到 `bake/input/<id>.glb`、`<id>.lights.json`。
+2. 推送後 `.github/workflows/bake-lighting.yml` 執行 `scripts/blender/bake_room.py`：展開光照貼圖 UV、用 Cycles 烘焙、去噪，輸出 `public/bake/<id>.glb`（含第二組 UV）與 `<id>.hdr`，並記錄到 `src/content/generated/bake-manifest.json`。
+3. 網頁載入時用 `bakeKey`（世界座標、UV、法線的雜湊）把網格對上烘焙結果。**改過幾何就要重新匯出**；對不上的網格會保持即時光照，主控台會出現 `[bake]` 警告。
+
+網格參與烘焙的方式由 `bakeRole` 決定：不透明的標準材質是「接收者」（拿到光照貼圖）；`MeshBasicMaterial` 與 `userData.bakeEmit = { color, strength }` 的網格是「發光體」；`userData.bake = 'occluder'` 只擋光不烘焙（畫作、畫框、標籤）；`'skip'` 完全排除。主題的 `bakeGain` 可在不重新烘焙下調整烘焙光的亮度。網址加 `?nobake` 可只看即時光照。

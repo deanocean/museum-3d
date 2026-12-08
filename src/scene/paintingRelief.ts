@@ -6,11 +6,13 @@ import * as THREE from 'three';
  * really piles up, but at gallery distance it gives the strokes of a Van Gogh
  * a raking-light relief, and spotlights glint along them. Computed once per
  * image, at most 1024 px on the long edge.
+ * The close-view image reuses it rather than making a larger one.
  */
-const cache = new WeakMap<object, THREE.Texture>();
+const cache = new Map<string, THREE.Texture>();
 
-export function reliefFor(image: CanvasImageSource & { width: number; height: number }): THREE.Texture {
-  const hit = cache.get(image);
+/** Made once per painting from its room-size image, and kept: five works are about 2 MB of GPU memory each. */
+export function reliefFor(paintingId: string, image: CanvasImageSource & { width: number; height: number }): THREE.Texture {
+  const hit = cache.get(paintingId);
   if (hit) return hit;
   const scale = Math.min(1, 1024 / Math.max(image.width, image.height));
   const W = Math.max(2, Math.round(image.width * scale));
@@ -52,6 +54,6 @@ export function reliefFor(image: CanvasImageSource & { width: number; height: nu
   tex.flipY = false;
   tex.colorSpace = THREE.NoColorSpace;
   tex.anisotropy = 4;
-  cache.set(image, tex);
+  cache.set(paintingId, tex);
   return tex;
 }

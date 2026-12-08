@@ -22,9 +22,9 @@ interface FrameSpec {
 
 const gold = () =>
   new THREE.MeshStandardMaterial({
-    color: '#b08a45',
-    metalness: 0.9,
-    roughness: 0.4,
+    color: '#c4a062',
+    metalness: 1,
+    roughness: 0.32,
     envMapIntensity: 1,
   });
 
@@ -78,7 +78,9 @@ export function Painting({ placed, theme }: PaintingProps) {
   const texture = usePaintingTexture(painting, focused);
   const quality = useMuseum((s) => s.quality);
   const image = texture.image as (CanvasImageSource & { width: number; height: number }) | undefined;
-  const relief = useMemo(() => (quality === 'high' && image?.width ? reliefFor(image) : null), [quality, image]);
+  // From the decoded photograph only (not the placeholder), once per work.
+  const isPhoto = typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap;
+  const relief = useMemo(() => (quality === 'high' && isPhoto ? reliefFor(painting.id, image!) : null), [quality, isPhoto, painting.id, image]);
   const reliefStrength = 0.35 * (painting.impasto ?? 0.25);
   const spec = FRAMES[frame];
   const liner = spec.liner ?? 0;

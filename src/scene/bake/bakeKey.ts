@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /**
  * Identifies a mesh by its shape where it stands: a hash of its world-space
- * vertex positions (to the millimetre) and its vertex count.
+ * vertex positions (to the millimetre), its UVs and normals, and its vertex count.
  *
  * The baked lighting for a room is matched to meshes by this key, so nothing
  * has to be named by hand, and a mesh whose geometry changed since the bake
@@ -24,6 +24,12 @@ export function bakeKey(mesh: THREE.Mesh): string {
     mix(Math.round(v.x * 1000));
     mix(Math.round(v.y * 1000));
     mix(Math.round(v.z * 1000));
+  }
+  // UVs and normals too: the baked geometry replaces them, so a change to either must also miss.
+  for (const name of ['uv', 'normal']) {
+    const a = mesh.geometry.getAttribute(name);
+    if (!a) continue;
+    for (let i = 0; i < a.count * a.itemSize; i++) mix(Math.round((a.array as ArrayLike<number>)[i] * 1000));
   }
   return `${pos.count.toString(36)}_${(h >>> 0).toString(36)}`;
 }

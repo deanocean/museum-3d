@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import manifest from '../../content/generated/bake-manifest.json';
+import { followMaps } from '../../lib/scannedMaterial';
 import { bakeKey, bakeRole } from './bakeKey';
 
 /**
@@ -64,33 +65,56 @@ function load(id: string): Promise<Baked> {
   return p;
 }
 
+/** `?nobake` shows live lighting only; scripts/export-bake.mjs needs the page's own geometry. */
+const DISABLED = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nobake');
+
 /**
  * Applies a group's bake to the meshes under `root`. Returns how many meshes
  * took it; meshes whose shape changed since the bake keep live lighting.
+ *
+ * Baked meshes get their own copy of their material carrying the lightmap, so
+ * a mesh that shares the material but found no match is never lightmapped
+ * with UVs it does not have.
  */
 export async function applyBake(id: string, root: THREE.Object3D, envScale: number, gain = 1): Promise<number> {
-  if (!hasBake(id)) return 0;
+  if (DISABLED || !hasBake(id)) return 0;
   const baked = await load(id);
   root.updateMatrixWorld(true);
+  const copies = new Map<THREE.Material, THREE.MeshStandardMaterial>();
   let applied = 0;
+  let missed = 0;
   root.traverse((obj) => {
     if (bakeRole(obj) !== 'receiver' || obj.userData.baked) return;
     const mesh = obj as THREE.Mesh;
-    const world = baked.geometries.get(bakeKey(mesh));
-    if (!world) return;
-    const local = world.clone().applyMatrix4(mesh.matrixWorld.clone().invert());
-    mesh.geometry = local;
-    mesh.userData.baked = true;
-    const mat = mesh.material as THREE.MeshStandardMaterial;
-    if (mat.lightMap !== baked.lightMap) {
-      mat.lightMap = baked.lightMap;
-      mat.lightMapIntensity = baked.scale * gain;
-      // The lightmap now carries the diffuse fill; keep the environment for reflections only.
-      mat.userData.envScale = (mat.userData.envScale ?? 1) * envScale;
-      if (mat.envMap) mat.envMapIntensity *= envScale;
-      mat.needsUpdate = true;
+    const key = bakeKey(mesh);
+    const world = baked.geometries.get(key);
+    if (!world) {
+      missed++;
+      return;
     }
+    const old = mesh.geometry;
+    mesh.geometry = world.applyMatrix4(mesh.matrixWorld.clone().invert());
+    baked.geometries.delete(key);
+    if (!old.userData.shared) old.dispose();
+    mesh.userData.baked = true;
+    mesh.userData.bakeKey = key;
+
+    const source = mesh.material as THREE.MeshStandardMaterial;
+    let copy = copies.get(source);
+    if (!copy) {
+      copy = source.clone();
+      followMaps(source, copy);
+      copy.lightMap = baked.lightMap;
+      copy.lightMapIntensity = baked.scale * gain;
+      // The lightmap now carries the diffuse fill; the environment stays mostly for reflections.
+      copy.userData.envScale = (source.userData.envScale ?? 1) * envScale;
+      copy.envMap = source.envMap;
+      copy.envMapIntensity = source.envMapIntensity * envScale;
+      copies.set(source, copy);
+    }
+    mesh.material = copy;
     applied++;
   });
+  if (missed) console.warn(`[bake] ${id}: ${missed} meshes changed since the bake and keep live light; re-run scripts/export-bake.mjs`);
   return applied;
 }

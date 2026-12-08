@@ -156,6 +156,7 @@ export function mouldingGeometry(name: MouldingName, length: number, height: num
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.userData.shared = true;
   cache.set(key, geo);
   return geo;
 }

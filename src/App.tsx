@@ -30,8 +30,8 @@ export function App() {
           <PlayerController />
         </Suspense>
         <EffectComposer multisampling={quality === 'high' ? 4 : 0}>
-          {/* Contact shadow where live objects (frames, benches, stanchions) meet walls and floors; the bake covers the architecture. */}
-          <>{quality === 'high' && <N8AO aoRadius={0.5} distanceFalloff={0.6} intensity={1.6} halfRes quality="medium" />}</>
+          {/* Contact shadow where live objects (frames, benches, stanchions) meet walls and floors; kept light, as the bake already darkens the architecture. */}
+          <>{quality === 'high' && <N8AO aoRadius={0.4} distanceFalloff={0.6} intensity={1} halfRes quality="medium" />}</>
           <Bloom mipmapBlur luminanceThreshold={0.9} luminanceSmoothing={0.2} intensity={0.6} />
           <Vignette offset={0.28} darkness={0.55} />
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />

@@ -105,6 +105,8 @@ for spec in json.load(open(os.path.join(SRC, f"{ROOM}.lights.json"))):
 print(f"{ROOM}: {len(receivers)} receivers, {len(emitters)} emitters, {len(lights)} lights", flush=True)
 
 # ---- lightmap UVs ------------------------------------------------------------
+if not receivers:
+    sys.exit(f"{ROOM}: nothing to bake (no receivers in the input)")
 bpy.ops.object.select_all(action="DESELECT")
 for obj in receivers:
     uvs = obj.data.uv_layers
@@ -188,7 +190,7 @@ try:
     denoise()
     print("denoised")
 except Exception as e:  # keep the raw bake if the compositor is unavailable
-    print(f"denoise skipped: {e}")
+    print(f"::warning::{ROOM}: denoise skipped, the raw bake is used ({e})", flush=True)
 
 # ---- export geometry -----------------------------------------------------------
 bpy.ops.object.select_all(action="DESELECT")
