@@ -39,8 +39,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          mkdir -p public/textures scripts/catalog
-          git add -A public/textures src/content/generated scripts/catalog
+          mkdir -p public/textures public/models scripts/catalog
+          git add -A public/textures public/models src/content/generated scripts/catalog
           if git diff --cached --quiet; then
             echo "No changes."
           else
