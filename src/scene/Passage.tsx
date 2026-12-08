@@ -15,6 +15,12 @@ const SANS = '"Noto Sans TC", "PingFang TC", sans-serif';
  * and introduction on the wall.
  */
 export function Passage({ passage }: { passage: PassageData }) {
+  const Themed = THEMES[passage.leadsTo.def.theme].Passage;
+  if (Themed) return <Themed passage={passage} />;
+  return <PlainPassage passage={passage} />;
+}
+
+function PlainPassage({ passage }: { passage: PassageData }) {
   const { a, b, width, height, length, rotationY, leadsTo } = passage;
   const look = THEMES[leadsTo.def.theme].passage;
   const mats = useMemo(() => {
@@ -84,7 +90,7 @@ export function Passage({ passage }: { passage: PassageData }) {
   );
 }
 
-function introTexture(title: string, subtitle: string, body?: string): THREE.CanvasTexture {
+export function introTexture(title: string, subtitle: string, body?: string): THREE.CanvasTexture {
   return textTexture(1100, 682, (ctx, W) => {
     ctx.fillStyle = 'rgba(240,234,222,0.92)';
     ctx.font = `600 64px ${SERIF}`;

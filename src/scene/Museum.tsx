@@ -34,7 +34,7 @@ export function Museum() {
         // A passage takes the look of the gallery it leads into (the room that is not the lobby).
         const theme = THEMES[p.leadsTo.def.theme];
         return (
-          <RoomVisibility key={i} roomId={null}>
+          <RoomVisibility key={i} roomId={null} alsoWith={theme.Passage ? p.leadsTo.def.id : undefined}>
             <RoomEnvironment spec={theme.environment} bakeId={p.leadsTo.def.id} bakeGain={theme.bakeGain}>
               <Passage passage={p} />
             </RoomEnvironment>
@@ -54,10 +54,13 @@ export function Museum() {
  * inside an isolated room (see ThemeEntry.isolated). Once they step into a
  * passage everything shows again, so the way back is there.
  */
-function RoomVisibility({ roomId, children }: { roomId: string | null; children: ReactNode }) {
+function RoomVisibility({ roomId, alsoWith, children }: { roomId: string | null; alsoWith?: string; children: ReactNode }) {
   // An isolated room shows only while the visitor is in it; from outside, a veil stands in for it.
   const isolated = roomId !== null && !!THEMES[WORLD.rooms.find((r) => r.def.id === roomId)!.def.theme].isolated;
-  const visible = useMuseum((s) => (isolated ? s.isolatedShown === roomId : s.isolatedShown === null || s.isolatedShown === roomId));
+  // A passage drawn by its gallery's theme (an approach corridor) stays on screen with that gallery.
+  const visible = useMuseum((s) =>
+    isolated ? s.isolatedShown === roomId : s.isolatedShown === null || s.isolatedShown === roomId || (!!alsoWith && s.isolatedShown === alsoWith),
+  );
   return <group visible={visible}>{children}</group>;
 }
 
@@ -74,7 +77,9 @@ function WorldTransition() {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const target = (s: ReturnType<typeof useMuseum.getState>) => {
       const current = WORLD.rooms.find((r) => r.def.id === s.currentRoomId);
-      return current && s.insideRoom && THEMES[current.def.theme].isolated ? current.def.id : null;
+      if (current && s.insideRoom && THEMES[current.def.theme].isolated) return current.def.id;
+      // Before a gallery's closed front door, its world is already there behind it.
+      return s.atDoorOf;
     };
     const check = () => {
       const s = useMuseum.getState();
@@ -82,7 +87,8 @@ function WorldTransition() {
       // First start: no fade, just show the right world. Leaving an isolated room
       // needs none either: the visitor steps into the dark slices of the passage
       // veil and walks out of them toward the light.
-      if (!s.started || target(s) === null) return useMuseum.setState({ isolatedShown: target(s) });
+      // Nor does arriving at a gallery's own door: the closed door hides the change.
+      if (!s.started || target(s) === null || target(s) === s.atDoorOf) return useMuseum.setState({ isolatedShown: target(s) });
       // Set the timer before the store changes: the change runs check() again at once.
       timer = setTimeout(() => {
         useMuseum.setState({ isolatedShown: target(useMuseum.getState()) });

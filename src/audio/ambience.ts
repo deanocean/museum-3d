@@ -228,6 +228,40 @@ class Ambience {
     return { gain, stop: () => (wind.stop(), lfo.stop(), clearTimeout(timer)) };
   }
 
+  /** A latch lifting and an old door swinging on its hinges. */
+  doorLatch() {
+    const ctx = this.ctx;
+    if (!ctx || !this.master) return;
+    const t = ctx.currentTime;
+    // The latch: a short metallic click.
+    const click = ctx.createOscillator();
+    click.type = 'square';
+    click.frequency.value = 2400;
+    const ce = ctx.createGain();
+    ce.gain.setValueAtTime(0.03, t);
+    ce.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+    click.connect(ce).connect(this.master);
+    ce.connect(this.reverb!);
+    click.start(t);
+    click.stop(t + 0.04);
+    // The hinge: a slow, low creak (filtered noise, wavering).
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 12;
+    bp.frequency.setValueAtTime(420, t + 0.08);
+    bp.frequency.linearRampToValueAtTime(300, t + 0.9);
+    const e = ctx.createGain();
+    e.gain.setValueAtTime(0.0001, t + 0.08);
+    e.gain.linearRampToValueAtTime(0.09, t + 0.25);
+    e.gain.linearRampToValueAtTime(0.0001, t + 1.0);
+    src.connect(bp).connect(e).connect(this.master);
+    e.connect(this.reverb!);
+    src.start(t + 0.08);
+    src.stop(t + 1.05);
+  }
+
   /** True when a bed is audible, so generators can rest while it is faded out. */
   private audible(id: BedId) {
     return this.current === id;

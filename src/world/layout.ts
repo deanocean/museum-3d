@@ -26,8 +26,8 @@ export interface PassageLink {
 export const ROOM_PLACEMENTS: readonly RoomPlacement[] = [
   { roomId: 'lobby', position: [0, 0], rotation: 0 },
   { roomId: 'night', position: [0, -17], rotation: 0 },
-  // South-east of the lobby, its gate (wall 5) turned to face the lobby's wall 3: 8 + 3 + 9 m out at 135°.
-  { roomId: 'figurative', position: [20 * Math.SQRT1_2, 20 * Math.SQRT1_2], rotation: (-3 * Math.PI) / 4 },
+  // South-east of the lobby, its front door (wall 2) facing the lobby's wall 3 down an 8 m corridor: 8 + 8 + 9 m out at 135°.
+  { roomId: 'figurative', position: [25 * Math.SQRT1_2, 25 * Math.SQRT1_2], rotation: (-3 * Math.PI) / 4 },
 ];
 
 export const PASSAGES: readonly PassageLink[] = [

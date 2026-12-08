@@ -2,7 +2,9 @@ import type { ComponentType } from 'react';
 import type { ThemeId } from '../../content/types';
 import type { AmbienceBed, FootstepSurface } from '../../audio/ambience';
 import type { EnvironmentSpec } from '../RoomEnvironment';
+import type { Passage as PassageData } from '../../world/world';
 import { DelftHouse } from './delft/DelftHouse';
+import { DelftGang } from './delft/Gang';
 import { LobbyTheme } from './LobbyTheme';
 import { NightTheme } from './NightTheme';
 import type { ThemeProps } from './types';
@@ -23,6 +25,8 @@ export interface SpotSettings {
 
 export interface ThemeEntry {
   Component: ComponentType<ThemeProps>;
+  /** Draws the passage leading into the gallery itself (an approach corridor), in place of the plain one. */
+  Passage?: ComponentType<{ passage: PassageData }>;
   spot: SpotSettings;
   /** Wall labels: light card on dark walls reads as glare, so dark rooms use dark acrylic. */
   label: 'light' | 'dark';
@@ -73,6 +77,7 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
   },
   figurative: {
     Component: DelftHouse,
+    Passage: DelftGang,
     // The originals hang beside their frames; a soft, warm light keeps them readable in the daylit hall.
     spot: { color: '#fff1dc', intensity: 4, distance: 3.2, belowCeiling: 0.2, fixture: false },
     label: 'light',

@@ -591,3 +591,35 @@ export function wallMap(): THREE.CanvasTexture {
     ctx.stroke();
   });
 }
+
+/** Brick paving laid in herringbone, warm red with pale joints: the floor of a Delft side passage. */
+export const BRICK_TILE = 1.5;
+export function brickHerringbone(): THREE.CanvasTexture {
+  return canvasTexture('brick-herringbone', 1024, 1024, (ctx) => {
+    const random = rng(51);
+    ctx.fillStyle = '#b7a58a';
+    ctx.fillRect(0, 0, 1024, 1024);
+    // Bricks 2:1, unit u; herringbone rows on 45°, drawn in a rotated frame and tiled.
+    const u = 64;
+    ctx.save();
+    for (let row = -20; row < 40; row++) {
+      for (let col = -20; col < 40; col++) {
+        const x = col * u * 2 + row * u;
+        const y = row * u - col * 0;
+        for (const vertical of [false, true]) {
+          const bx = vertical ? x + u * 2 : x;
+          const by = vertical ? y - u : y;
+          const w = vertical ? u : 2 * u;
+          const h = vertical ? 2 * u : u;
+          const l = 28 + random() * 14;
+          ctx.fillStyle = `hsl(${8 + random() * 10}, ${42 + random() * 15}%, ${l}%)`;
+          ctx.fillRect(((bx % 1024) + 1024) % 1024 + 3, ((by % 1024) + 1024) % 1024 + 3, w - 6, h - 6);
+          // Wear: lighter, smoother middle.
+          ctx.fillStyle = `rgba(255,230,200,${random() * 0.08})`;
+          ctx.fillRect(((bx % 1024) + 1024) % 1024 + 10, ((by % 1024) + 1024) % 1024 + 10, w - 20, h - 20);
+        }
+      }
+    }
+    ctx.restore();
+  });
+}

@@ -13,6 +13,11 @@ await mkdir(outDir, { recursive: true });
 
 // [name, x, z, yaw (0 = −z, +π/2 = −x), pitch]
 const VIEWS = [
+  // The side passage from the lobby (outside the room's plan, beyond its front door at z = 9).
+  ['00a-gang-from-lobby', 0, 16.6, 0, 0.02],
+  ['00b-gang-mid', 0, 13, 0, 0.05],
+  ['00c-gang-at-door', 0, 10.4, 0, 0],
+  ['00d-gang-back', 0, 10.6, Math.PI, 0.02],
   ['01-hall-entry', 0, 8.4, 0, 0.02],
   ['02-hall-west-frame', 1.5, 6.2, Math.PI / 2 - 0.25, 0.02],
   ['03-footprint-kitchen', -2.3, 4.9, Math.PI / 2, -0.05],

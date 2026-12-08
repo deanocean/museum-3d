@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMuseum } from '../../../state/store';
 import * as THREE from 'three';
 import { FOOTPRINTS, KITCHEN_DOOR } from '../../../content/rooms/figurative';
@@ -12,7 +12,7 @@ import { Chandelier } from './Chandelier';
 import { Sunbeams, type WindowRect } from './Sunbeams';
 import { HallFurniture } from './HallFurniture';
 import { Decor } from './Decor';
-import { MARBLE_SQUARE, marbleChecker, marbleRoughness, outsideView } from './textures';
+import { MARBLE_SQUARE, marbleChecker, marbleRoughness } from './textures';
 
 /** Height of the front hall and of the kitchen, metres. */
 export const HALL_HEIGHT = 4.2;
@@ -28,6 +28,9 @@ const FRAMES = {
   courtyard: { wall: 0, o: { offset: 0, width: 1.8, bottom: 0, top: 2.2 } as Opening },
   street: { wall: 1, o: { offset: 0, width: 1.8, bottom: 0, top: 2.22 } as Opening },
 };
+/** The front door (wall 2), onto the side passage from the lobby; keep in step with the room's doorway. */
+const FRONT_DOOR: Opening = { offset: 0, width: 1.2, bottom: 0, top: 2.4 };
+
 /** The two street windows either side of the front door (wall 2). */
 const HALL_WINDOWS: Opening[] = [
   { offset: -2.7, width: 1.05, bottom: 1.45, top: 3.75 },
@@ -55,6 +58,7 @@ export interface DelftMaterials {
   gilt: THREE.MeshStandardMaterial;
   brass: THREE.MeshStandardMaterial;
   wornBrass: THREE.MeshStandardMaterial;
+  iron: THREE.MeshStandardMaterial;
   blackMarble: THREE.MeshStandardMaterial;
 }
 
@@ -98,6 +102,7 @@ function build(): DelftMaterials {
         return m;
       })(),
       brass: new THREE.MeshStandardMaterial({ color: '#d8b060', metalness: 1, roughness: 0.22 }),
+      iron: new THREE.MeshStandardMaterial({ color: '#1e1b18', metalness: 0.6, roughness: 0.55 }),
       wornBrass: new THREE.MeshStandardMaterial({ color: '#7d6338', metalness: 0.8, roughness: 0.55 }),
       blackMarble: new THREE.MeshStandardMaterial({ color: '#16130f', roughness: 0.3 }),
     };
@@ -110,6 +115,17 @@ function build(): DelftMaterials {
  * src/content/rooms/figurative.ts for the plan.
  */
 export function DelftHouse({ room }: ThemeProps) {
+  // Nothing of the house is built or loaded until the visitor sets foot in its passage (or is inside).
+  const id = room.def.id;
+  const wanted = useMuseum((s) => s.approachOf === id || s.isolatedShown === id || (s.insideRoom && s.currentRoomId === id));
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (wanted) setReady(true);
+  }, [wanted]);
+  return ready ? <House room={room} /> : null;
+}
+
+function House({ room }: ThemeProps) {
   const { placement, walls } = room;
   const m = useDelftMaterials();
   const floor = useMemo(() => {
@@ -145,7 +161,7 @@ export function DelftHouse({ room }: ThemeProps) {
       {/* Hall walls. */}
       <WallFace wall={walls[0]} height={HALL_HEIGHT} material={m.plaster} />
       <WallFace wall={walls[1]} height={HALL_HEIGHT} material={m.plaster} />
-      <WallFace wall={walls[2]} height={HALL_HEIGHT} material={m.plaster} openings={[{ offset: 0, width: 2.6, bottom: 0, top: 3.8 }, ...HALL_WINDOWS]} />
+      <WallFace wall={walls[2]} height={HALL_HEIGHT} material={m.plaster} openings={[FRONT_DOOR, ...HALL_WINDOWS]} />
       <WallFace wall={walls[3]} height={HALL_HEIGHT} material={m.plaster} />
       <WallFace wall={walls[7]} height={HALL_HEIGHT} material={m.plaster} />
       <WallFace wall={hallFace} height={HALL_HEIGHT} material={m.plaster} openings={[kitchenDoor]} />
@@ -153,7 +169,7 @@ export function DelftHouse({ room }: ThemeProps) {
       {/* Black marble skirting round the hall, broken at the doors. */}
       <Skirting wall={walls[0]} material={m.blackMarble} gaps={[]} />
       <Skirting wall={walls[1]} material={m.blackMarble} gaps={[]} />
-      <Skirting wall={walls[2]} material={m.blackMarble} gaps={[{ offset: 0, width: 2.6 }]} />
+      <Skirting wall={walls[2]} material={m.blackMarble} gaps={[{ offset: 0, width: FRONT_DOOR.width }]} />
       <Skirting wall={walls[3]} material={m.blackMarble} gaps={[]} />
       <Skirting wall={walls[7]} material={m.blackMarble} gaps={[]} />
       <Skirting wall={hallFace} material={m.blackMarble} gaps={[{ offset: kitchenDoor.offset, width: kitchenDoor.width + 0.6 }]} />
@@ -163,7 +179,7 @@ export function DelftHouse({ room }: ThemeProps) {
         {HALL_WINDOWS.map((o, i) => (
           <group key={i}>
             <Reveal o={o} depth={WALL_DEPTH} material={m.plaster} />
-            <CrossWindow o={o} depth={WALL_DEPTH} oak={m.oak} brightness={2.6} />
+            <CrossWindow o={o} depth={WALL_DEPTH} oak={m.oak} brightness={2.6} outside={{ distance: 0.7, size: 3 }} />
             <WindowGlow o={o} intensity={9} />
             {/* Plain oak sill board inside. */}
             <mesh position={[o.offset, o.bottom - 0.02, 0.04]} material={m.oak} castShadow receiveShadow>
@@ -190,21 +206,7 @@ export function DelftHouse({ room }: ThemeProps) {
       </WallGroup>
 
       <WallGroup wall={walls[2]}>
-        <DaylightBeyond o={{ offset: 0, width: 2.6, bottom: 0, top: 3.8 }} roomId={room.def.id} />
-        <WindowGlow o={{ offset: 0, width: 2.6, bottom: 0, top: 3.8 }} intensity={3.5} color="#fff0d8" />
-        {/* The two leaves of the front door, standing open into the hall. */}
-        {[-1, 1].map((side) => (
-          <group key={side} position={[side * 1.3, 0, 0.03]} rotation-y={side * -1.15}>
-            <mesh position={[-side * 0.64, 1.88, 0]} material={m.oak} castShadow receiveShadow>
-              <boxGeometry args={[1.26, 3.74, 0.07]} />
-            </mesh>
-            {[0.6, 1.9, 3.2].map((y) => (
-              <mesh key={y} position={[-side * 0.64, y, 0.045]} material={m.beam} castShadow>
-                <boxGeometry args={[1.1, 0.08, 0.02]} />
-              </mesh>
-            ))}
-          </group>
-        ))}
+        <Reveal o={FRONT_DOOR} depth={0.12} material={m.plaster} />
       </WallGroup>
 
       <BeamedCeiling x0={-4} x1={4} z0={1} z1={9} y={HALL_HEIGHT} spacing={0.95} beam={m.beam} plaster={m.plaster} />
@@ -278,17 +280,4 @@ function Sun() {
   );
 }
 
-/**
- * The way out: daylight filling the front door, as in de Hooch's open
- * doorways. Shown only while the visitor is in the house (the passage
- * behind it is hidden then); once they step into it the passage appears.
- */
-function DaylightBeyond({ o, roomId }: { o: Opening; roomId: string }) {
-  const shown = useMuseum((s) => s.isolatedShown === roomId);
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ map: outsideView('door'), color: new THREE.Color(1.45, 1.42, 1.35) }), []);
-  return (
-    <mesh visible={shown} position={[o.offset, 3.2, -3.4]} material={mat}>
-      <planeGeometry args={[12, 9]} />
-    </mesh>
-  );
-}
+
