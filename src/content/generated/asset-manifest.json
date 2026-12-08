@@ -133,5 +133,36 @@
       "licence": "CC0"
     }
   },
-  "models": {}
+  "models": {
+    "wicker_basket_01": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/wicker_basket_01",
+      "licence": "CC0"
+    },
+    "wicker_basket_02": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/wicker_basket_02",
+      "licence": "CC0"
+    },
+    "jug_01": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/jug_01",
+      "licence": "CC0"
+    },
+    "wooden_bowl_01": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/wooden_bowl_01",
+      "licence": "CC0"
+    },
+    "wooden_bucket_02": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/wooden_bucket_02",
+      "licence": "CC0"
+    },
+    "ceramic_vase_03": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/ceramic_vase_03",
+      "licence": "CC0"
+    }
+  }
 }
