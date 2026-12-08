@@ -73,17 +73,16 @@ class Ambience {
     const env = ctx.createGain();
     const level = 0.05 + intensity * 0.05;
     if (surface === 'water') {
-      // Wading through shallow water: a low slosh as the foot pushes through...
+      // A foot sliding through still, shallow water: a soft, low swish with a
+      // slow swell, no splash. Kept quiet; the night should stay calm.
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(380 + Math.random() * 160, t);
-      filter.frequency.linearRampToValueAtTime(900, t + 0.12);
-      filter.frequency.exponentialRampToValueAtTime(260, t + 0.55);
-      filter.Q.value = 1.4;
+      filter.frequency.setValueAtTime(260 + Math.random() * 80, t);
+      filter.frequency.linearRampToValueAtTime(520 + Math.random() * 120, t + 0.18);
+      filter.frequency.linearRampToValueAtTime(240, t + 0.7);
+      filter.Q.value = 0.5;
       env.gain.setValueAtTime(0, t);
-      env.gain.linearRampToValueAtTime(level * 3.2, t + 0.07);
-      env.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
-      // ...and a few drops falling back from it.
-      for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) this.drop(t + 0.12 + Math.random() * 0.35, level * 0.9);
+      env.gain.linearRampToValueAtTime(level * 1.1, t + 0.16);
+      env.gain.linearRampToValueAtTime(0, t + 0.75);
     } else {
       // A leather heel on stone.
       filter.type = 'bandpass';
@@ -95,26 +94,9 @@ class Ambience {
     src.connect(filter).connect(env);
     env.connect(this.master);
     env.connect(this.reverb);
-    src.start(t, Math.random() * 3, surface === 'water' ? 0.7 : 0.4);
+    src.start(t, Math.random() * 3, surface === 'water' ? 0.8 : 0.4);
   }
 
-  /** A single drop: a short rising blip, like water dripping into a pool. */
-  private drop(at: number, level: number) {
-    const ctx = this.ctx!;
-    const osc = ctx.createOscillator();
-    const env = ctx.createGain();
-    const f = 900 + Math.random() * 900;
-    osc.frequency.setValueAtTime(f, at);
-    osc.frequency.exponentialRampToValueAtTime(f * 2.2, at + 0.05);
-    env.gain.setValueAtTime(0, at);
-    env.gain.linearRampToValueAtTime(level * (0.4 + Math.random() * 0.6), at + 0.004);
-    env.gain.exponentialRampToValueAtTime(0.0001, at + 0.07);
-    osc.connect(env);
-    env.connect(this.master!);
-    env.connect(this.reverb!);
-    osc.start(at);
-    osc.stop(at + 0.09);
-  }
 
   // ---- beds ----------------------------------------------------------------
 

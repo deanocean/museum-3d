@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { textTexture } from '../../lib/proceduralTextures';
+
+const SERIF = '"Noto Serif TC", "Songti TC", "PMingLiU", serif';
 
 /**
  * A few constellations everyone knows, drawn with their real stars: positions
@@ -146,72 +149,187 @@ export function placeConstellation(c: Constellation): THREE.Vector3[] {
 
 const starVertex = /* glsl */ `
   attribute float size;
+  attribute float phase;
   uniform float uScale;
+  uniform float uTime;
+  varying float vBright;
   varying float vSize;
   void main() {
     vSize = size;
+    // A slow, deep twinkle, each star on its own rhythm.
+    vBright = 0.78 + 0.22 * sin(uTime * (0.6 + fract(phase * 7.1)) + phase * 40.0);
     gl_PointSize = size * uScale;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
+/** Soft core and glow; the brightest stars also get faint four-point diffraction spikes. */
 const starFragment = /* glsl */ `
   uniform vec3 uColor;
+  varying float vBright;
   varying float vSize;
   void main() {
-    float d = length(gl_PointCoord - 0.5) * 2.0;
-    float core = smoothstep(0.45, 0.0, d);
-    float glow = smoothstep(1.0, 0.0, d) * 0.25;
-    gl_FragColor = vec4(uColor * (core * 1.6 + glow), 1.0);
+    vec2 p = (gl_PointCoord - 0.5) * 2.0;
+    float d = length(p);
+    float core = exp(-d * d * 60.0) * 2.2;
+    float glow = exp(-d * d * 7.0) * 0.35;
+    float spikes = (exp(-abs(p.x) * 70.0) * exp(-abs(p.y) * 3.2) + exp(-abs(p.y) * 70.0) * exp(-abs(p.x) * 3.2)) * smoothstep(14.0, 22.0, vSize) * 0.9;
+    gl_FragColor = vec4(uColor * (core + glow + spikes) * vBright, 1.0);
   }
 `;
 
-/** Constellation stars (soft round points, larger for brighter stars) and the faint lines between them. */
-export function constellationObjects(radius: number, pixelRatio: number): { stars: THREE.Points; lines: THREE.LineSegments; dispose: () => void } {
+const lineVertex = /* glsl */ `
+  attribute float along;
+  attribute float across;
+  attribute float group;
+  varying float vAlong;
+  varying float vAcross;
+  varying float vGroup;
+  void main() {
+    vAlong = along;
+    vAcross = across;
+    vGroup = group;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+/** A fine line of light with soft edges; each figure breathes slowly, and now and then a glint runs along it. */
+const lineFragment = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uTime;
+  varying float vAlong;
+  varying float vAcross;
+  varying float vGroup;
+  void main() {
+    float edge = exp(-vAcross * vAcross * 9.0);
+    float breathe = 0.55 + 0.45 * sin(uTime * 0.35 + vGroup * 1.9);
+    float t = fract(uTime * 0.05 + vGroup * 0.173);
+    float glint = exp(-pow((vAlong - t * 1.6 + 0.3) * 9.0, 2.0)) * 1.6;
+    // Ends fade, so a line seems to leave one star and arrive at the next.
+    float ends = smoothstep(0.0, 0.18, vAlong) * smoothstep(1.0, 0.82, vAlong);
+    gl_FragColor = vec4(uColor * edge * ends * (breathe + glint), 1.0);
+  }
+`;
+
+/**
+ * The constellations, as one group of objects to place in the sky: soft
+ * twinkling stars (larger and spiked for the brightest), fine lines of light
+ * between them that breathe slowly, and each figure's name in small serif
+ * characters beneath it.
+ */
+export function constellationObjects(radius: number, pixelRatio: number) {
   const pos: number[] = [];
   const size: number[] = [];
-  const seg: number[] = [];
-  for (const c of CONSTELLATIONS) {
+  const phase: number[] = [];
+  const lpos: number[] = [];
+  const along: number[] = [];
+  const across: number[] = [];
+  const group: number[] = [];
+  const index: number[] = [];
+  const labels: { text: string; position: THREE.Vector3 }[] = [];
+  const LINE_WIDTH = 0.09;
+
+  CONSTELLATIONS.forEach((c, ci) => {
     const dirs = placeConstellation(c);
     dirs.forEach((d, i) => {
       pos.push(d.x * radius, d.y * radius, d.z * radius);
-      size.push(Math.max(3.5, 10.5 - c.stars[i].mag * 1.8));
+      size.push(Math.max(6, 26 - c.stars[i].mag * 7));
+      phase.push(ci * 3.7 + i * 1.31);
     });
     for (const [a, b] of c.lines) {
-      // Lines stop short of each star, as on a star chart.
       const pa = dirs[a].clone().multiplyScalar(radius);
       const pb = dirs[b].clone().multiplyScalar(radius);
-      const gap = pa.distanceTo(pb) * 0.12;
+      const len = pa.distanceTo(pb);
+      // Leave a gap at each star, as on a star chart.
       const dir = pb.clone().sub(pa).normalize();
-      const p0 = pa.clone().addScaledVector(dir, gap);
-      const p1 = pb.clone().addScaledVector(dir, -gap);
-      seg.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z);
+      const p0 = pa.clone().addScaledVector(dir, Math.min(0.35, len * 0.15));
+      const p1 = pb.clone().addScaledVector(dir, -Math.min(0.35, len * 0.15));
+      const radial = p0.clone().add(p1).normalize();
+      const side = new THREE.Vector3().crossVectors(dir, radial).normalize().multiplyScalar(LINE_WIDTH);
+      const base = lpos.length / 3;
+      for (const [p, t] of [[p0, 0], [p1, 1]] as const) {
+        for (const k of [-1, 1]) {
+          const q = p.clone().addScaledVector(side, k);
+          lpos.push(q.x, q.y, q.z);
+          along.push(t);
+          across.push(k);
+          group.push(ci);
+        }
+      }
+      index.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
     }
-  }
+    // Name under the figure's lowest star.
+    const centre = dirs.reduce((acc, d) => acc.add(d), new THREE.Vector3()).normalize();
+    const lowest = Math.min(...dirs.map((d) => d.y));
+    const at = centre.clone();
+    at.y = lowest - 0.045;
+    labels.push({ text: c.name, position: at.normalize().multiplyScalar(radius) });
+  });
+
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   starGeo.setAttribute('size', new THREE.Float32BufferAttribute(size, 1));
+  starGeo.setAttribute('phase', new THREE.Float32BufferAttribute(phase, 1));
+  const time = { value: 0 };
+  const additive = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false } as const;
   const starMat = new THREE.ShaderMaterial({
     vertexShader: starVertex,
     fragmentShader: starFragment,
-    uniforms: { uColor: { value: new THREE.Color('#eef2ff') }, uScale: { value: pixelRatio } },
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
+    uniforms: { uColor: { value: new THREE.Color('#eef2ff') }, uScale: { value: pixelRatio }, uTime: time },
+    ...additive,
   });
   const lineGeo = new THREE.BufferGeometry();
-  lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3));
-  const lineMat = new THREE.LineBasicMaterial({ color: new THREE.Color('#8ea4e8').multiplyScalar(0.28), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(lpos, 3));
+  lineGeo.setAttribute('along', new THREE.Float32BufferAttribute(along, 1));
+  lineGeo.setAttribute('across', new THREE.Float32BufferAttribute(across, 1));
+  lineGeo.setAttribute('group', new THREE.Float32BufferAttribute(group, 1));
+  lineGeo.setIndex(index);
+  const lineMat = new THREE.ShaderMaterial({
+    vertexShader: lineVertex,
+    fragmentShader: lineFragment,
+    uniforms: { uColor: { value: new THREE.Color('#9fb6ff').multiplyScalar(0.5) }, uTime: time },
+    side: THREE.DoubleSide,
+    ...additive,
+  });
+
   const stars = new THREE.Points(starGeo, starMat);
-  const lines = new THREE.LineSegments(lineGeo, lineMat);
+  const lines = new THREE.Mesh(lineGeo, lineMat);
+  const names = new THREE.Group();
+  const textures: THREE.Texture[] = [];
+  const nameMats: THREE.Material[] = [];
+  const nameGeo = new THREE.PlaneGeometry(6.4, 1.6);
+  for (const l of labels) {
+    const tex = textTexture(512, 128, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.font = `300 64px ${SERIF}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(200,214,255,1)';
+      // Letter-spaced, as on an old celestial atlas.
+      const chars = Array.from(l.text);
+      const step = 84;
+      chars.forEach((ch, i) => ctx.fillText(ch, w / 2 + (i - (chars.length - 1) / 2) * step, h / 2));
+    });
+    const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(1, 1, 1).multiplyScalar(0.6), toneMapped: false, ...additive });
+    const mesh = new THREE.Mesh(nameGeo, mat);
+    mesh.position.copy(l.position);
+    mesh.lookAt(0, l.position.y * 0.0, 0);
+    names.add(mesh);
+    textures.push(tex);
+    nameMats.push(mat);
+  }
   stars.frustumCulled = lines.frustumCulled = false;
   return {
     stars,
     lines,
+    names,
+    time,
     dispose: () => {
       starGeo.dispose();
       starMat.dispose();
       lineGeo.dispose();
       lineMat.dispose();
+      nameGeo.dispose();
+      textures.forEach((t) => t.dispose());
+      nameMats.forEach((m) => m.dispose());
     },
   };
 }

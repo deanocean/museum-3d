@@ -1,0 +1,97 @@
+import { useFrame } from '@react-three/fiber';
+import { useEffect, useMemo } from 'react';
+import * as THREE from 'three';
+
+/**
+ * What holds a painting up in the night hall: a slender column of soft light
+ * rising out of the water to the bottom of the frame, with light drifting up
+ * it, and a glowing ripple where it meets the water. Its reflection draws a
+ * long streak of light on the water, like a lamp across a lake.
+ */
+const pillarVertex = /* glsl */ `
+  varying vec3 vNormalW;
+  varying vec3 vWorld;
+  varying float vH;
+  void main() {
+    vec4 w = modelMatrix * vec4(position, 1.0);
+    vWorld = w.xyz;
+    vNormalW = normalize(mat3(modelMatrix) * normal);
+    vH = uv.y;
+    gl_Position = projectionMatrix * viewMatrix * w;
+  }
+`;
+const pillarFragment = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uTime;
+  uniform float uSeed;
+  varying vec3 vNormalW;
+  varying vec3 vWorld;
+  varying float vH;
+  float hash(float n) { return fract(sin(n) * 43758.5453); }
+  float noise(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hash(i), hash(i + 1.0), f); }
+  void main() {
+    vec3 v = normalize(cameraPosition - vWorld);
+    // Bright thin core, soft edges, whatever side it is seen from.
+    float facing = abs(dot(normalize(vNormalW), v));
+    float core = pow(facing, 8.0) * 0.5 + pow(facing, 2.0) * 0.18;
+    // Fades in from the water and out just under the frame.
+    float along = smoothstep(0.0, 0.25, vH) * (0.35 + 0.65 * smoothstep(0.3, 0.97, vH)) * smoothstep(1.0, 0.93, vH);
+    // Light drifting slowly upward.
+    float drift = 0.75 + 0.25 * noise(vH * 9.0 - uTime * 0.6 + uSeed) + 0.2 * noise(vH * 23.0 - uTime * 1.3 + uSeed * 3.0);
+    gl_FragColor = vec4(uColor * core * along * drift, 1.0);
+  }
+`;
+
+const footFragment = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uTime;
+  uniform float uSeed;
+  varying vec2 vUv;
+  void main() {
+    float r = length(vUv - 0.5) * 2.0;
+    float glow = exp(-r * r * 40.0) * 0.6;
+    // Slow rings spreading from the foot of the light.
+    float rings = 0.0;
+    for (int i = 0; i < 3; i++) {
+      float ph = fract(uTime * 0.12 + float(i) / 3.0 + uSeed);
+      float d = abs(r - ph);
+      rings += exp(-d * d * 1400.0) * (1.0 - ph) * (1.0 - ph) * 0.18;
+    }
+    gl_FragColor = vec4(uColor * (glow + rings) * smoothstep(1.0, 0.85, r), 1.0);
+  }
+`;
+const footVertex = /* glsl */ `
+  varying vec2 vUv;
+  void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+`;
+
+export function LightPillar({ position, height, color = '#ffe6c4', seed = 0 }: { position: [number, number]; height: number; color?: string; seed?: number }) {
+  const materials = useMemo(() => {
+    const uniforms = { uColor: { value: new THREE.Color(color).multiplyScalar(0.9) }, uTime: { value: 0 }, uSeed: { value: seed } };
+    const common = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false } as const;
+    return {
+      pillar: new THREE.ShaderMaterial({ vertexShader: pillarVertex, fragmentShader: pillarFragment, uniforms, side: THREE.DoubleSide, ...common }),
+      foot: new THREE.ShaderMaterial({
+        vertexShader: footVertex,
+        fragmentShader: footFragment,
+        uniforms: { ...uniforms, uColor: { value: new THREE.Color(color).multiplyScalar(0.5) } },
+        ...common,
+      }),
+    };
+  }, [color, seed]);
+  useEffect(() => () => Object.values(materials).forEach((m) => m.dispose()), [materials]);
+  useFrame((_, delta) => {
+    materials.pillar.uniforms.uTime.value += delta;
+    materials.foot.uniforms.uTime.value = materials.pillar.uniforms.uTime.value;
+  });
+  return (
+    <group position={[position[0], 0, position[1]]} userData={{ bake: 'skip' }}>
+      <mesh position-y={height / 2} material={materials.pillar}>
+        <cylinderGeometry args={[0.06, 0.04, height, 24, 1, true]} />
+      </mesh>
+      <mesh position-y={0.003} rotation-x={-Math.PI / 2} material={materials.foot}>
+        <planeGeometry args={[1.6, 1.6]} />
+      </mesh>
+    </group>
+  );
+}

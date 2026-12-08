@@ -24,6 +24,9 @@ const fragmentShader = /* glsl */ `
   uniform float uSwirl;
   uniform float uRimFade;
   uniform float uSpin;
+  uniform vec3 uMoon;
+  uniform float uMoonOn;
+  uniform float uMeteors;
   varying vec3 vDir;
   varying float vBelow;
 
@@ -110,6 +113,12 @@ const fragmentShader = /* glsl */ `
     float band = exp(-pow(dot(sdir, normalize(vec3(0.35, 0.25, 1.0))) * 3.2, 2.0));
     float dust = fbm(sdir * 6.0);
     col += vec3(0.05, 0.065, 0.11) * band * (0.4 + dust);
+    // Colour in the band: faint violet and teal clouds of gas.
+    float gas = fbm(sdir * 2.6 + 7.0);
+    float gas2 = fbm(sdir * 4.1 - 3.0);
+    col += band * (vec3(0.055, 0.025, 0.075) * smoothstep(0.45, 0.75, gas) + vec3(0.0, 0.035, 0.045) * smoothstep(0.5, 0.8, gas2));
+    // A low, warm glow along the horizon, as from towns far away.
+    col += vec3(0.025, 0.02, 0.03) * exp(-alt * 22.0);
     // Dark dust lanes along the band.
     col *= 1.0 - 0.3 * band * band * smoothstep(0.58, 0.74, fbm(sdir * 16.0 + 3.1));
 
@@ -122,6 +131,41 @@ const fragmentShader = /* glsl */ `
     }
 
     col += stars(sdir, 60.0, 0.35, 0.0);
+
+    // The moon: a thin crescent with a soft halo; earthshine on the dark side.
+    if (uMoonOn > 0.5) {
+      float a = acos(clamp(dot(dir, uMoon), -1.0, 1.0));
+      float R = 0.021;
+      vec3 east = normalize(cross(vec3(0.0, 1.0, 0.0), uMoon));
+      vec3 shadowCentre = normalize(uMoon + east * R * 0.55 + vec3(0.0, R * 0.25, 0.0));
+      float lit = smoothstep(R, R * 0.92, a) * smoothstep(R * 0.86, R * 0.98, acos(clamp(dot(dir, shadowCentre), -1.0, 1.0)));
+      float disc = smoothstep(R, R * 0.92, a);
+      col = mix(col, vec3(0.012, 0.014, 0.02), disc * 0.85);
+      col += vec3(1.0, 0.93, 0.78) * lit * 2.4 + vec3(0.03, 0.035, 0.05) * disc;
+      col += vec3(0.22, 0.2, 0.17) * exp(-a * 34.0) * 0.6 + vec3(0.05, 0.05, 0.06) * exp(-a * 7.0);
+    }
+
+    // Now and then a meteor: a short bright streak with a fading tail.
+    if (uMeteors > 0.5) {
+      float P = 7.0;
+      float k = floor(uTime / P);
+      float tt = uTime - k * P;
+      if (tt < 1.1) {
+        vec3 h = vec3(hash13(vec3(k, 1.0, 2.0)), hash13(vec3(k, 3.0, 4.0)), hash13(vec3(k, 5.0, 6.0)));
+        float az = h.x * 6.2832;
+        float el = mix(0.45, 1.1, h.y);
+        vec3 s0 = vec3(sin(az) * cos(el), sin(el), -cos(az) * cos(el));
+        vec3 m = normalize(cross(s0, normalize(vec3(h.z - 0.5, -1.0, 0.3))));
+        vec3 n = cross(s0, m);
+        float along = atan(dot(dir, m), dot(dir, s0));
+        float perp = dot(dir, n);
+        float head = tt * 0.32;
+        float tail = 0.11;
+        float on = step(0.0, dot(dir, s0)) * smoothstep(head - tail, head, along) * step(along, head);
+        float fade = smoothstep(0.0, 0.15, tt) * smoothstep(1.1, 0.7, tt);
+        col += vec3(0.9, 0.95, 1.0) * on * exp(-perp * perp * 2.0e6) * fade * 1.8;
+      }
+    }
     col += stars(sdir, 140.0, 0.22, 17.0) * 0.7;
     col += stars(sdir, 320.0, 0.16, 41.0) * 0.45;
     // A dense dust of faint stars, thickest in the band.
@@ -153,6 +197,10 @@ interface StarDomeProps {
   spin?: number;
   /** Continue the sky, mirrored, below the base ring (see domeGeometry). */
   below?: boolean;
+  /** Draw a crescent moon in this direction (in the dome's own frame); the object may be changed later. */
+  moon?: THREE.Vector3;
+  /** Occasional meteors. */
+  meteors?: boolean;
 }
 
 /** For the light bake: the painted sky glows faintly, a soft blue fill for the whole room. */
@@ -206,7 +254,7 @@ function vaultGeometry({ length, span, rise }: { length: number; span: number; r
   return g;
 }
 
-export function StarDome({ radius, baseY, vault, swirlPaintingId, rimFade = true, spin = 0, below = false }: StarDomeProps) {
+export function StarDome({ radius, baseY, vault, swirlPaintingId, rimFade = true, spin = 0, below = false, moon, meteors = false }: StarDomeProps) {
   const geometry = useMemo(
     () => (vault ? vaultGeometry(vault) : domeGeometry(radius, below)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -218,7 +266,15 @@ export function StarDome({ radius, baseY, vault, swirlPaintingId, rimFade = true
       new THREE.ShaderMaterial({
         vertexShader,
         fragmentShader,
-        uniforms: { uTime: { value: 0 }, uSwirl: { value: 0 }, uRimFade: { value: 1 }, uSpin: { value: 0 } },
+        uniforms: {
+          uTime: { value: 0 },
+          uSwirl: { value: 0 },
+          uRimFade: { value: 1 },
+          uSpin: { value: 0 },
+          uMoon: { value: new THREE.Vector3(0, 1, 0) },
+          uMoonOn: { value: 0 },
+          uMeteors: { value: 0 },
+        },
         side: THREE.DoubleSide,
         depthWrite: false,
       }),
@@ -227,6 +283,9 @@ export function StarDome({ radius, baseY, vault, swirlPaintingId, rimFade = true
 
   material.uniforms.uRimFade.value = rimFade ? 1 : 0;
   material.uniforms.uSpin.value = spin;
+  if (moon) material.uniforms.uMoon.value = moon;
+  material.uniforms.uMoonOn.value = moon ? 1 : 0;
+  material.uniforms.uMeteors.value = meteors ? 1 : 0;
   useFrame((_, delta) => {
     material.uniforms.uTime.value += delta;
     const { focusedPaintingId, nearbyPaintingId } = useMuseum.getState();

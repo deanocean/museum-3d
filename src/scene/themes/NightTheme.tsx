@@ -5,6 +5,7 @@ import { pointOnWall, type Wall } from '../../lib/geometry';
 import { useMuseum } from '../../state/store';
 import { WORLD } from '../../world/world';
 import { constellationObjects } from './constellations';
+import { LightPillar } from './LightPillar';
 import { StarDome } from './StarDome';
 import type { ThemeProps } from './types';
 import { WaterMirror } from './WaterMirror';
@@ -14,12 +15,19 @@ const SKY_RADIUS = 60;
 /** The cut in the water south of the gate, sized to clear the passage and the lobby. */
 const CUT_HALF_WIDTH = 11;
 const CUT_DEPTH = 22;
+/** A crescent moon low in the west, over Two Men Contemplating the Moon. */
+const MOON_WORLD = (() => {
+  const az = (262 * Math.PI) / 180;
+  const alt = (12 * Math.PI) / 180;
+  return new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt));
+})();
+const UP = new THREE.Vector3(0, 1, 0);
 /** Render layer for constellation lines (see Sky). */
 const SKY_LINES_LAYER = 1;
 /** Radians per second the sky turns. */
 const SKY_SPIN = 0.004;
-/** Painting stands: rod radius, and how far behind the picture plane they run. */
-const STAND = { radius: 0.011, behind: 0.035 };
+/** How far behind the picture plane each light pillar stands. */
+const STAND_BEHIND = 0.06;
 
 /**
  * Gallery I, the night hall: no walls, no roof, nothing built. The visitor
@@ -53,22 +61,17 @@ export function NightTheme({ room }: ThemeProps) {
   }, [def.polygon]);
   useEffect(() => () => (water.whole.dispose(), water.cut.dispose()), [water]);
   const waterGeometry = inside ? water.whole : water.cut;
-  // Each work stands on two hair-thin bronze rods rising out of the water.
-  const stands = useMemo(
+  // Each work rests on a column of light rising out of the water.
+  const pillars = useMemo(
     () =>
       def.paintings.map((spot) => {
         const placed = WORLD.paintings.find((p) => p.roomId === def.id && p.painting.id === spot.paintingId)!;
-        const wall = room.walls[spot.wall];
-        const top = placed.position[1];
-        return [-1, 1].map((side) => {
-          const [x, z] = pointOnWall(wall, spot.offset + side * placed.widthM * 0.3, -STAND.behind);
-          return { x, z, top };
-        });
-      }).flat(),
+        const [x, z] = pointOnWall(room.walls[spot.wall], spot.offset, -STAND_BEHIND);
+        // Up to the bottom of the frame.
+        return { x, z, height: placed.position[1] - placed.heightM / 2 - 0.1 };
+      }),
     [def, room.walls],
   );
-  const bronze = useMemo(() => new THREE.MeshStandardMaterial({ color: '#8a6a3e', roughness: 0.3, metalness: 0.85 }), []);
-  useEffect(() => () => bronze.dispose(), [bronze]);
   const blackWater = useMemo(() => new THREE.MeshStandardMaterial({ color: '#02040a', roughness: 0.1, metalness: 0.9 }), []);
   useEffect(() => () => blackWater.dispose(), [blackWater]);
 
@@ -76,18 +79,10 @@ export function NightTheme({ room }: ThemeProps) {
     <group position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
       <Sky swirlPaintingId={def.swirlPaintingId} />
       <group rotation-x={-Math.PI / 2}>
-        {quality === 'high' ? <WaterMirror geometry={waterGeometry} clarity={0.2} tint="#b9c3e2" ripple={0.06} wake /> : <mesh geometry={waterGeometry} material={blackWater} />}
+        {quality === 'high' ? <WaterMirror geometry={waterGeometry} clarity={0.2} tint="#b9c3e2" ripple={0.06} wake moon={MOON_WORLD} /> : <mesh geometry={waterGeometry} material={blackWater} />}
       </group>
-      {stands.map((r, i) => (
-        <group key={i} position={[r.x, 0, r.z]}>
-          <mesh position-y={r.top / 2} material={bronze} castShadow>
-            <cylinderGeometry args={[STAND.radius, STAND.radius, r.top, 10]} />
-          </mesh>
-          {/* A small foot where it meets the water. */}
-          <mesh position-y={0.004} material={bronze}>
-            <cylinderGeometry args={[STAND.radius * 3, STAND.radius * 3.6, 0.008, 20]} />
-          </mesh>
-        </group>
+      {pillars.map((p, i) => (
+        <LightPillar key={i} position={[p.x, p.z]} height={p.height} seed={i * 0.37} />
       ))}
 
       {def.doorways.map((door, i) => (
@@ -107,17 +102,26 @@ function Sky({ swirlPaintingId }: { swirlPaintingId?: string }) {
   const camera = useThree((s) => s.camera);
   useEffect(() => {
     objects.lines.layers.set(SKY_LINES_LAYER);
+    objects.names.traverse((o) => o.layers.set(SKY_LINES_LAYER));
     camera.layers.enable(SKY_LINES_LAYER);
   }, [objects, camera]);
   const group = useRef<THREE.Group>(null);
+  // The stars turn; the moon stays over its painting. The dome draws it in its
+  // own turning frame, so hand it the moon's direction turned back.
+  const moonLocal = useMemo(() => MOON_WORLD.clone(), []);
   useFrame((_, delta) => {
-    if (group.current) group.current.rotation.y += delta * SKY_SPIN;
+    if (group.current) {
+      group.current.rotation.y += delta * SKY_SPIN;
+      moonLocal.copy(MOON_WORLD).applyAxisAngle(UP, -group.current.rotation.y);
+    }
+    objects.time.value += delta;
   });
   return (
     <group ref={group}>
-      <StarDome radius={SKY_RADIUS} baseY={0} swirlPaintingId={swirlPaintingId} rimFade={false} below />
+      <StarDome radius={SKY_RADIUS} baseY={0} swirlPaintingId={swirlPaintingId} rimFade={false} below moon={moonLocal} meteors />
       <primitive object={objects.lines} />
       <primitive object={objects.stars} />
+      <primitive object={objects.names} />
     </group>
   );
 }

@@ -20,6 +20,9 @@ const shader = {
     uTime: { value: 0 },
     uClarity: { value: 0.45 },
     uRipple: { value: 1 },
+    // Moonlight glittering on the water: world direction to the moon, and whether there is one.
+    uMoon: { value: new THREE.Vector3(0, 1, 0) },
+    uMoonOn: { value: 0 },
     // Rings spreading from the visitor's steps: xz where, and the time they began.
     uDrops: { value: Array.from({ length: 10 }, () => new THREE.Vector3(0, 0, -1e3)) },
   },
@@ -45,6 +48,8 @@ const shader = {
     uniform float uClarity;
     uniform float uRipple;
     uniform vec3 uDrops[10];
+    uniform vec3 uMoon;
+    uniform float uMoonOn;
     varying vec4 vUv;
     varying vec3 vWorld;
     #include <logdepthbuf_pars_fragment>
@@ -71,7 +76,21 @@ const shader = {
       vec3 refl = texture2DProj(tDiffuse, coord).rgb;
       vec3 view = normalize(cameraPosition - vWorld);
       float fresnel = uClarity + (1.0 - uClarity) * pow(1.0 - clamp(view.y, 0.0, 1.0), 3.0);
-      gl_FragColor = vec4(mix(deep, refl * color, fresnel) + vec3(0.35, 0.42, 0.6) * glint * 0.05, 1.0);
+      vec3 outCol = mix(deep, refl * color, fresnel) + vec3(0.35, 0.42, 0.6) * glint * 0.05;
+      if (uMoonOn > 0.5) {
+        // Tiny wavelets catching the moon: a path of glitter toward it.
+        // Two layers at unrelated scales and angles, so the texture's tiling never shows.
+        vec2 q = vWorld.xz;
+        vec2 qa = mat2(0.82, -0.57, 0.57, 0.82) * q * 1.37;
+        vec2 qb = mat2(0.31, 0.95, -0.95, 0.31) * q * 3.11;
+        float n1 = texture2D(tRipples, qa + vec2(uTime * 0.03, -uTime * 0.02)).r + texture2D(tRipples, qb - vec2(uTime * 0.05, 0.0)).r - 1.0;
+        float n2 = texture2D(tRipples, qa.yx * 1.13 - vec2(uTime * 0.025, uTime * 0.035)).r + texture2D(tRipples, qb.yx * 0.87 + vec2(0.0, uTime * 0.04)).r - 1.0;
+        vec3 nrm = normalize(vec3(n1 * 0.3, 1.0, n2 * 0.3));
+        vec3 r = reflect(-view, nrm);
+        float m = max(dot(r, uMoon), 0.0);
+        outCol += vec3(1.0, 0.9, 0.72) * (pow(m, 1400.0) * 3.0 + pow(m, 120.0) * 0.06);
+      }
+      gl_FragColor = vec4(outCol, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
@@ -89,6 +108,7 @@ export function WaterMirror({
   tint = '#c2cfee',
   ripple = 1,
   wake = false,
+  moon,
 }: {
   geometry: THREE.BufferGeometry;
   resolutionScale?: number;
@@ -97,6 +117,8 @@ export function WaterMirror({
   ripple?: number;
   /** Spread rings from where the visitor walks. */
   wake?: boolean;
+  /** World direction to a moon whose light glitters on the water (may be changed later). */
+  moon?: THREE.Vector3;
 }) {
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
@@ -123,6 +145,8 @@ export function WaterMirror({
   (mirror.material as THREE.ShaderMaterial).uniforms.uClarity.value = clarity;
   (mirror.material as THREE.ShaderMaterial).uniforms.color.value.set(tint);
   (mirror.material as THREE.ShaderMaterial).uniforms.uRipple.value = ripple;
+  if (moon) (mirror.material as THREE.ShaderMaterial).uniforms.uMoon.value = moon;
+  (mirror.material as THREE.ShaderMaterial).uniforms.uMoonOn.value = moon ? 1 : 0;
 
   useEffect(() => {
     mirror.getRenderTarget().setSize(Math.round(size.width * dpr * resolutionScale), Math.round(size.height * dpr * resolutionScale));
