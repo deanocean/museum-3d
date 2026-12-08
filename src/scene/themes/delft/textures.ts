@@ -147,8 +147,8 @@ export function delftTiles(): THREE.CanvasTexture {
       const x = i * s;
       ctx.fillStyle = `hsl(45, 30%, ${88 + random() * 5}%)`;
       ctx.fillRect(x, 0, s, s);
-      ctx.strokeStyle = '#2b4a8a';
-      ctx.fillStyle = '#2b4a8a';
+      ctx.strokeStyle = '#1f3f8f';
+      ctx.fillStyle = '#1f3f8f';
       ctx.lineCap = 'round';
       // Corner ornaments ("ox-heads"), a quarter flower in each corner.
       for (const [cx, cy] of [
@@ -163,12 +163,12 @@ export function delftTiles(): THREE.CanvasTexture {
         ctx.fill();
       }
       // The figure: a few loose strokes inside a circle.
-      ctx.globalAlpha = 0.75;
-      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.9;
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(x + s / 2, s / 2, 40, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 6;
       const kind = i % 4;
       ctx.beginPath();
       if (kind === 0) {

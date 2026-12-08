@@ -7,8 +7,9 @@ import { scannedMaterial } from '../../../lib/scannedMaterial';
 import { outlineGeometry } from '../../../lib/uvPlane';
 import type { ThemeProps } from '../types';
 import { Kitchen } from './Kitchen';
-import { BeamedCeiling, CrossWindow, Curtain, faceOf, Footprint, PictureFrameDoor, Reveal, WallFace, WallGroup, type Opening } from './parts';
+import { BeamedCeiling, CrossWindow, Curtain, WindowGlow, faceOf, Footprint, PictureFrameDoor, Reveal, WallFace, WallGroup, type Opening } from './parts';
 import { Chandelier } from './Chandelier';
+import { HallFurniture } from './HallFurniture';
 import { MARBLE_SQUARE, marbleChecker, marbleRoughness } from './textures';
 
 /** Height of the front hall and of the kitchen, metres. */
@@ -46,8 +47,8 @@ function useDelftMaterials(): DelftMaterials {
   return useMemo(() => {
     const ebony = scannedMaterial('dark_wood', { uvTile: 1, color: '#2b2522', roughness: 0.42, normalScale: 0.5 }, { color: '#16120f' });
     return {
-      plaster: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#eee6d6', useColorMap: false, normalScale: 0.8, aoIntensity: 0.4 }, { color: '#e9e1d0' }),
-      kitchenPlaster: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#fff3dc', normalScale: 1.1, aoIntensity: 0.7, sizeScale: 0.8 }, { color: '#d9ccb2' }),
+      plaster: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#e6dece', useColorMap: false, normalScale: 0.8, aoIntensity: 0.4 }, { color: '#e9e1d0' }),
+      kitchenPlaster: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#cdbfa6', useColorMap: false, normalScale: 1.3, aoIntensity: 0.7, sizeScale: 0.8 }, { color: '#d9ccb2' }),
       oak: scannedMaterial('medieval_wood', { uvTile: 1, color: '#a07a52', roughness: 0.85, normalScale: 0.5 }, { color: '#6a4c32' }),
       beam: scannedMaterial('medieval_wood', { uvTile: 1, color: '#6b5038', roughness: 0.9 }, { color: '#4a3626' }),
       ebony,
@@ -122,6 +123,7 @@ export function DelftHouse({ room }: ThemeProps) {
           <group key={i}>
             <Reveal o={o} depth={WALL_DEPTH} material={m.plaster} />
             <CrossWindow o={o} depth={WALL_DEPTH} oak={m.oak} brightness={2.6} />
+            <WindowGlow o={o} intensity={7} />
             {/* Plain oak sill board inside. */}
             <mesh position={[o.offset, o.bottom - 0.02, 0.04]} material={m.oak} castShadow receiveShadow>
               <boxGeometry args={[o.width + 0.16, 0.04, 0.12]} />
@@ -146,6 +148,7 @@ export function DelftHouse({ room }: ThemeProps) {
 
       <WallGroup wall={walls[2]}>
         <DaylightBeyond o={{ offset: 0, width: 2.6, bottom: 0, top: 3.8 }} roomId={room.def.id} />
+        <WindowGlow o={{ offset: 0, width: 2.6, bottom: 0, top: 3.8 }} intensity={3.5} color="#fff0d8" />
       </WallGroup>
 
       <BeamedCeiling x0={-4} x1={4} z0={1} z1={9} y={HALL_HEIGHT} spacing={0.95} beam={m.beam} plaster={m.plaster} />
@@ -155,6 +158,7 @@ export function DelftHouse({ room }: ThemeProps) {
         <Footprint key={id} at={f.at} yaw={f.yaw} brass={m.brass} />
       ))}
 
+      <HallFurniture oak={m.oak} brass={m.brass} />
       <Kitchen room={room} materials={m} />
       <Sun />
     </group>
@@ -200,7 +204,7 @@ function Sun() {
         position={pos}
         target={target}
         color="#fff1d8"
-        intensity={4.2}
+        intensity={5.2}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0004}

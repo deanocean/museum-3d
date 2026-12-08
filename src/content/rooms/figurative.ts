@@ -34,6 +34,9 @@ export const FOOTPRINTS = {
 /** The kitchen table: centre, size and turn, shared by the theme (draws it) and the plan (walks round it). */
 export const KITCHEN_TABLE = { center: [-5.75, 5.25] as Vec2, width: 1.25, depth: 0.85, height: 0.74, yaw: 0.52 } as const;
 
+/** The carpet-covered table against the hall's north wall, left of the courtyard frame. */
+export const HALL_TABLE = { center: [-2.65, 1.52] as Vec2, width: 1.4, depth: 0.75, height: 0.76, yaw: 0 } as const;
+
 function rotatedRect(c: Vec2, w: number, d: number, yaw: number, pad: number): Vec2[] {
   const cos = Math.cos(yaw);
   const sin = Math.sin(yaw);
@@ -82,6 +85,10 @@ export const figurative: RoomDef = {
     { kind: 'wall', outline: wallPiece(3, KITCHEN_DOOR.z0) },
     { kind: 'wall', outline: wallPiece(KITCHEN_DOOR.z1, 6.4) },
     { kind: 'furniture', outline: rotatedRect(KITCHEN_TABLE.center, KITCHEN_TABLE.width, KITCHEN_TABLE.depth, KITCHEN_TABLE.yaw, 0.12) },
+    { kind: 'furniture', outline: rotatedRect(HALL_TABLE.center, HALL_TABLE.width, HALL_TABLE.depth, HALL_TABLE.yaw, 0.1) },
+    // The Spanish chair beside it, and the kitchen stool.
+    { kind: 'furniture', outline: rotatedRect([-2.4, 2.47], 0.55, 0.5, 2.7, 0.05) },
+    { kind: 'furniture', outline: rotatedRect([-6.55, 5.85], 0.4, 0.4, 0, 0.05) },
     // The foot warmer by the back wall.
     { kind: 'furniture', outline: [[-7.8, 3.6], [-7.3, 3.6], [-7.3, 4.15], [-7.8, 4.15]] },
   ],

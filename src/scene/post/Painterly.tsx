@@ -75,7 +75,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   paintC = paintC / max(vec3(1.0) - paintC, vec3(0.02));
 
   vec3 base = inputColor.rgb;
-  vec3 col = mix(base, paintC, 0.85 * s);
+  vec3 col = mix(base, paintC, s);
 
   // Palette: cool in shadow, warm in light, a little muted.
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
@@ -149,7 +149,7 @@ export const Painterly = forwardRef<PainterlyEffect>(function Painterly(_, ref) 
     u.value += (target - u.value) * Math.min(1, dt * 3);
     if (!inside && u.value < 0.002) u.value = 0;
     // Brush size follows the screen's height, about 3 px at 900.
-    effect.uniforms.get('uRadius')!.value = 3 * Math.max(0.6, size.height / 900);
+    effect.uniforms.get('uRadius')!.value = 5 * Math.max(0.6, size.height / 900);
     effect.uniforms.get('uTime')!.value = state.clock.elapsedTime;
   });
   return <primitive object={effect} dispose={null} />;

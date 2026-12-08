@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import type { Vec2 } from '../../../content/types';
 import type { Wall } from '../../../lib/geometry';
 import { curtainWeave, leadedGlass } from './textures';
@@ -354,4 +355,19 @@ export function Prop({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
   return <group {...group}>{scene && <primitive object={scene} />}</group>;
+}
+
+let areaLightsReady = false;
+/**
+ * Skylight through an opening: a soft area light filling the opening and
+ * shining into the room, so walls and floor grow darker away from the
+ * window as in Vermeer's rooms. In wall-local space (+Z into the room).
+ */
+export function WindowGlow({ o, intensity, color = '#f3ecdf' }: { o: Opening; intensity: number; color?: string }) {
+  if (!areaLightsReady) {
+    RectAreaLightUniformsLib.init();
+    areaLightsReady = true;
+  }
+  const h = o.top - o.bottom;
+  return <rectAreaLight position={[o.offset, o.bottom + h / 2, 0.02]} rotation-y={Math.PI} width={o.width} height={h} intensity={intensity} color={color} />;
 }
