@@ -15,8 +15,9 @@ import { THEMES } from './themes';
  */
 const POOL_SIZE = 8;
 /**
- * The first slots also cast shadows, so the works nearest the visitor show the
- * thin shadow a frame throws on the wall below it. Their shadow maps are drawn
+ * The first slots also cast shadows, so works lit from them show the thin
+ * shadow a frame throws on the wall below it (the first works to need a light
+ * get them; lights never swap between works still in view). Their shadow maps are drawn
  * only when a light moves, since nothing in a gallery does.
  */
 const SHADOW_SLOTS = 3;
@@ -108,9 +109,11 @@ export function PaintingLights() {
         .sort((a, b) => a.d - b.d)
         .slice(0, POOL_SIZE)
         .map((r) => r.i);
-      // The nearest works take the shadow-casting slots; the rest share the plain ones.
-      assign(slots.current.slice(0, SHADOW_SLOTS), ranked.slice(0, SHADOW_SLOTS));
-      assign(slots.current.slice(SHADOW_SLOTS), ranked.slice(SHADOW_SLOTS));
+      // A lit work keeps its light for as long as it stays in the ranking: moving it
+      // to another slot (say, a shadow-casting one) would fade it out and back in,
+      // which a visitor sees as the painting blinking. Newly ranked works take free
+      // slots, shadow-casting ones first.
+      assign(slots.current, ranked);
     }
 
     for (const slot of slots.current) {

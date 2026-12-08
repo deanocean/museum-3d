@@ -22,6 +22,7 @@ const VIEWS = [
   ['06-night-east', -1.5, -17, -Math.PI / 2 + 0.4, 0.02],
   ['07-night-west', 1.5, -17, Math.PI / 2 - 0.4, 0.02],
   ['08-night-sky', 0, -13.5, 0, 0.6],
+  ['08b-night-sky-south', 0, -18, Math.PI, 0.45],
   ['09-night-back', 0, -20.5, Math.PI, 0.02],
   ['10-night-bench', 0.8, -14.8, 0.1, -0.05],
   ['11-focus-starry', 0, -21.5, 0, 0, 'starry-night'],

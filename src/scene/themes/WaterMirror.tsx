@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { waterRipples } from './waterRipples';
@@ -20,6 +20,8 @@ const shader = {
     uTime: { value: 0 },
     uClarity: { value: 0.45 },
     uRipple: { value: 1 },
+    // Rings spreading from the visitor's steps: xz where, and the time they began.
+    uDrops: { value: Array.from({ length: 10 }, () => new THREE.Vector3(0, 0, -1e3)) },
   },
   vertexShader: /* glsl */ `
     uniform mat4 textureMatrix;
@@ -42,6 +44,7 @@ const shader = {
     uniform float uTime;
     uniform float uClarity;
     uniform float uRipple;
+    uniform vec3 uDrops[10];
     varying vec4 vUv;
     varying vec3 vWorld;
     #include <logdepthbuf_pars_fragment>
@@ -51,12 +54,24 @@ const shader = {
       float r1 = texture2D(tRipples, p + vec2(uTime * 0.010, uTime * 0.006)).r;
       float r2 = texture2D(tRipples, p * 1.7 - vec2(uTime * 0.007, uTime * 0.011)).r;
       vec2 offset = vec2(r1 - 0.5, r2 - 0.5) * 0.018 * uRipple;
+      // Rings from footsteps: a few wavefronts spreading at 0.8 m/s, fading over ~3 s.
+      float glint = 0.0;
+      for (int i = 0; i < 10; i++) {
+        vec2 d = vWorld.xz - uDrops[i].xy;
+        float age = uTime - uDrops[i].z;
+        if (age < 0.0 || age > 4.0) continue;
+        float dist = length(d);
+        float k = (dist - age * 0.8) * 14.0;
+        float wave = sin(k) * exp(-k * k * 0.02) * exp(-age * 0.9) / (1.0 + dist * 1.5);
+        offset += (d / max(dist, 1e-3)) * wave * 0.03;
+        glint += max(wave, 0.0);
+      }
       vec4 coord = vUv;
       coord.xy += offset * coord.w;
       vec3 refl = texture2DProj(tDiffuse, coord).rgb;
       vec3 view = normalize(cameraPosition - vWorld);
       float fresnel = uClarity + (1.0 - uClarity) * pow(1.0 - clamp(view.y, 0.0, 1.0), 3.0);
-      gl_FragColor = vec4(mix(deep, refl * color, fresnel), 1.0);
+      gl_FragColor = vec4(mix(deep, refl * color, fresnel) + vec3(0.35, 0.42, 0.6) * glint * 0.05, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
@@ -73,12 +88,15 @@ export function WaterMirror({
   clarity = 0.45,
   tint = '#c2cfee',
   ripple = 1,
+  wake = false,
 }: {
   geometry: THREE.BufferGeometry;
   resolutionScale?: number;
   clarity?: number;
   tint?: string;
   ripple?: number;
+  /** Spread rings from where the visitor walks. */
+  wake?: boolean;
 }) {
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
@@ -93,6 +111,13 @@ export function WaterMirror({
     });
     const mat = m.material as THREE.ShaderMaterial;
     mat.uniforms.tRipples.value = waterRipples();
+    // The reflection camera is a clone of the viewer's camera, layers included;
+    // keep it to layer 0 so things on other layers (constellation lines) are not mirrored.
+    const render = m.onBeforeRender.bind(m);
+    m.onBeforeRender = (...args: Parameters<THREE.Object3D['onBeforeRender']>) => {
+      m.getReflectionCamera(args[2]).layers.set(0);
+      render(...args);
+    };
     return m;
   }, [geometry]);
   (mirror.material as THREE.ShaderMaterial).uniforms.uClarity.value = clarity;
@@ -104,8 +129,22 @@ export function WaterMirror({
   }, [mirror, size, dpr, resolutionScale]);
   useEffect(() => () => mirror.dispose(), [mirror]);
 
-  useFrame((_, delta) => {
-    (mirror.material as THREE.ShaderMaterial).uniforms.uTime.value += delta;
+  const lastDrop = useRef(new THREE.Vector2(Infinity, Infinity));
+  const nextDrop = useRef(0);
+  useFrame(({ camera }, delta) => {
+    const u = (mirror.material as THREE.ShaderMaterial).uniforms;
+    u.uTime.value += delta;
+    if (!wake) return;
+    // A ring each stride, where the visitor's feet are.
+    const { x, z } = camera.position;
+    if (lastDrop.current.distanceTo(new THREE.Vector2(x, z)) > 0.7) {
+      const first = !Number.isFinite(lastDrop.current.x);
+      lastDrop.current.set(x, z);
+      if (!first) {
+        u.uDrops.value[nextDrop.current].set(x, z, u.uTime.value);
+        nextDrop.current = (nextDrop.current + 1) % u.uDrops.value.length;
+      }
+    }
   });
 
   return <primitive object={mirror} />;

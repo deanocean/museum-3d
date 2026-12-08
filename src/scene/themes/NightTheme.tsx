@@ -1,7 +1,10 @@
-import { useEffect, useMemo } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { pointOnWall, type Wall } from '../../lib/geometry';
 import { useMuseum } from '../../state/store';
+import { WORLD } from '../../world/world';
+import { constellationObjects } from './constellations';
 import { StarDome } from './StarDome';
 import type { ThemeProps } from './types';
 import { WaterMirror } from './WaterMirror';
@@ -11,6 +14,12 @@ const SKY_RADIUS = 60;
 /** The cut in the water south of the gate, sized to clear the passage and the lobby. */
 const CUT_HALF_WIDTH = 11;
 const CUT_DEPTH = 22;
+/** Render layer for constellation lines (see Sky). */
+const SKY_LINES_LAYER = 1;
+/** Radians per second the sky turns. */
+const SKY_SPIN = 0.004;
+/** Painting stands: rod radius, and how far behind the picture plane they run. */
+const STAND = { radius: 0.011, behind: 0.035 };
 
 /**
  * Gallery I, the night hall: no walls, no roof, nothing built. The visitor
@@ -22,11 +31,14 @@ export function NightTheme({ room }: ThemeProps) {
   const quality = useMuseum((s) => s.quality);
   const { def, placement } = room;
 
-  // Water to near the horizon, with a cut where the passage and the lobby stand
-  // (south of the gate), so it never shows through their floors. Through the cut
-  // the visitor sees the sky's mirrored lower half, which reads as more water.
+  // Water to almost the sky's edge. While the visitor is out in the passage or
+  // the lobby, it has a cut where those stand (south of the gate) so it never
+  // shows through their floors; inside the hall they are hidden (the theme is
+  // isolated) and the water is whole, so looking back shows no seam.
+  const inside = useMuseum((s) => s.insideRoom && s.currentRoomId === def.id);
   const water = useMemo(() => {
-    const r = SKY_RADIUS - 6;
+    const r = SKY_RADIUS - 1;
+    const whole = new THREE.CircleGeometry(r, 128);
     const shape = new THREE.Shape().absarc(0, 0, r, 0, Math.PI * 2, false);
     const gate = Math.max(...def.polygon.map(([, z]) => z)) + 0.05;
     // Shape space is (x, -z): the group below lays it flat with rotation-x −90°.
@@ -37,18 +49,47 @@ export function NightTheme({ room }: ThemeProps) {
         .lineTo(CUT_HALF_WIDTH, -(gate + CUT_DEPTH))
         .lineTo(CUT_HALF_WIDTH, -gate),
     );
-    return new THREE.ShapeGeometry(shape, 96);
+    return { whole, cut: new THREE.ShapeGeometry(shape, 128) };
   }, [def.polygon]);
-  useEffect(() => () => water.dispose(), [water]);
+  useEffect(() => () => (water.whole.dispose(), water.cut.dispose()), [water]);
+  const waterGeometry = inside ? water.whole : water.cut;
+  // Each work stands on two hair-thin bronze rods rising out of the water.
+  const stands = useMemo(
+    () =>
+      def.paintings.map((spot) => {
+        const placed = WORLD.paintings.find((p) => p.roomId === def.id && p.painting.id === spot.paintingId)!;
+        const wall = room.walls[spot.wall];
+        const top = placed.position[1];
+        return [-1, 1].map((side) => {
+          const [x, z] = pointOnWall(wall, spot.offset + side * placed.widthM * 0.3, -STAND.behind);
+          return { x, z, top };
+        });
+      }).flat(),
+    [def, room.walls],
+  );
+  const bronze = useMemo(() => new THREE.MeshStandardMaterial({ color: '#8a6a3e', roughness: 0.3, metalness: 0.85 }), []);
+  useEffect(() => () => bronze.dispose(), [bronze]);
   const blackWater = useMemo(() => new THREE.MeshStandardMaterial({ color: '#02040a', roughness: 0.1, metalness: 0.9 }), []);
   useEffect(() => () => blackWater.dispose(), [blackWater]);
 
   return (
     <group position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
-      <StarDome radius={SKY_RADIUS} baseY={0} swirlPaintingId={def.swirlPaintingId} rimFade={false} spin={0.004} below />
+      <Sky swirlPaintingId={def.swirlPaintingId} />
       <group rotation-x={-Math.PI / 2}>
-        {quality === 'high' ? <WaterMirror geometry={water} clarity={0.2} tint="#b9c3e2" ripple={0.06} /> : <mesh geometry={water} material={blackWater} />}
+        {quality === 'high' ? <WaterMirror geometry={waterGeometry} clarity={0.2} tint="#b9c3e2" ripple={0.06} wake /> : <mesh geometry={waterGeometry} material={blackWater} />}
       </group>
+      {stands.map((r, i) => (
+        <group key={i} position={[r.x, 0, r.z]}>
+          <mesh position-y={r.top / 2} material={bronze} castShadow>
+            <cylinderGeometry args={[STAND.radius, STAND.radius, r.top, 10]} />
+          </mesh>
+          {/* A small foot where it meets the water. */}
+          <mesh position-y={0.004} material={bronze}>
+            <cylinderGeometry args={[STAND.radius * 3, STAND.radius * 3.6, 0.008, 20]} />
+          </mesh>
+        </group>
+      ))}
+
       {def.doorways.map((door, i) => (
         <LightDoor key={i} wall={room.walls[door.wall]} offset={door.offset} width={door.width} height={door.height} />
       ))}
@@ -56,42 +97,38 @@ export function NightTheme({ room }: ThemeProps) {
   );
 }
 
-const veilVertex = /* glsl */ `
-  varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-/** A faint warm veil, brightest low in the middle, fading out toward the edges: lamplight from the lobby beyond. */
-const veilFragment = /* glsl */ `
-  uniform vec3 uColor;
-  varying vec2 vUv;
-  void main() {
-    float dx = abs(vUv.x - 0.5) * 2.0;
-    float sx = exp(-dx * dx * 4.0) * smoothstep(1.0, 0.8, dx);
-    float sy = smoothstep(1.0, 0.0, vUv.y) * smoothstep(0.0, 0.08, vUv.y);
-    gl_FragColor = vec4(uColor * sx * sy, 1.0);
-  }
-`;
+/** The sky and its constellations, turning together very slowly about the vertical. */
+function Sky({ swirlPaintingId }: { swirlPaintingId?: string }) {
+  const dpr = useThree((s) => s.viewport.dpr);
+  const objects = useMemo(() => constellationObjects(SKY_RADIUS - 4, dpr), [dpr]);
+  useEffect(() => () => objects.dispose(), [objects]);
+  // Constellation lines live on a layer the water's reflection camera does not
+  // see: drawn lines mirrored in the water only clutter the paintings' reflections.
+  const camera = useThree((s) => s.camera);
+  useEffect(() => {
+    objects.lines.layers.set(SKY_LINES_LAYER);
+    camera.layers.enable(SKY_LINES_LAYER);
+  }, [objects, camera]);
+  const group = useRef<THREE.Group>(null);
+  useFrame((_, delta) => {
+    if (group.current) group.current.rotation.y += delta * SKY_SPIN;
+  });
+  return (
+    <group ref={group}>
+      <StarDome radius={SKY_RADIUS} baseY={0} swirlPaintingId={swirlPaintingId} rimFade={false} below />
+      <primitive object={objects.lines} />
+      <primitive object={objects.stars} />
+    </group>
+  );
+}
 
 /**
- * The way back: no wall, only the outline of a doorway drawn in thin light,
- * filled with a faint warm veil. The veil faces the hall only, so from the
- * passage the visitor looks straight through it into the night.
+ * The way back: no wall, only the outline of a doorway drawn in thin light.
  */
 function LightDoor({ wall, offset, width, height }: { wall: Wall; offset: number; width: number; height: number }) {
   const materials = useMemo(
     () => ({
       line: new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe2b8').multiplyScalar(1.4), toneMapped: false }),
-      veil: new THREE.ShaderMaterial({
-        vertexShader: veilVertex,
-        fragmentShader: veilFragment,
-        uniforms: { uColor: { value: new THREE.Color('#ffcf96').multiplyScalar(0.09) } },
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
     }),
     [],
   );
@@ -100,9 +137,6 @@ function LightDoor({ wall, offset, width, height }: { wall: Wall; offset: number
   const t = 0.018;
   return (
     <group position={[x, 0, z]} rotation-y={wall.facingAngle} userData={{ bake: 'skip' }}>
-      <mesh position={[0, height / 2, 0]} material={materials.veil}>
-        <planeGeometry args={[width, height]} />
-      </mesh>
       <mesh position={[-width / 2, height / 2, 0]} material={materials.line}>
         <boxGeometry args={[t, height, t]} />
       </mesh>

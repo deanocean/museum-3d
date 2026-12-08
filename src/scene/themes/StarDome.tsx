@@ -70,7 +70,11 @@ const fragmentShader = /* glsl */ `
     vec3 jitter = vec3(hash13(cell + seed + 1.7), hash13(cell + seed + 4.1), hash13(cell + seed + 9.3)) - 0.5;
     float d = length(local - jitter * 0.7);
     float size = mix(0.035, 0.11, pow(hash13(cell + seed + 2.9), 8.0));
-    float core = smoothstep(size, size * 0.2, d);
+    // Never smaller than about a pixel: a sub-pixel star sparkles on and off as
+    // the view moves. Grow it to a pixel and dim it to keep its brightness.
+    float px = length(fwidth(p)) * 0.6;
+    float r = max(size, px);
+    float core = smoothstep(r, r * 0.2, d) * (size * size) / (r * r);
     // Only the brightest few get a faint glow.
     float halo = smoothstep(size * 3.0, 0.0, d) * 0.12 * step(0.09, size);
     float twinkle = 0.75 + 0.25 * sin(uTime * (1.0 + h * 5.0) + h * 40.0);
