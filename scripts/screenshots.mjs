@@ -19,15 +19,15 @@ const VIEWS = [
   ['04-passage', 0, -7, 0, 0],
   ['04b-passage-intro', 0.3, -9.5, Math.PI / 2, 0.05],
   ['05-night-entry', 0, -12, 0, 0.05],
-  ['06-night-east', -2.5, -19, -Math.PI / 2 + 0.25, 0],
-  ['07-night-west', 2.5, -19, Math.PI / 2 - 0.25, 0],
-  ['08-night-dome', 0, -12.5, 0, 0.9],
-  ['09-night-pool', -5, -12.4, -0.75, -0.1],
-  ['10-night-bench', 1.5, -16.8, 0.25, -0.05],
-  ['11-focus-starry', 0, -19, 0, 0, 'starry-night'],
-  ['12-focus-cafe', 3, -18, -Math.PI / 2, 0, 'cafe-terrace'],
+  ['06-night-east', -1.5, -17, -Math.PI / 2 + 0.4, 0.02],
+  ['07-night-west', 1.5, -17, Math.PI / 2 - 0.4, 0.02],
+  ['08-night-sky', 0, -13.5, 0, 0.6],
+  ['09-night-back', 0, -20.5, Math.PI, 0.02],
+  ['10-night-bench', 0.8, -14.8, 0.1, -0.05],
+  ['11-focus-starry', 0, -21.5, 0, 0, 'starry-night'],
+  ['12-focus-cafe', 2, -20, -Math.PI / 4, 0, 'cafe-terrace'],
   // Leaves the close view with E: the walk should continue with no pause panel.
-  ['13-return-from-focus', 3, -18, -Math.PI / 2, 0, 'cafe-terrace', 'KeyE'],
+  ['13-return-from-focus', 2, -20, -Math.PI / 4, 0, 'cafe-terrace', 'KeyE'],
 ];
 
 const { page, errors, close } = await openMuseum();

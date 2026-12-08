@@ -5,12 +5,6 @@
       "lightMap": "bake/lobby.lightmap.png",
       "scale": 4.3933209765044765,
       "input": "038440f537a55897"
-    },
-    "night": {
-      "gltf": "bake/night.gltf.json",
-      "lightMap": "bake/night.lightmap.png",
-      "scale": 1.0983302441261191,
-      "input": "4ff17b8c7ecc0745"
     }
   }
 }

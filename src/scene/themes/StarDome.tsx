@@ -20,6 +20,8 @@ const vertexShader = /* glsl */ `
 const fragmentShader = /* glsl */ `
   uniform float uTime;
   uniform float uSwirl;
+  uniform float uRimFade;
+  uniform float uSpin;
   varying vec3 vDir;
 
   float hash13(vec3 p) {
@@ -76,6 +78,9 @@ const fragmentShader = /* glsl */ `
   void main() {
     vec3 dir = normalize(vDir);
     float alt = clamp(dir.y, 0.0, 1.0);
+    // The whole sky turns, very slowly, about the vertical.
+    float sa = uTime * uSpin;
+    dir = vec3(cos(sa) * dir.x - sin(sa) * dir.z, dir.y, sin(sa) * dir.x + cos(sa) * dir.z);
 
     // Swirl: twist the sky around a few centres, like brush strokes.
     vec3 sdir = dir;
@@ -109,7 +114,7 @@ const fragmentShader = /* glsl */ `
     col += stars(sdir, 320.0, 0.16, 41.0) * 0.45;
 
     // Fade toward the rim where the dome meets the walls.
-    col *= smoothstep(0.0, 0.12, alt) * 0.85 + 0.15;
+    col *= mix(1.0, smoothstep(0.0, 0.12, alt) * 0.85 + 0.15, uRimFade);
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }
@@ -126,15 +131,27 @@ interface StarDomeProps {
   vault?: { length: number; span: number; rise: number };
   /** Painting whose close-up view makes the sky swirl. */
   swirlPaintingId?: string;
+  /** Darken the sky toward the base ring, where it meets walls. Off for an open horizon. */
+  rimFade?: boolean;
+  /** Radians per second the sky turns. */
+  spin?: number;
+  /** Continue the sky, mirrored, below the base ring (see domeGeometry). */
+  below?: boolean;
 }
 
 /** For the light bake: the painted sky glows faintly, a soft blue fill for the whole room. */
 const DOME_GLOW = { bakeEmit: { color: '#22345f', strength: 1.4 } };
 
-/** Hemisphere, with the sky looked up by direction from its centre. */
-function domeGeometry(radius: number): THREE.BufferGeometry {
-  const g = new THREE.SphereGeometry(radius, 96, 48, 0, Math.PI * 2, 0, Math.PI / 2);
-  g.setAttribute('skyDir', g.getAttribute('position').clone());
+/**
+ * Hemisphere, with the sky looked up by direction from its centre. With
+ * `below`, a full sphere whose lower half shows the sky mirrored, for a room
+ * where water reaches the horizon: past the water's edge the sky continues.
+ */
+function domeGeometry(radius: number, below = false): THREE.BufferGeometry {
+  const g = new THREE.SphereGeometry(radius, 96, below ? 96 : 48, 0, Math.PI * 2, 0, below ? Math.PI : Math.PI / 2);
+  const dir = g.getAttribute('position').clone();
+  for (let i = 0; i < dir.count; i++) dir.setY(i, Math.abs(dir.getY(i)));
+  g.setAttribute('skyDir', dir);
   return g;
 }
 
@@ -173,11 +190,11 @@ function vaultGeometry({ length, span, rise }: { length: number; span: number; r
   return g;
 }
 
-export function StarDome({ radius, baseY, vault, swirlPaintingId }: StarDomeProps) {
+export function StarDome({ radius, baseY, vault, swirlPaintingId, rimFade = true, spin = 0, below = false }: StarDomeProps) {
   const geometry = useMemo(
-    () => (vault ? vaultGeometry(vault) : domeGeometry(radius)),
+    () => (vault ? vaultGeometry(vault) : domeGeometry(radius, below)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [radius, vault?.length, vault?.span, vault?.rise],
+    [radius, below, vault?.length, vault?.span, vault?.rise],
   );
   useEffect(() => () => geometry.dispose(), [geometry]);
   const material = useMemo(
@@ -185,13 +202,15 @@ export function StarDome({ radius, baseY, vault, swirlPaintingId }: StarDomeProp
       new THREE.ShaderMaterial({
         vertexShader,
         fragmentShader,
-        uniforms: { uTime: { value: 0 }, uSwirl: { value: 0 } },
+        uniforms: { uTime: { value: 0 }, uSwirl: { value: 0 }, uRimFade: { value: 1 }, uSpin: { value: 0 } },
         side: THREE.DoubleSide,
         depthWrite: false,
       }),
     [],
   );
 
+  material.uniforms.uRimFade.value = rimFade ? 1 : 0;
+  material.uniforms.uSpin.value = spin;
   useFrame((_, delta) => {
     material.uniforms.uTime.value += delta;
     const { focusedPaintingId, nearbyPaintingId } = useMuseum.getState();

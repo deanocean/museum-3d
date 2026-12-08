@@ -18,6 +18,7 @@ const shader = {
     textureMatrix: { value: new THREE.Matrix4() },
     tRipples: { value: null as THREE.Texture | null },
     uTime: { value: 0 },
+    uClarity: { value: 0.45 },
   },
   vertexShader: /* glsl */ `
     uniform mat4 textureMatrix;
@@ -38,6 +39,7 @@ const shader = {
     uniform sampler2D tDiffuse;
     uniform sampler2D tRipples;
     uniform float uTime;
+    uniform float uClarity;
     varying vec4 vUv;
     varying vec3 vWorld;
     #include <logdepthbuf_pars_fragment>
@@ -51,14 +53,28 @@ const shader = {
       coord.xy += offset * coord.w;
       vec3 refl = texture2DProj(tDiffuse, coord).rgb;
       vec3 view = normalize(cameraPosition - vWorld);
-      float fresnel = 0.45 + 0.55 * pow(1.0 - clamp(view.y, 0.0, 1.0), 3.0);
+      float fresnel = uClarity + (1.0 - uClarity) * pow(1.0 - clamp(view.y, 0.0, 1.0), 3.0);
       gl_FragColor = vec4(mix(deep, refl * color, fresnel), 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
 };
 
-export function WaterMirror({ geometry, resolutionScale = 0.75 }: { geometry: THREE.BufferGeometry; resolutionScale?: number }) {
+/**
+ * clarity: how much sky the water shows looking straight down (0.45 a pool at night, near 1 a black mirror).
+ * tint: multiplies the reflection (linear); the default darkens and cools it like real water.
+ */
+export function WaterMirror({
+  geometry,
+  resolutionScale = 0.75,
+  clarity = 0.45,
+  tint = '#c2cfee',
+}: {
+  geometry: THREE.BufferGeometry;
+  resolutionScale?: number;
+  clarity?: number;
+  tint?: string;
+}) {
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
   const mirror = useMemo(() => {
@@ -74,6 +90,8 @@ export function WaterMirror({ geometry, resolutionScale = 0.75 }: { geometry: TH
     mat.uniforms.tRipples.value = waterRipples();
     return m;
   }, [geometry]);
+  (mirror.material as THREE.ShaderMaterial).uniforms.uClarity.value = clarity;
+  (mirror.material as THREE.ShaderMaterial).uniforms.color.value.set(tint);
 
   useEffect(() => {
     mirror.getRenderTarget().setSize(Math.round(size.width * dpr * resolutionScale), Math.round(size.height * dpr * resolutionScale));

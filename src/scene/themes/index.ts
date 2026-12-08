@@ -25,6 +25,8 @@ export interface ThemeEntry {
   spot: SpotSettings;
   /** Wall labels: light card on dark walls reads as glare, so dark rooms use dark acrylic. */
   label: 'light' | 'dark';
+  /** Show wall labels beside the works (default true); off where works float with nothing to mount a label on. */
+  labels?: boolean;
   /** Fabric panel behind each work, giving it its own bay; omit for none. */
   backing?: string;
   /** Soft fill light for this room only (image-based, so it never leaks into other rooms). */
@@ -35,6 +37,11 @@ export interface ThemeEntry {
   footsteps: FootstepSurface;
   /** Exponential fog while the visitor is in the room. */
   fog?: { color: string; density: number };
+  /**
+   * A world of its own: while the visitor is inside, every other room is
+   * hidden, so the room may be open to the sky with nothing behind it.
+   */
+  isolated?: boolean;
   /** Look of the passage that leads into a room of this theme. */
   passage: { wall: string; floor: string; light: string };
 }
@@ -52,13 +59,13 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
   },
   night: {
     Component: NightTheme,
-    spot: { color: '#ffd3a1', intensity: 46, distance: 2.9, belowCeiling: 0.1, fixture: false },
+    spot: { color: '#ffdcb4', intensity: 70, distance: 2.6, belowCeiling: 0.2, fixture: false },
     label: 'dark',
-    environment: { zenith: '#5a74c9', horizon: '#26355f', ground: '#05070d', intensity: 1.25 },
-    bakeGain: 1.6,
+    labels: false,
+    environment: { zenith: '#6f88d8', horizon: '#33467d', ground: '#0a0f1e', intensity: 1.6 },
     ambience: 'night',
-    footsteps: 'stone',
-    fog: { color: '#05080f', density: 0.03 },
+    footsteps: 'water',
+    isolated: true,
     passage: { wall: '#1c2647', floor: '#15171d', light: '#ffcf96' },
   },
 };

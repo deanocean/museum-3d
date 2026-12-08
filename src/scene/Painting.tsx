@@ -144,7 +144,7 @@ export function Painting({ placed, theme }: PaintingProps) {
         <mesh geometry={frameGeometry} material={frameMaterial} castShadow receiveShadow userData={OCCLUDER} />
         {linerGeometry && <mesh geometry={linerGeometry} material={linerMaterial} userData={OCCLUDER} />}
         {/* Hidden while the work is in close view, where the info card takes its place. */}
-        <mesh position={[labelX, labelY, 0.008]} visible={!focused} userData={OCCLUDER}>
+        <mesh position={[labelX, labelY, 0.008]} visible={!focused && theme.labels !== false} userData={OCCLUDER}>
           <boxGeometry args={[LABEL.w, LABEL.h, 0.006]} />
           <meshStandardMaterial map={label} roughness={theme.label === 'dark' ? 0.3 : 0.85} />
         </mesh>

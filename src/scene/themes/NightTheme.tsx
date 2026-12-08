@@ -1,155 +1,147 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import type { Vec2 } from '../../content/types';
-import { bounds } from '../../lib/geometry';
-import { plaster, woodPlanks } from '../../lib/proceduralTextures';
+import { bounds, pointOnWall, type Wall } from '../../lib/geometry';
+import { woodPlanks } from '../../lib/proceduralTextures';
 import { scannedMaterial } from '../../lib/scannedMaterial';
-import { outlineGeometry } from '../../lib/uvPlane';
 import { useMuseum } from '../../state/store';
-import { RoomShell, WallStrip } from '../RoomShell';
+import { WORLD, solidSpans } from '../../world/world';
+import { WallStrip } from '../RoomShell';
 import { Fireflies } from './Fireflies';
 import { StarDome } from './StarDome';
 import type { ThemeProps } from './types';
 import { WaterMirror } from './WaterMirror';
 
-const CORNICE = 0.32;
-/** How far the vault rises above the wall tops, metres. */
-const VAULT_RISE = 1.9;
+/** Radius of the sky and of the water that mirrors it, metres (inside the camera's far plane). */
+const SKY_RADIUS = 60;
+/** The cut in the water south of the gate, sized to clear the passage and the lobby. */
+const CUT_HALF_WIDTH = 11;
+const CUT_DEPTH = 22;
+/** The gate the passage opens through: a slim slab just wider than its opening. */
+const GATE = { side: 0.45, above: 0.5, thickness: 0.22 };
 
 /**
- * Gallery I, the night hall: deep-blue plaster under an open starry dome, a
- * still pool that mirrors the sky, a slate path around it, a few fireflies
- * over the water, and a bench before The Starry Night.
+ * Gallery I, the night hall: no walls and no roof. The visitor stands on
+ * still black water under a sky that reaches the horizon all round and is
+ * mirrored underfoot. The paintings float at the rim of the octagon, each in
+ * its own light; a faint line of light on the water marks the rim.
  */
 export function NightTheme({ room }: ThemeProps) {
   const quality = useMuseum((s) => s.quality);
-  const { def } = room;
+  const { def, placement } = room;
 
-  const materials = useMemo(() => {
-    const wallTex = plaster('#3e4f86', 7, 0.16);
-    const slateTex = plaster('#4a505e', 13, 0.22);
-    return {
-      // Scanned plaster relief under deep-blue limewash.
-      wall: scannedMaterial('white_plaster_02', { uvTile: 2.5, color: '#3e4f86', useColorMap: false, normalScale: 0.7, aoIntensity: 0.5 }, { map: wallTex.map, roughnessMap: wallTex.roughness }),
-      // Blackened steel skirting and door frames.
-      steel: new THREE.MeshStandardMaterial({ color: '#15171c', roughness: 0.35, metalness: 0.8 }),
-      // Large honed basalt flags: the scanned stone's joints and wear, in a cool near-black.
-      slate: scannedMaterial('marble_01', { uvTile: 1.2, color: '#2a2f3a', useColorMap: false, roughness: 0.4, sizeScale: 1.4 }, { map: slateTex.map, roughnessMap: slateTex.roughness, roughness: 0.45, metalness: 0.05 }),
-      coping: new THREE.MeshStandardMaterial({ color: '#9b978d', roughness: 0.5 }),
-      cornice: new THREE.MeshStandardMaterial({ color: '#33447a', roughness: 0.9 }),
-      // Concealed cove light along the top of the walls: a cool glow that melts the wall into the sky.
-      cove: new THREE.MeshBasicMaterial({ color: new THREE.Color('#7f9cff').multiplyScalar(0.35), toneMapped: false }),
-    };
-  }, []);
+  const materials = useMemo(
+    () => ({
+      // Honed black basalt for the gate.
+      stele: new THREE.MeshStandardMaterial({ color: '#10131c', roughness: 0.42, metalness: 0.15 }),
+      rim: new THREE.MeshBasicMaterial({ color: new THREE.Color('#9db2ff').multiplyScalar(0.45), toneMapped: false }),
+      doorLight: new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd9a8').multiplyScalar(0.9), toneMapped: false }),
+      water: new THREE.MeshStandardMaterial({ color: '#04060c', roughness: 0.12, metalness: 0.9 }),
+    }),
+    [],
+  );
   useEffect(() => () => Object.values(materials).forEach((m) => m.dispose()), [materials]);
 
-  const pool = def.blocked?.find((b) => b.kind === 'pool')?.outline;
+  // Water to near the horizon, with a cut where the passage and the lobby stand
+  // (south of the gate), so it never shows through their floors. Through the cut
+  // the visitor sees the sky's mirrored lower half, which reads as more water.
+  const water = useMemo(() => {
+    const r = SKY_RADIUS - 6;
+    const shape = new THREE.Shape().absarc(0, 0, r, 0, Math.PI * 2, false);
+    const gate = Math.max(...def.polygon.map(([, z]) => z)) + 0.05;
+    // Shape space is (x, -z): the group below lays it flat with rotation-x −90°.
+    const cut = new THREE.Path().moveTo(-CUT_HALF_WIDTH, -gate).lineTo(-CUT_HALF_WIDTH, -(gate + CUT_DEPTH)).lineTo(CUT_HALF_WIDTH, -(gate + CUT_DEPTH)).lineTo(CUT_HALF_WIDTH, -gate);
+    shape.holes.push(cut);
+    return new THREE.ShapeGeometry(shape, 96);
+  }, [def.polygon]);
+  useEffect(() => () => water.dispose(), [water]);
+
+  // A soft warm glow in the air behind each painting: each work floats in its own light.
+  const halos = useMemo(
+    () =>
+      def.paintings.map((spot) => {
+        const placed = WORLD.paintings.find((p) => p.roomId === def.id && p.painting.id === spot.paintingId)!;
+        const [x, z] = pointOnWall(room.walls[spot.wall], spot.offset, -0.08);
+        const size = Math.max(placed.widthM, placed.heightM) * 2.6 + 0.8;
+        return { x, z, y: placed.position[1], size, angle: room.walls[spot.wall].facingAngle };
+      }),
+    [def, room.walls],
+  );
+  const haloTexture = useMemo(() => glowTexture(), []);
+  const haloMaterial = useMemo(
+    () => new THREE.MeshBasicMaterial({ map: haloTexture, color: new THREE.Color('#ffcf9a').multiplyScalar(0.42), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
+    [haloTexture],
+  );
+  useEffect(() => () => (haloTexture.dispose(), haloMaterial.dispose()), [haloTexture, haloMaterial]);
   const benches = def.blocked?.filter((b) => b.kind === 'bench') ?? [];
-  const walkway = useMemo(() => {
-    const holes = pool ? [new THREE.Path(pool.map(([x, z]) => new THREE.Vector2(x, -z)))] : [];
-    return outlineGeometry(def.polygon, 1.2, holes);
-  }, [def.polygon, pool]);
-  useEffect(() => () => walkway.dispose(), [walkway]);
-  const domeRadius = useMemo(() => Math.max(...def.polygon.map(([x, z]) => Math.hypot(x, z))) + 0.3, [def.polygon]);
-  const H = def.wallHeight;
-  // A shallow barrel vault across the short span, along the long axis.
-  const box = bounds(def.polygon);
-  const vault = useMemo(() => ({ length: box.w, span: box.d, rise: VAULT_RISE }), [box.w, box.d]);
-  const lunette = useMemo(() => {
-    const shape = new THREE.Shape();
-    shape.moveTo(-box.d / 2 - 0.01, 0);
-    shape.absellipse(0, 0, box.d / 2 + 0.01, VAULT_RISE + 0.01, Math.PI, 0, true);
-    shape.lineTo(-box.d / 2 - 0.01, 0);
-    const g = new THREE.ShapeGeometry(shape, 32);
-    // Metric UVs for the plaster.
-    const uv = g.getAttribute('uv');
-    const p = g.getAttribute('position');
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / 2.5, p.getY(i) / 2.5);
-    return g;
-  }, [box.d]);
-  useEffect(() => () => lunette.dispose(), [lunette]);
 
   return (
-    <RoomShell
-      room={room}
-      wallMaterial={materials.wall}
-      wallTile={2.5}
-      skirting={{ material: materials.steel, height: 0.1 }}
-      architrave={{ material: materials.steel, width: 0.08 }}
-    >
-      <mesh geometry={walkway} material={materials.slate} receiveShadow />
-      {pool && <Pool outline={pool} quality={quality} coping={materials.coping} />}
+    <group position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
+      <StarDome radius={SKY_RADIUS} baseY={0} swirlPaintingId={def.swirlPaintingId} rimFade={false} spin={0.004} below />
+      <group rotation-x={-Math.PI / 2}>
+        {quality === 'high' ? <WaterMirror geometry={water} clarity={0.9} tint="#e4eaff" /> : <mesh geometry={water} material={materials.water} />}
+      </group>
 
-      {/* Cornice with a hidden cove light where wall meets sky. */}
-      {room.walls.map((wall) => (
-        <group key={wall.index}>
-          <WallStrip wall={wall} from={-wall.length / 2} to={wall.length / 2} y={H - CORNICE / 2} height={CORNICE} depth={0.22} material={materials.cornice} profile="cove" />
-          <WallStrip wall={wall} from={-wall.length / 2} to={wall.length / 2} y={H + 0.01} height={0.02} depth={0.16} material={materials.cove} />
-        </group>
+      {/* A faint line of light on the water along the rim, broken at the gate. */}
+      {room.walls.flatMap((wall) =>
+        solidSpans(wall, def.doorways).map(([from, to]) => (
+          <WallStrip key={`${wall.index}-${from}`} wall={wall} from={from} to={to} y={0.004} height={0.008} depth={0.025} material={materials.rim} />
+        )),
+      )}
+
+      {halos.map((h, i) => (
+        <mesh key={i} position={[h.x, h.y, h.z]} rotation-y={h.angle} material={haloMaterial} userData={{ bake: 'skip' }}>
+          <planeGeometry args={[h.size, h.size]} />
+        </mesh>
       ))}
-      <StarDome radius={domeRadius} baseY={H} vault={vault} swirlPaintingId={def.swirlPaintingId} />
-      {/* Lunettes: the end walls carried up under the curve of the vault. */}
-      {room.walls
-        .filter((w) => Math.abs(w.inward[0]) > 0.99)
-        .map((w) => (
-          <mesh key={w.index} geometry={lunette} material={materials.wall} position={[w.center[0], H, w.center[1]]} rotation-y={w.facingAngle} receiveShadow />
-        ))}
 
-      {pool && <Fireflies area={pool} count={30} />}
+      {def.doorways.map((door, i) => (
+        <Gate key={i} wall={room.walls[door.wall]} offset={door.offset} width={door.width} height={door.height} stone={materials.stele} light={materials.doorLight} />
+      ))}
+
+      <Fireflies area={def.polygon} count={36} heights={[0.4, 3.2]} />
 
       {benches.map((b, i) => {
         const box = bounds(b.outline);
         return <Bench key={i} position={[box.cx, 0, box.cz]} width={box.w} depth={box.d} />;
       })}
-    </RoomShell>
+    </group>
   );
 }
 
-const POOL_DEPTH = 0.12;
-const COPING = 0.3;
+/** Radial falloff for the halos: bright core, long soft tail. */
+function glowTexture(): THREE.Texture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16;
+    g.addColorStop(t, `rgba(255,255,255,${Math.pow(1 - t, 2.4).toFixed(4)})`);
+  }
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
-/** A shallow sunken pool with a pale stone lip and a faint light line under it. */
-function Pool({ outline, quality, coping }: { outline: readonly Vec2[]; quality: string; coping: THREE.Material }) {
-  const surface = useMemo(() => outlineGeometry(outline, 4).rotateX(Math.PI / 2), [outline]);
-  useEffect(() => () => surface.dispose(), [surface]);
-  const { cx, cz } = bounds(outline);
-  const edges = useMemo(
-    () =>
-      outline.map((a, i) => {
-        const b = outline[(i + 1) % outline.length];
-        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as const;
-        const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
-        // Local +z of the edge group is (sin(−angle)·…); pick the side away from the pool centre.
-        const lz: Vec2 = [Math.sin(-angle), Math.cos(-angle)];
-        const out = (mid[0] - cx) * lz[0] + (mid[1] - cz) * lz[1] > 0 ? 1 : -1;
-        return { mid, len, angle, out };
-      }),
-    [outline, cx, cz],
-  );
+/** The one built thing in the night: a slim dark slab standing on the water, a warm line around its opening. */
+function Gate({ wall, offset, width, height, stone, light }: { wall: Wall; offset: number; width: number; height: number; stone: THREE.Material; light: THREE.Material }) {
+  const l = offset - width / 2;
+  const r = offset + width / 2;
+  const top = height + GATE.above;
+  const t = GATE.thickness;
+  const line = 0.03;
   return (
     <group>
-      {/* Water sits below the path; Reflector wants its plane in local XY, so the group lays it flat. */}
-      <group position-y={-POOL_DEPTH * 0.6} rotation-x={-Math.PI / 2}>
-        {quality === 'high' ? (
-          <WaterMirror geometry={surface} />
-        ) : (
-          <mesh geometry={surface}>
-            <meshStandardMaterial color="#060a16" roughness={0.08} metalness={0.8} />
-          </mesh>
-        )}
-      </group>
-      {edges.map((e, i) => (
-        <group key={i} position={[e.mid[0], 0, e.mid[1]]} rotation-y={-e.angle}>
-          <mesh position={[0, -POOL_DEPTH / 2, 0]} material={coping}>
-            <boxGeometry args={[e.len, POOL_DEPTH, 0.02]} />
-          </mesh>
-          {/* Stone lip, overhanging the water by 6 cm. */}
-          <mesh position={[0, 0.025, e.out * (COPING / 2 - 0.06)]} material={coping} castShadow receiveShadow>
-            <boxGeometry args={[e.len + (COPING - 0.06) * 2, 0.05, COPING]} />
-          </mesh>
-        </group>
-      ))}
+      <WallStrip wall={wall} from={l - GATE.side} to={l} y={top / 2} height={top} depth={t} material={stone} />
+      <WallStrip wall={wall} from={r} to={r + GATE.side} y={top / 2} height={top} depth={t} material={stone} />
+      <WallStrip wall={wall} from={l} to={r} y={(top + height) / 2} height={GATE.above} depth={t} material={stone} />
+      {/* Light line framing the opening, on the face toward the room. */}
+      <WallStrip wall={wall} from={l - line} to={l} y={height / 2} height={height} depth={t + 0.004} material={light} />
+      <WallStrip wall={wall} from={r} to={r + line} y={height / 2} height={height} depth={t + 0.004} material={light} />
+      <WallStrip wall={wall} from={l - line} to={r + line} y={height + line / 2} height={line} depth={t + 0.004} material={light} />
     </group>
   );
 }

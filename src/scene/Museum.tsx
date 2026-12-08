@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { useMuseum } from '../state/store';
 import { WORLD } from '../world/world';
 import { Atmosphere } from './Atmosphere';
 import { Painting } from './Painting';
@@ -14,14 +16,16 @@ export function Museum() {
         const theme = THEMES[room.def.theme];
         const { Component } = theme;
         return (
-          <RoomEnvironment key={room.def.id} spec={theme.environment} bakeId={room.def.id} bakeGain={theme.bakeGain}>
-            <Component room={room} />
-            {WORLD.paintings
-              .filter((p) => p.roomId === room.def.id)
-              .map((p) => (
-                <Painting key={p.painting.id} placed={p} theme={theme} />
-              ))}
-          </RoomEnvironment>
+          <RoomVisibility key={room.def.id} roomId={room.def.id}>
+            <RoomEnvironment spec={theme.environment} bakeId={room.def.id} bakeGain={theme.bakeGain}>
+              <Component room={room} />
+              {WORLD.paintings
+                .filter((p) => p.roomId === room.def.id)
+                .map((p) => (
+                  <Painting key={p.painting.id} placed={p} theme={theme} />
+                ))}
+            </RoomEnvironment>
+          </RoomVisibility>
         );
       })}
       {WORLD.passages.map((p, i) => {
@@ -37,4 +41,13 @@ export function Museum() {
       <Atmosphere />
     </>
   );
+}
+
+/** Hides a room while the visitor stands in an isolated one (see ThemeEntry.isolated). */
+function RoomVisibility({ roomId, children }: { roomId: string; children: ReactNode }) {
+  const visible = useMuseum((s) => {
+    const current = WORLD.rooms.find((r) => r.def.id === s.currentRoomId);
+    return !current || current.def.id === roomId || !THEMES[current.def.theme].isolated;
+  });
+  return <group visible={visible}>{children}</group>;
 }
