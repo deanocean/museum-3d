@@ -1,0 +1,41 @@
+name: Fetch sounds
+
+# Downloads the CC0 recordings listed in src/content/sounds.json into sound-src/
+# and commits them (the sandbox the site is built in cannot reach Freesound).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/content/sounds.json'
+      - '.github/workflows/fetch-sounds.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch
+        run: |
+          mkdir -p sound-src
+          for row in $(jq -r '.sounds[] | "\(.id)=\(.url)"' src/content/sounds.json); do
+            id="${row%%=*}"; url="${row#*=}"
+            case "$id" in *[!a-z0-9_-]*) echo "bad id $id"; exit 1;; esac
+            curl -fsSL --retry 3 -A "museum-3d-asset-fetch (non-commercial virtual gallery)" -o "sound-src/$id.mp3" "$url"
+            test -s "sound-src/$id.mp3"
+          done
+          ls -la sound-src
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A sound-src
+          if git diff --cached --quiet; then
+            echo "No changes."
+          else
+            git commit -m "chore: fetch sounds"
+            for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 5; done
+          fi

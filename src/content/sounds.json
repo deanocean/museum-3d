@@ -1,0 +1,13 @@
+{
+  "note": "CC0 field recordings, fetched in CI by .github/workflows/fetch-sounds.yml into sound-src/ (raw), then cut into the page's sounds by scripts/cut-sounds.sh.",
+  "sounds": [
+    {
+      "id": "wading",
+      "title": "Wading in Shallow Water",
+      "author": "ryansitz",
+      "license": "CC0 1.0",
+      "page": "https://freesound.org/people/ryansitz/sounds/342932/",
+      "url": "https://cdn.freesound.org/previews/342/342932_5800259-hq.mp3"
+    }
+  ]
+}
