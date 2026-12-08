@@ -132,17 +132,16 @@ const fragmentShader = /* glsl */ `
 
     col += stars(sdir, 60.0, 0.35, 0.0);
 
-    // The moon: a thin crescent with a soft halo; earthshine on the dark side.
-    if (uMoonOn > 0.5) {
+    // The moon: a thin crescent, softly lit, with only a faint halo. Its dark
+    // side is left as sky, the way it looks to the eye at night.
+    if (uMoonOn > 0.5 && dot(uMoon, uMoon) > 0.5) {
       float a = acos(clamp(dot(dir, uMoon), -1.0, 1.0));
-      float R = 0.021;
+      float R = 0.02;
       vec3 east = normalize(cross(vec3(0.0, 1.0, 0.0), uMoon));
       vec3 shadowCentre = normalize(uMoon + east * R * 0.55 + vec3(0.0, R * 0.25, 0.0));
-      float lit = smoothstep(R, R * 0.92, a) * smoothstep(R * 0.86, R * 0.98, acos(clamp(dot(dir, shadowCentre), -1.0, 1.0)));
-      float disc = smoothstep(R, R * 0.92, a);
-      col = mix(col, vec3(0.012, 0.014, 0.02), disc * 0.85);
-      col += vec3(1.0, 0.93, 0.78) * lit * 2.4 + vec3(0.03, 0.035, 0.05) * disc;
-      col += vec3(0.22, 0.2, 0.17) * exp(-a * 34.0) * 0.6 + vec3(0.05, 0.05, 0.06) * exp(-a * 7.0);
+      float lit = smoothstep(R, R * 0.9, a) * smoothstep(R * 0.84, R * 0.99, acos(clamp(dot(dir, shadowCentre), -1.0, 1.0)));
+      col += vec3(0.95, 0.88, 0.74) * lit * 0.9;
+      col += vec3(0.10, 0.10, 0.11) * exp(-a * 40.0) * 0.5 + vec3(0.025, 0.027, 0.035) * exp(-a * 8.0);
     }
 
     // Now and then a meteor: a short bright streak with a fading tail.

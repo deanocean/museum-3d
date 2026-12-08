@@ -23,7 +23,7 @@ export interface SupportSpot {
   height: number;
 }
 
-const DEFAULT: SupportStyle = 'threads';
+const DEFAULT: SupportStyle = 'float';
 export function supportStyle(): SupportStyle {
   const q = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('support') : null;
   return q === 'threads' || q === 'glass' || q === 'float' || q === 'pillar' || q === 'beam' ? q : DEFAULT;

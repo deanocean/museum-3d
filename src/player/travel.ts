@@ -48,3 +48,25 @@ export function leavePaintingWorld() {
     }, 120);
   }, FADE_IN);
 }
+
+/**
+ * Stepping through the glass: a breath of warm light washes over the view
+ * and clears, as if passing through the painting's own light. (It also
+ * covers the moment the world behind the canvas takes to wake up.)
+ */
+export function passThroughLight() {
+  const el = document.createElement('div');
+  el.style.cssText =
+    'position:fixed;inset:0;pointer-events:none;z-index:20;' +
+    'background:radial-gradient(ellipse at 50% 45%, rgba(255,244,222,0.95), rgba(244,222,180,0.85) 60%, rgba(214,186,140,0.75));' +
+    'opacity:0;transition:opacity 160ms ease-out;';
+  document.body.appendChild(el);
+  requestAnimationFrame(() => {
+    el.style.opacity = '0.85';
+    setTimeout(() => {
+      el.style.transition = 'opacity 900ms ease-in';
+      el.style.opacity = '0';
+      setTimeout(() => el.remove(), 950);
+    }, 260);
+  });
+}

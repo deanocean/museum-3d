@@ -52,20 +52,22 @@ export function ReturnAperture({ world }: { world: PlacedWorld }) {
     [target, mats],
   );
 
-  // Draw what the opening shows, the hall seen from the painting's window:
-  // first soon after the visitor reaches the hall (so nothing has to compile
-  // at the moment of stepping in), then again on each entering.
+  // Compile the hall's shaders for this view ahead of time (nothing is
+  // drawn), so stepping in does not stall on it.
   const hallShown = useMuseum((s) => s.isolatedShown === portalForWorld(world.def.id)?.window.roomId);
-  const drawn = useRef(false);
-  const predrawn = useRef(false);
   useEffect(() => {
-    if (!hallShown || predrawn.current) return;
+    if (!hallShown) return;
     const id = setTimeout(() => {
-      predrawn.current = true;
-      draw();
-    }, 1500);
+      const previous = gl.getRenderTarget();
+      gl.setRenderTarget(target);
+      gl.compile(scene, new THREE.PerspectiveCamera());
+      gl.setRenderTarget(previous);
+    }, 2000);
     return () => clearTimeout(id);
-  });
+  }, [hallShown, gl, scene, target]);
+
+  // On entering, draw what the opening shows: the hall seen from the painting's window.
+  const drawn = useRef(false);
   useEffect(() => {
     if (!inside) {
       drawn.current = false;

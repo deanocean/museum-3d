@@ -52,13 +52,18 @@ const footFragment = /* glsl */ `
   varying vec2 vUv;
   void main() {
     float r = length(vUv - 0.5) * 2.0;
-    float glow = exp(-r * r * 40.0) * 0.6;
-    // Slow rings spreading from the foot of the light.
+    float glow = exp(-r * r * 40.0) * 0.35;
+    // Rings spreading from beneath the work without pause: four at once, evenly
+    // staggered, each fading as it widens. Soft, and never thinner than a couple
+    // of pixels, so they do not shimmer or break up when seen at a low angle.
+    float px = fwidth(r) * 1.5;
     float rings = 0.0;
-    for (int i = 0; i < 3; i++) {
-      float ph = fract(uTime * 0.12 + float(i) / 3.0 + uSeed);
-      float d = abs(r - ph);
-      rings += exp(-d * d * 1400.0) * (1.0 - ph) * (1.0 - ph) * 0.18;
+    for (int i = 0; i < 4; i++) {
+      float ph = fract(uTime * 0.1 + float(i) / 4.0 + uSeed);
+      float radius = 0.08 + ph * 0.92;
+      float w = max(0.012 + ph * 0.014, px);
+      float d = (r - radius) / w;
+      rings += exp(-d * d) * smoothstep(0.0, 0.1, ph) * (1.0 - ph) * (1.0 - ph) * 0.5 * min(1.0, 0.014 / w + 0.3);
     }
     gl_FragColor = vec4(uColor * (glow + rings) * smoothstep(1.0, 0.85, r), 1.0);
   }
@@ -111,7 +116,7 @@ export function LightPillar({
         </mesh>
       )}
       <mesh position-y={0.003} rotation-x={-Math.PI / 2} material={materials.foot}>
-        <planeGeometry args={[1.6, 1.6]} />
+        <planeGeometry args={[1.5, 1.5]} />
       </mesh>
     </group>
   );

@@ -11,7 +11,7 @@ import { portalAt, portalForWorld, roomToPainted } from '../world/portals';
 import { roomAt, WORLD, type PlacedPainting } from '../world/world';
 import { resolveCollisions } from './collision';
 import { focusView } from './focusPose';
-import { leavePaintingWorld, takeTeleport } from './travel';
+import { leavePaintingWorld, passThroughLight, takeTeleport } from './travel';
 
 const EYE_HEIGHT = 1.65;
 const BODY_RADIUS = 0.32;
@@ -106,8 +106,19 @@ export function PlayerController() {
         const { builtWorlds } = await import('../scene/worlds/PaintingWorlds');
         return builtWorlds.get(id)?.probe(gl, [x, y, z]);
       },
+      /** Where the visitor is, for scripts. */
       where() {
-        return { pos: [...pos.current], yaw: yaw.current, vel: [vel.current.x, vel.current.y] };
+        const { currentRoomId, insideRoom, isolatedShown } = useMuseum.getState();
+        return {
+          currentRoomId,
+          insideRoom,
+          isolatedShown,
+          x: pos.current[0],
+          z: pos.current[1],
+          pos: [...pos.current],
+          yaw: yaw.current,
+          vel: [vel.current.x, vel.current.y],
+        };
       },
       state() {
         const st = useMuseum.getState();
@@ -351,6 +362,7 @@ export function PlayerController() {
         yaw.current = there.yaw;
         vel.current.rotateAround(scratch.origin, portal.facingYaw);
         useMuseum.setState({ paintingWorld: portal.world.def.id });
+        passThroughLight();
       }
     } else if (s.paintingWorld) {
       // Backing into the opening behind the painter's place leads out again.

@@ -4,69 +4,117 @@ import * as THREE from 'three';
 
 const vertex = /* glsl */ `
   varying vec2 vUv;
+  varying float vDist;
   void main() {
     vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vDist = -mv.z;
+    gl_Position = projectionMatrix * mv;
   }
 `;
 
 /**
- * A curtain of night mist: deep blue, slowly folding, with faint points of
- * light drifting in it. It hints at what lies beyond without showing it.
+ * One slice of darkness: a near-black layer, a little more opaque with each
+ * slice toward the far end, with a few faint points of light drifting in it.
+ * Stacked along the end of a passage, the slices darken walls, floor and
+ * ceiling step by step, so the passage seems to sink into depthless night
+ * rather than stop at a surface.
  */
 const fragment = /* glsl */ `
   uniform float uTime;
+  uniform float uAlpha;
+  uniform float uSeed;
   uniform vec2 uSize;
+  uniform float uBack;
   varying vec2 vUv;
+  varying float vDist;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise(vec2 p) {
     vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
   }
-  float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * noise(p); p *= 2.02; a *= 0.5; } return v; }
   void main() {
     vec2 p = vUv * uSize;
-    float t = uTime * 0.06;
-    // Mist that folds slowly, like fabric in a faint draught.
-    float m = fbm(p * 0.9 + vec2(t, -t * 0.6) + fbm(p * 0.6 - t) * 1.2);
-    vec3 col = mix(vec3(0.004, 0.007, 0.02), vec3(0.03, 0.05, 0.12), smoothstep(0.3, 0.85, m));
-    // A soft glow from beyond, strongest low in the middle.
-    float cx = abs(vUv.x - 0.5) * 2.0;
-    col += vec3(0.03, 0.045, 0.1) * exp(-cx * cx * 2.5) * (1.0 - vUv.y * 0.6);
-    // Points of light drifting slowly upward through it.
-    vec2 q = p * 7.0 + vec2(0.0, -uTime * 0.25);
-    vec2 cell = floor(q);
-    vec2 f = fract(q) - 0.5;
-    float h = hash(cell);
-    if (h > 0.9) {
-      vec2 o = vec2(hash(cell + 3.1), hash(cell + 7.7)) - 0.5;
-      float d = length(f - o * 0.6);
-      float tw = 0.5 + 0.5 * sin(uTime * (1.0 + h * 3.0) + h * 50.0);
-      col += vec3(0.75, 0.82, 1.0) * smoothstep(0.08, 0.0, d) * tw * 0.8;
+    // Barely-there drifting mist, so the dark is not flat.
+    float m = noise(p * 0.8 + vec2(uTime * 0.03 + uSeed, -uTime * 0.02)) * 0.5 + noise(p * 2.1 - vec2(uTime * 0.05, uSeed)) * 0.25;
+    vec3 col = vec3(0.004, 0.006, 0.016) + vec3(0.006, 0.01, 0.025) * m * uBack;
+    float a = uAlpha * (0.9 + 0.2 * m);
+    // Points of light at this slice's depth: two fine layers, pin-sharp at any
+    // distance (never below a pixel, never swelling up close), each with its own
+    // colour and a slow, uneven shimmer. The rare bright one carries a faint glint.
+    vec3 stars = vec3(0.0);
+    for (int L = 0; L < 2; L++) {
+      float fl = float(L);
+      float scale = 9.0 + fl * 13.0;
+      vec2 q = p * scale + vec2(uSeed * 13.0 + fl * 5.3, -uTime * (0.05 + fl * 0.03));
+      vec2 cell = floor(q);
+      vec2 f = fract(q) - 0.5;
+      float h = hash(cell + uSeed + fl * 7.0);
+      if (h > 0.955 - fl * 0.02) {
+        vec2 o = vec2(hash(cell + 3.1 + uSeed), hash(cell + 7.7 + uSeed)) - 0.5;
+        vec2 d2 = f - o * 0.7;
+        float d = length(d2);
+        float px = length(fwidth(q));
+        float size = mix(0.035, 0.09, pow(hash(cell + 2.9 + uSeed), 6.0)) * (1.0 - fl * 0.4);
+        float r = max(size, px * 0.8);
+        float core = smoothstep(r, r * 0.15, d) * (size * size) / (r * r);
+        float bright = step(0.985, h + (1.0 - fl) * 0.01);
+        float glint = bright * (exp(-abs(d2.x) * 30.0) * exp(-d2.y * d2.y * 4000.0) + exp(-abs(d2.y) * 30.0) * exp(-d2.x * d2.x * 4000.0)) * 0.35;
+        float halo = exp(-d * d / (size * size * 9.0)) * 0.12;
+        float tw = 0.65 + 0.35 * sin(uTime * (0.5 + h * 1.7) + h * 60.0) * sin(uTime * 0.31 + h * 17.0);
+        vec3 tint = mix(vec3(0.7, 0.8, 1.15), vec3(1.15, 0.98, 0.78), hash(cell + 9.1 + uSeed));
+        stars += tint * (core * 1.6 + halo + glint) * tw * (1.0 - fl * 0.45);
+      }
     }
-    gl_FragColor = vec4(col, 1.0);
+    // Fade a slice's stars as the visitor walks up to it, so none sweeps past the eye.
+    stars *= smoothstep(0.35, 1.2, vDist);
+    col += stars * 0.6;
+    a = max(a, min(1.0, dot(stars, vec3(0.33)) * 0.9));
+    gl_FragColor = vec4(col, a);
     #include <colorspace_fragment>
   }
 `;
 
-/** The veil across the end of a passage into an isolated gallery (see Passage). */
-export function ThresholdVeil({ width, height }: { width: number; height: number }) {
-  const material = useMemo(
+/** Slices of darkness over the last `depth` metres of a passage (see Passage), the farthest fully opaque. */
+const SLICES = 10;
+
+export function ThresholdVeil({ width, height, depth = 2.2 }: { width: number; height: number; depth?: number }) {
+  const materials = useMemo(
     () =>
-      new THREE.ShaderMaterial({
-        vertexShader: vertex,
-        fragmentShader: fragment,
-        uniforms: { uTime: { value: 0 }, uSize: { value: new THREE.Vector2(width, height) } },
+      Array.from({ length: SLICES }, (_, i) => {
+        // i = 0 is the far end; opacity eases off toward the visitor.
+        const t = i / (SLICES - 1);
+        return new THREE.ShaderMaterial({
+          vertexShader: vertex,
+          fragmentShader: fragment,
+          uniforms: {
+            uTime: { value: 0 },
+            uAlpha: { value: i === 0 ? 1 : 0.55 * Math.pow(1 - t, 1.1) + 0.06 },
+            uSeed: { value: i * 1.731 },
+            uSize: { value: new THREE.Vector2(width, height) },
+            uBack: { value: i === 0 ? 1 : 0.3 },
+          },
+          transparent: i !== 0,
+          depthWrite: i === 0,
+          // Seen from both sides: walking out of the gallery, the visitor passes
+          // back through the same slices, from the dark toward the light.
+          side: THREE.DoubleSide,
+        });
       }),
     [width, height],
   );
-  useEffect(() => () => material.dispose(), [material]);
+  useEffect(() => () => materials.forEach((m) => m.dispose()), [materials]);
   useFrame((_, delta) => {
-    material.uniforms.uTime.value += delta;
+    for (const m of materials) m.uniforms.uTime.value += delta;
   });
   return (
-    <mesh position-y={height / 2} material={material} userData={{ bake: 'skip' }}>
-      <planeGeometry args={[width, height]} />
-    </mesh>
+    <group userData={{ bake: 'skip' }}>
+      {materials.map((m, i) => (
+        // Slightly inside the walls, so no slice edge ever shows against them.
+        <mesh key={i} position={[0, height / 2, (i / (SLICES - 1)) * depth]} material={m} renderOrder={10 - i}>
+          <planeGeometry args={[width - 0.004, height - 0.004]} />
+        </mesh>
+      ))}
+    </group>
   );
 }

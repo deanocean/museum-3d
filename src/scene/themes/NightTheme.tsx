@@ -15,13 +15,29 @@ const SKY_RADIUS = 60;
 /** The cut in the water south of the gate, sized to clear the passage and the lobby. */
 const CUT_HALF_WIDTH = 11;
 const CUT_DEPTH = 22;
-/** A crescent moon in the south-west, over the open stretch of water between the works. */
+/** A crescent moon due south, right above the doorway back: what the visitor sees on turning to leave, its glitter leading to the door. */
 const MOON_WORLD = (() => {
-  const az = (224 * Math.PI) / 180;
-  const alt = (26 * Math.PI) / 180;
+  const az = (180 * Math.PI) / 180;
+  const alt = (24 * Math.PI) / 180;
   return new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt));
 })();
 const UP = new THREE.Vector3(0, 1, 0);
+/**
+ * The dome's moon direction, as handed to StarDome; zeroed while the water
+ * draws its reflection, so the water shows only the moon's glitter path and
+ * not a second, mirrored crescent on top of it.
+ */
+const MOON_LOCAL = MOON_WORLD.clone();
+const moonSaved = new THREE.Vector3();
+const HIDE_MOON_IN_REFLECTION = {
+  before: () => {
+    moonSaved.copy(MOON_LOCAL);
+    MOON_LOCAL.set(0, 0, 0);
+  },
+  after: () => {
+    MOON_LOCAL.copy(moonSaved);
+  },
+};
 /** Render layer for constellation lines (see Sky). */
 const SKY_LINES_LAYER = 1;
 /** Radians per second the sky turns. */
@@ -77,7 +93,7 @@ export function NightTheme({ room }: ThemeProps) {
     <group position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
       <Sky swirlPaintingId={def.swirlPaintingId} />
       <group rotation-x={-Math.PI / 2}>
-        {quality === 'high' ? <WaterMirror geometry={waterGeometry} clarity={0.2} tint="#b9c3e2" ripple={0.06} wake moon={MOON_WORLD} /> : <mesh geometry={waterGeometry} material={blackWater} />}
+        {quality === 'high' ? <WaterMirror geometry={waterGeometry} clarity={0.2} tint="#b9c3e2" ripple={0.06} wake moon={MOON_WORLD} onReflect={HIDE_MOON_IN_REFLECTION} /> : <mesh geometry={waterGeometry} material={blackWater} />}
       </group>
       <PaintingSupports spots={supports} style={support} />
 
@@ -103,7 +119,7 @@ function Sky({ swirlPaintingId }: { swirlPaintingId?: string }) {
   const group = useRef<THREE.Group>(null);
   // The stars turn; the moon stays over its painting. The dome draws it in its
   // own turning frame, so hand it the moon's direction turned back.
-  const moonLocal = useMemo(() => MOON_WORLD.clone(), []);
+  const moonLocal = MOON_LOCAL;
   useFrame((_, delta) => {
     if (group.current) {
       group.current.rotation.y += delta * SKY_SPIN;
@@ -121,7 +137,8 @@ function Sky({ swirlPaintingId }: { swirlPaintingId?: string }) {
 }
 
 /**
- * The way back: no wall, only the outline of a doorway drawn in thin light.
+ * The way back: no wall, only the outline of a doorway drawn in thin light,
+ * opening onto a deep darkness rather than onto the sky behind it.
  */
 function LightDoor({ wall, offset, width, height }: { wall: Wall; offset: number; width: number; height: number }) {
   const materials = useMemo(
