@@ -24,6 +24,7 @@ const pillarFragment = /* glsl */ `
   uniform vec3 uColor;
   uniform float uTime;
   uniform float uSeed;
+  uniform float uBeam;
   varying vec3 vNormalW;
   varying vec3 vWorld;
   varying float vH;
@@ -33,9 +34,11 @@ const pillarFragment = /* glsl */ `
     vec3 v = normalize(cameraPosition - vWorld);
     // Bright thin core, soft edges, whatever side it is seen from.
     float facing = abs(dot(normalize(vNormalW), v));
-    float core = pow(facing, 8.0) * 0.5 + pow(facing, 2.0) * 0.18;
+    float core = mix(pow(facing, 8.0) * 0.5 + pow(facing, 2.0) * 0.18, pow(facing, 2.2) * 0.32, uBeam);
     // Fades in from the water and out just under the frame.
     float along = smoothstep(0.0, 0.25, vH) * (0.35 + 0.65 * smoothstep(0.3, 0.97, vH)) * smoothstep(1.0, 0.93, vH);
+    // A beam widening upward: faint at its narrow foot, fullest where it meets the frame.
+    along = mix(along, smoothstep(0.0, 0.15, vH) * (0.2 + 0.8 * vH * vH) * smoothstep(1.0, 0.9, vH), uBeam);
     // Light drifting slowly upward.
     float drift = 0.75 + 0.25 * noise(vH * 9.0 - uTime * 0.6 + uSeed) + 0.2 * noise(vH * 23.0 - uTime * 1.3 + uSeed * 3.0);
     gl_FragColor = vec4(uColor * core * along * drift, 1.0);
@@ -65,9 +68,25 @@ const footVertex = /* glsl */ `
   void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
 `;
 
-export function LightPillar({ position, height, color = '#ffe6c4', seed = 0 }: { position: [number, number]; height: number; color?: string; seed?: number }) {
+export function LightPillar({
+  position,
+  height,
+  color = '#ffe6c4',
+  seed = 0,
+  pillar = true,
+  topRadius = 0.06,
+}: {
+  position: [number, number];
+  height: number;
+  color?: string;
+  seed?: number;
+  /** Draw the column; without it, only the glow and rings on the water. */
+  pillar?: boolean;
+  /** Radius at the top: wider makes a beam that spreads upward to the frame. */
+  topRadius?: number;
+}) {
   const materials = useMemo(() => {
-    const uniforms = { uColor: { value: new THREE.Color(color).multiplyScalar(0.9) }, uTime: { value: 0 }, uSeed: { value: seed } };
+    const uniforms = { uColor: { value: new THREE.Color(color).multiplyScalar(0.9) }, uTime: { value: 0 }, uSeed: { value: seed }, uBeam: { value: topRadius > 0.2 ? 1 : 0 } };
     const common = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false } as const;
     return {
       pillar: new THREE.ShaderMaterial({ vertexShader: pillarVertex, fragmentShader: pillarFragment, uniforms, side: THREE.DoubleSide, ...common }),
@@ -78,7 +97,7 @@ export function LightPillar({ position, height, color = '#ffe6c4', seed = 0 }: {
         ...common,
       }),
     };
-  }, [color, seed]);
+  }, [color, seed, topRadius]);
   useEffect(() => () => Object.values(materials).forEach((m) => m.dispose()), [materials]);
   useFrame((_, delta) => {
     materials.pillar.uniforms.uTime.value += delta;
@@ -86,9 +105,11 @@ export function LightPillar({ position, height, color = '#ffe6c4', seed = 0 }: {
   });
   return (
     <group position={[position[0], 0, position[1]]} userData={{ bake: 'skip' }}>
-      <mesh position-y={height / 2} material={materials.pillar}>
-        <cylinderGeometry args={[0.06, 0.04, height, 24, 1, true]} />
-      </mesh>
+      {pillar && (
+        <mesh position-y={height / 2} material={materials.pillar}>
+          <cylinderGeometry args={[topRadius, topRadius > 0.2 ? 0.025 : 0.04, height, 32, 1, true]} />
+        </mesh>
+      )}
       <mesh position-y={0.003} rotation-x={-Math.PI / 2} material={materials.foot}>
         <planeGeometry args={[1.6, 1.6]} />
       </mesh>

@@ -4,6 +4,7 @@ import { plaster, textTexture, wrapText } from '../lib/proceduralTextures';
 import { metricPlane } from '../lib/uvPlane';
 import type { Passage as PassageData } from '../world/world';
 import { THEMES } from './themes';
+import { ThresholdVeil } from './ThresholdVeil';
 
 const SERIF = '"Noto Serif TC", "Songti TC", "PMingLiU", serif';
 const SANS = '"Noto Sans TC", "PingFang TC", sans-serif';
@@ -44,6 +45,11 @@ export function Passage({ passage }: { passage: PassageData }) {
     [mats, side, cap, intro],
   );
   const mid: [number, number, number] = [(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2];
+  // An isolated gallery is not seen from outside: a veil hangs across the far
+  // end of its passage, and the gallery fades in once the visitor steps through.
+  const veiled = !!THEMES[leadsTo.def.theme].isolated;
+  const g = leadsTo.placement.position;
+  const towardB = Math.hypot(b[0] - g[0], b[1] - g[1]) < Math.hypot(a[0] - g[0], a[1] - g[1]);
   const panelW = Math.min(length - 0.6, 2.2);
 
   return (
@@ -53,6 +59,11 @@ export function Passage({ passage }: { passage: PassageData }) {
       <mesh geometry={cap} material={mats.wall} position-y={height} rotation-x={Math.PI / 2} />
       <mesh geometry={side} material={mats.wall} position={[width / 2, height / 2, 0]} rotation-y={-Math.PI / 2} receiveShadow />
       <mesh geometry={side} material={mats.wall} position={[-width / 2, height / 2, 0]} rotation-y={Math.PI / 2} receiveShadow />
+      {veiled && (
+        <group position-z={(towardB ? 1 : -1) * (length / 2 - 0.03)} rotation-y={towardB ? Math.PI : 0}>
+          <ThresholdVeil width={width} height={height} />
+        </group>
+      )}
       {/* Gallery title and introduction in white lettering on the side wall. */}
       <mesh position={[width / 2 - 0.002, 1.6, 0]} rotation-y={-Math.PI / 2}>
         <planeGeometry args={[panelW, panelW * 0.62]} />

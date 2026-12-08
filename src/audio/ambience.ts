@@ -1,6 +1,8 @@
+import sprites from '../content/generated/sound-sprites.json';
+
 /**
- * Procedural sound: every sound is synthesised with Web Audio, so the museum
- * ships no audio files yet. Each room theme has an ambience bed; rooms cross-
+ * Sound: mostly synthesised with Web Audio; footsteps in water use short cuts
+ * of a CC0 field recording (src/content/sounds.json, scripts/cut-wading.py). Each room theme has an ambience bed; rooms cross-
  * fade as the visitor walks, and footsteps change with the floor.
  *
  * Later, recorded tracks (public-domain music, CC0 field recordings) can be
@@ -24,6 +26,9 @@ class Ambience {
   private beds = new Map<BedId, Bed>();
   private current: BedId | null = null;
   private noise: AudioBuffer | null = null;
+  /** Recorded single steps in shallow water; empty until loaded. */
+  private wading: AudioBuffer[] = [];
+  private lastWade = -1;
 
   /** Must run inside a user gesture (the Start button). */
   start() {
@@ -44,6 +49,22 @@ class Ambience {
     this.beds.set('lobby', this.lobbyBed());
     this.beds.set('night', this.nightBed());
     this.beds.set('quiet', this.quietBed());
+    this.loadWading();
+  }
+
+  private async loadWading() {
+    const ctx = this.ctx!;
+    const count = (sprites as { wading?: number }).wading ?? 0;
+    const files = Array.from({ length: count }, (_, i) => `sounds/wading-${i + 1}.mp3`);
+    const buffers = await Promise.all(
+      files.map((f) =>
+        fetch(f)
+          .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(f))))
+          .then((b) => ctx.decodeAudioData(b))
+          .catch(() => null),
+      ),
+    );
+    this.wading = buffers.filter((b): b is AudioBuffer => !!b);
   }
 
   setMuted(muted: boolean) {
@@ -67,6 +88,24 @@ class Ambience {
     const ctx = this.ctx;
     if (!ctx || !this.master || !this.noise || !this.reverb) return;
     const t = ctx.currentTime;
+    if (surface === 'water' && this.wading.length) {
+      // A real step through water, never the same cut twice running, slightly varied in pitch.
+      let k = Math.floor(Math.random() * this.wading.length);
+      if (k === this.lastWade) k = (k + 1) % this.wading.length;
+      this.lastWade = k;
+      const src = ctx.createBufferSource();
+      src.buffer = this.wading[k];
+      src.playbackRate.value = 0.94 + Math.random() * 0.12;
+      const env = ctx.createGain();
+      env.gain.value = 0.45 + intensity * 0.25;
+      src.connect(env);
+      env.connect(this.master);
+      const send = ctx.createGain();
+      send.gain.value = 0.25;
+      env.connect(send).connect(this.reverb);
+      src.start(t);
+      return;
+    }
     const src = ctx.createBufferSource();
     src.buffer = this.noise;
     const filter = ctx.createBiquadFilter();
