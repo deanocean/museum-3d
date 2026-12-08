@@ -5,6 +5,7 @@ import { pointOnWall, type Wall } from '../../lib/geometry';
 import { useMuseum } from '../../state/store';
 import { WORLD } from '../../world/world';
 import { constellationObjects } from './constellations';
+import { DepthPortal } from './DepthPortal';
 import { PaintingSupports, supportStyle } from './PaintingSupports';
 import { StarDome } from './StarDome';
 import type { ThemeProps } from './types';
@@ -15,10 +16,10 @@ const SKY_RADIUS = 60;
 /** The cut in the water south of the gate, sized to clear the passage and the lobby. */
 const CUT_HALF_WIDTH = 11;
 const CUT_DEPTH = 22;
-/** A crescent moon in the south-west, over the open stretch of water between the works. */
+/** A crescent moon due south, right above the doorway back: what the visitor sees on turning to leave, its glitter leading to the door. */
 const MOON_WORLD = (() => {
-  const az = (224 * Math.PI) / 180;
-  const alt = (26 * Math.PI) / 180;
+  const az = (180 * Math.PI) / 180;
+  const alt = (24 * Math.PI) / 180;
   return new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt));
 })();
 const UP = new THREE.Vector3(0, 1, 0);
@@ -137,7 +138,8 @@ function Sky({ swirlPaintingId }: { swirlPaintingId?: string }) {
 }
 
 /**
- * The way back: no wall, only the outline of a doorway drawn in thin light.
+ * The way back: no wall, only the outline of a doorway drawn in thin light,
+ * opening onto a deep darkness rather than onto the sky behind it.
  */
 function LightDoor({ wall, offset, width, height }: { wall: Wall; offset: number; width: number; height: number }) {
   const materials = useMemo(
@@ -151,6 +153,8 @@ function LightDoor({ wall, offset, width, height }: { wall: Wall; offset: number
   const t = 0.018;
   return (
     <group position={[x, 0, z]} rotation-y={wall.facingAngle} userData={{ bake: 'skip' }}>
+      {/* Through the frame: a deep tunnel of night, like the passage seen from the lobby. */}
+      <DepthPortal width={width} height={height} />
       <mesh position={[-width / 2, height / 2, 0]} material={materials.line}>
         <boxGeometry args={[t, height, t]} />
       </mesh>

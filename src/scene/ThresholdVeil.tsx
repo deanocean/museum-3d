@@ -54,7 +54,7 @@ const fragment = /* glsl */ `
 `;
 
 /** Slices of darkness over the last `depth` metres of a passage (see Passage), the farthest fully opaque. */
-const SLICES = 7;
+const SLICES = 10;
 
 export function ThresholdVeil({ width, height, depth = 2.2 }: { width: number; height: number; depth?: number }) {
   const materials = useMemo(
@@ -67,7 +67,7 @@ export function ThresholdVeil({ width, height, depth = 2.2 }: { width: number; h
           fragmentShader: fragment,
           uniforms: {
             uTime: { value: 0 },
-            uAlpha: { value: i === 0 ? 1 : 0.42 * Math.pow(1 - t, 1.3) + 0.05 },
+            uAlpha: { value: i === 0 ? 1 : 0.55 * Math.pow(1 - t, 1.1) + 0.06 },
             uSeed: { value: i * 1.731 },
             uSize: { value: new THREE.Vector2(width, height) },
             uBack: { value: i === 0 ? 1 : 0.3 },

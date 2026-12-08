@@ -64,8 +64,8 @@ export const CONSTELLATIONS: Constellation[] = [
       s(5.59, 9.93, 3.4),
     ],
     lines: [[7, 0], [7, 1], [0, 2], [1, 4], [2, 3], [3, 4], [2, 5], [4, 6]],
-    az: 175,
-    alt: 32,
+    az: 138,
+    alt: 48,
     roll: 0,
   },
   {

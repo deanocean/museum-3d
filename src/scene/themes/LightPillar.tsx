@@ -61,9 +61,9 @@ const footFragment = /* glsl */ `
     for (int i = 0; i < 4; i++) {
       float ph = fract(uTime * 0.1 + float(i) / 4.0 + uSeed);
       float radius = 0.08 + ph * 0.92;
-      float w = max(0.022 + ph * 0.03, px);
+      float w = max(0.012 + ph * 0.014, px);
       float d = (r - radius) / w;
-      rings += exp(-d * d) * smoothstep(0.0, 0.1, ph) * (1.0 - ph) * (1.0 - ph) * 0.22 * (0.022 / w + 0.4);
+      rings += exp(-d * d) * smoothstep(0.0, 0.1, ph) * (1.0 - ph) * (1.0 - ph) * 0.5 * min(1.0, 0.014 / w + 0.3);
     }
     gl_FragColor = vec4(uColor * (glow + rings) * smoothstep(1.0, 0.85, r), 1.0);
   }
@@ -116,7 +116,7 @@ export function LightPillar({
         </mesh>
       )}
       <mesh position-y={0.003} rotation-x={-Math.PI / 2} material={materials.foot}>
-        <planeGeometry args={[2.4, 2.4]} />
+        <planeGeometry args={[1.5, 1.5]} />
       </mesh>
     </group>
   );

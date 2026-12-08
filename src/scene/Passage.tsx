@@ -1,3 +1,4 @@
+import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { plaster, textTexture, wrapText } from '../lib/proceduralTextures';
@@ -61,7 +62,7 @@ export function Passage({ passage }: { passage: PassageData }) {
       <mesh geometry={side} material={mats.wall} position={[-width / 2, height / 2, 0]} rotation-y={Math.PI / 2} receiveShadow />
       {veiled && (
         <group position-z={(towardB ? 1 : -1) * (length / 2 - 0.03)} rotation-y={towardB ? Math.PI : 0}>
-          <ThresholdVeil width={width} height={height} />
+          <ThresholdVeil width={width} height={height} depth={length - 0.4} />
         </group>
       )}
       {/* Gallery title and introduction in white lettering on the side wall. */}
@@ -69,12 +70,17 @@ export function Passage({ passage }: { passage: PassageData }) {
         <planeGeometry args={[panelW, panelW * 0.62]} />
         <meshBasicMaterial map={intro} transparent toneMapped={false} />
       </mesh>
-      {/* A warm slot in the ceiling. No real light: the passage is lit by its own environment map, which keeps
-          the light count fixed and stops warm light spilling into the galleries. */}
-      <mesh position={[0, height - 0.005, 0]} rotation-x={Math.PI / 2}>
-        <planeGeometry args={[0.16, Math.max(0.2, length - 0.4)]} />
-        <meshBasicMaterial color={look.light} transparent opacity={0.35} />
-      </mesh>
+      {veiled ? (
+        // A thin line of light along the floor, leading in and fading into the dark ahead.
+        <GuideLine length={length} towardB={towardB} color={look.light} />
+      ) : (
+        /* A warm slot in the ceiling. No real light: the passage is lit by its own environment map, which keeps
+           the light count fixed and stops warm light spilling into the galleries. */
+        <mesh position={[0, height - 0.005, 0]} rotation-x={Math.PI / 2}>
+          <planeGeometry args={[0.16, Math.max(0.2, length - 0.4)]} />
+          <meshBasicMaterial color={look.light} transparent opacity={0.35} />
+        </mesh>
+      )}
     </group>
   );
 }
@@ -93,4 +99,49 @@ function introTexture(title: string, subtitle: string, body?: string): THREE.Can
       wrapText(ctx, body, W - 80).forEach((line, i) => ctx.fillText(line, 40, 260 + i * 54));
     }
   });
+}
+
+const guideVertex = /* glsl */ `
+  varying vec2 vUv;
+  void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+`;
+const guideFragment = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uTime;
+  varying vec2 vUv;
+  void main() {
+    float across = exp(-pow((vUv.x - 0.5) * 2.0, 2.0) * 6.0);
+    // vUv.y = 0 at the near end, 1 where it vanishes into the dark.
+    float fade = pow(1.0 - vUv.y, 1.4);
+    // A slow pulse drifting inward, drawing the eye ahead.
+    float pulse = 0.75 + 0.25 * sin(vUv.y * 9.0 - uTime * 1.2);
+    gl_FragColor = vec4(uColor * across * fade * pulse, 1.0);
+  }
+`;
+
+/** The floor guide in a veiled passage (see Passage). */
+function GuideLine({ length, towardB, color }: { length: number; towardB: boolean; color: string }) {
+  const material = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: guideVertex,
+        fragmentShader: guideFragment,
+        uniforms: { uColor: { value: new THREE.Color(color).multiplyScalar(1.3) }, uTime: { value: 0 } },
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    [color],
+  );
+  useEffect(() => () => material.dispose(), [material]);
+  useFrame((_, delta) => {
+    material.uniforms.uTime.value += delta;
+  });
+  // Plane's v runs +y; laid flat, +y becomes −z. Turn it so v runs toward the gallery.
+  return (
+    <mesh position-y={0.003} rotation-x={-Math.PI / 2} rotation-z={towardB ? Math.PI : 0} material={material} renderOrder={20}>
+      <planeGeometry args={[0.12, length + 0.6]} />
+    </mesh>
+  );
 }
