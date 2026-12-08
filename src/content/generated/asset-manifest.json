@@ -163,6 +163,26 @@
       "res": "1k",
       "source": "https://polyhaven.com/a/ceramic_vase_03",
       "licence": "CC0"
+    },
+    "brass_pot_01": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/brass_pot_01",
+      "licence": "CC0"
+    },
+    "wooden_broom": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/wooden_broom",
+      "licence": "CC0"
+    },
+    "wooden_stool_02": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/wooden_stool_02",
+      "licence": "CC0"
+    },
+    "wooden_candlestick": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/wooden_candlestick",
+      "licence": "CC0"
     }
   }
 }
