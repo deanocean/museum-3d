@@ -3,7 +3,7 @@
  * Step 3 of the light bake (CI): records which bakes exist, with the hash of
  * the inputs they were made from, in src/content/generated/bake-manifest.json.
  *   node scripts/bake-manifest.mjs stale        prints ids whose inputs changed since their bake
- *   node scripts/bake-manifest.mjs record <id>  records a finished bake
+ *   node scripts/bake-manifest.mjs record <id> <range>  records a finished bake (range from bake-to-web.mjs)
  */
 import { readFile, writeFile, readdir, access } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -19,16 +19,18 @@ const inputHash = async (id) => {
   return h.digest('hex').slice(0, 16);
 };
 
-const [cmd, id] = process.argv.slice(2);
+const [cmd, id, range] = process.argv.slice(2);
 if (cmd === 'stale') {
   const ids = (await readdir('bake/input')).filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -4));
   const stale = [];
   for (const i of ids) {
-    const built = (await access(`public/bake/${i}.hdr`).then(() => true, () => false)) && (await access(`public/bake/${i}.glb`).then(() => true, () => false));
+    const has = (f) => access(f).then(() => true, () => false);
+    const built = (await has(`public/bake/${i}.lightmap.png`)) && (await has(`public/bake/${i}.gltf.json`));
     if (!built || manifest.bakes[i]?.input !== (await inputHash(i))) stale.push(i);
   }
   console.log(stale.join(' '));
 } else if (cmd === 'record') {
-  manifest.bakes[id] = { glb: `bake/${id}.glb`, hdr: `bake/${id}.hdr`, scale: SCALE, input: await inputHash(id) };
+  if (!(Number(range) > 0)) throw new Error('record needs the range printed by bake-to-web.mjs');
+  manifest.bakes[id] = { gltf: `bake/${id}.gltf.json`, lightMap: `bake/${id}.lightmap.png`, scale: SCALE * Number(range), input: await inputHash(id) };
   await writeFile(PATH, JSON.stringify(manifest, null, 2) + '\n');
 }

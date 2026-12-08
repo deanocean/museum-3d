@@ -49,12 +49,14 @@ jobs:
         run: |
           for id in ${{ steps.rooms.outputs.ids }}; do
             echo "::group::bake $id"
-            rm -f "public/bake/$id.glb" "public/bake/$id.hdr"
+            rm -f "public/bake/$id.glb" "public/bake/$id.hdr" "public/bake/$id.gltf.json" "public/bake/$id.lightmap.png"
             # --python-exit-code: a Python error fails the step instead of passing silently.
             blender -b --factory-startup --python-exit-code 1 -P scripts/blender/bake_room.py -- "$id" 1024 128
             # Record only a bake that produced both files.
             test -s "public/bake/$id.glb" && test -s "public/bake/$id.hdr"
-            node scripts/bake-manifest.mjs record "$id"
+            # The page host serves neither .glb nor .hdr: convert to glTF JSON + sRGB PNG.
+            range="$(node scripts/bake-to-web.mjs "$id")"
+            node scripts/bake-manifest.mjs record "$id" "$range"
             echo "::endgroup::"
           done
       - name: Commit

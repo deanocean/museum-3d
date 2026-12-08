@@ -1,15 +1,15 @@
 {
   "bakes": {
     "lobby": {
-      "glb": "bake/lobby.glb",
-      "hdr": "bake/lobby.hdr",
-      "scale": 3.141592653589793,
+      "gltf": "bake/lobby.gltf.json",
+      "lightMap": "bake/lobby.lightmap.png",
+      "scale": 4.3933209765044765,
       "input": "038440f537a55897"
     },
     "night": {
-      "glb": "bake/night.glb",
-      "hdr": "bake/night.hdr",
-      "scale": 3.141592653589793,
+      "gltf": "bake/night.gltf.json",
+      "lightMap": "bake/night.lightmap.png",
+      "scale": 1.0983302441261191,
       "input": "4ff17b8c7ecc0745"
     }
   }

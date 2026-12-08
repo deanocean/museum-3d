@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import manifest from '../../content/generated/bake-manifest.json';
 import { followMaps } from '../../lib/scannedMaterial';
 import { bakeKey, bakeRole } from './bakeKey';
@@ -8,8 +7,9 @@ import { bakeKey, bakeRole } from './bakeKey';
 /**
  * Lighting baked in Blender (scripts/blender/bake_room.py): for each bake
  * group, a glTF of its meshes carrying a second UV set laid out on one
- * lightmap atlas, and that atlas as a Radiance HDR image of the light that
- * reaches each surface indirectly and from the room's glowing surfaces.
+ * lightmap atlas, and that atlas as an 8-bit sRGB PNG of the light that
+ * reaches each surface indirectly and from the room's glowing surfaces
+ * (scripts/bake-to-web.mjs converts Blender's .glb/.hdr into these).
  *
  * At runtime the page's own meshes are matched to the baked ones by bakeKey;
  * each match takes the baked geometry (same shape, plus the lightmap UVs) and
@@ -18,9 +18,9 @@ import { bakeKey, bakeRole } from './bakeKey';
  */
 export interface BakeEntry {
   /** Path under public/, relative to the page. */
-  glb: string;
-  hdr: string;
-  /** Multiplier from Blender's bake values to three.js irradiance. */
+  gltf: string;
+  lightMap: string;
+  /** Multiplier from the PNG's linear 0..1 values to three.js irradiance. */
   scale: number;
 }
 
@@ -42,14 +42,14 @@ function load(id: string): Promise<Baked> {
   let p = loading.get(id);
   if (p) return p;
   const entry = BAKES[id];
-  p = Promise.all([new GLTFLoader().loadAsync(entry.glb), new HDRLoader().loadAsync(entry.hdr)]).then(([gltf, hdr]) => {
-    hdr.flipY = false;
-    hdr.channel = 1;
-    hdr.colorSpace = THREE.LinearSRGBColorSpace;
-    hdr.minFilter = THREE.LinearFilter;
-    hdr.magFilter = THREE.LinearFilter;
-    hdr.generateMipmaps = false;
-    hdr.needsUpdate = true;
+  p = Promise.all([new GLTFLoader().loadAsync(entry.gltf), new THREE.TextureLoader().loadAsync(entry.lightMap)]).then(([gltf, map]) => {
+    map.flipY = false;
+    map.channel = 1;
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.minFilter = THREE.LinearFilter;
+    map.magFilter = THREE.LinearFilter;
+    map.generateMipmaps = false;
+    map.needsUpdate = true;
     const geometries = new Map<string, THREE.BufferGeometry>();
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse((o) => {
@@ -59,7 +59,7 @@ function load(id: string): Promise<Baked> {
       if (!key || !mesh.geometry.getAttribute('uv1')) return;
       geometries.set(key, mesh.geometry.clone().applyMatrix4(mesh.matrixWorld));
     });
-    return { geometries, lightMap: hdr, scale: entry.scale };
+    return { geometries, lightMap: map, scale: entry.scale };
   });
   loading.set(id, p);
   return p;

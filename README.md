@@ -53,7 +53,7 @@ npm run shots        # 建置後，用無頭 Chrome 拍審查截圖（需要 Pla
 間接光、柔和陰影與發光面（星空拱頂、天窗、燈槽）的光，由 Blender 預先算好；畫作投射燈的直射光仍即時計算。
 
 1. `npm run build && node scripts/export-bake.mjs`：以無頭 Chrome（需要 Playwright）開啟 `?debug&nobake`，把每個烘焙群組（房間＋通往它的走道）的網格與燈光寫到 `bake/input/<id>.glb`、`<id>.lights.json`。
-2. 推送後 `.github/workflows/bake-lighting.yml` 執行 `scripts/blender/bake_room.py`：展開光照貼圖 UV、用 Cycles 烘焙、去噪，輸出 `public/bake/<id>.glb`（含第二組 UV）與 `<id>.hdr`，並記錄到 `src/content/generated/bake-manifest.json`。
+2. 推送後 `.github/workflows/bake-lighting.yml` 執行 `scripts/blender/bake_room.py`：展開光照貼圖 UV、用 Cycles 烘焙、去噪，輸出 `public/bake/<id>.glb`（含第二組 UV）與 `<id>.hdr`，再由 `scripts/bake-to-web.mjs` 轉成網頁可用的 `<id>.gltf.json` 與 `<id>.lightmap.png`（8 位元 sRGB，亮度範圍記在 scale），並記錄到 `src/content/generated/bake-manifest.json`。
 3. 網頁載入時用 `bakeKey`（世界座標、UV、法線的雜湊）把網格對上烘焙結果。**改過幾何就要重新匯出**；對不上的網格會保持即時光照，主控台會出現 `[bake]` 警告。
 
 網格參與烘焙的方式由 `bakeRole` 決定：不透明的標準材質是「接收者」（拿到光照貼圖）；`MeshBasicMaterial` 與 `userData.bakeEmit = { color, strength }` 的網格是「發光體」；`userData.bake = 'occluder'` 只擋光不烘焙（畫作、畫框、標籤）；`'skip'` 完全排除。主題的 `bakeGain` 可在不重新烘焙下調整烘焙光的亮度。網址加 `?nobake` 可只看即時光照。
