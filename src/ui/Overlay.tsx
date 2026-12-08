@@ -11,11 +11,12 @@ export function Overlay() {
   const started = useMuseum((s) => s.started);
   const walking = useMuseum((s) => s.walking);
   const focused = useMuseum((s) => s.focusedPaintingId);
+  const resuming = useMuseum((s) => s.resuming);
 
   return (
     <div className="overlay">
       {!started && <StartScreen />}
-      {started && !walking && !focused && <PauseScreen />}
+      {started && !walking && !focused && (resuming ? <ResumeHint /> : <PauseScreen />)}
       {started && walking && !focused && <WalkingHud />}
       {started && <RoomToast />}
       {started && !focused && <RoomCorner />}
@@ -93,6 +94,15 @@ function StartScreen() {
         </div>
         <p className="fine">建議使用桌上型電腦或筆電，並開啟聲音。</p>
       </div>
+    </div>
+  );
+}
+
+/** After a close view: the room stays in sight, with one quiet line instead of a pause panel. */
+function ResumeHint() {
+  return (
+    <div className="resume-hint" role="status">
+      點一下畫面，繼續參觀
     </div>
   );
 }

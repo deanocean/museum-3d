@@ -65,7 +65,15 @@ export function InfoCard({ paintingId }: { paintingId: string }) {
       </div>
       <footer>
         <span>滾輪放大・拖曳移動</span>
-        <button onClick={unfocus}>返回（Esc）</button>
+        <button
+          onClick={() => {
+            unfocus();
+            // A click is a user gesture: take the pointer lock back so the walk continues.
+            window.dispatchEvent(new Event('museum:request-look'));
+          }}
+        >
+          返回（E）
+        </button>
       </footer>
     </aside>
   );

@@ -20,6 +20,12 @@ interface MuseumState {
   muted: boolean;
   /** 'lock' = pointer lock (mouse look); 'drag' = fallback where the page may not lock the pointer. */
   lookMode: 'lock' | 'drag';
+  /**
+   * Just back from a close view in lock mode, waiting for the pointer to lock
+   * again. Shown as a quiet hint rather than the pause screen, because the
+   * visitor did not ask to pause.
+   */
+  resuming: boolean;
   start: () => void;
   setWalking: (walking: boolean) => void;
   setNearby: (id: string | null) => void;
@@ -40,12 +46,14 @@ export const useMuseum = create<MuseumState>((set) => ({
   quality: 'high',
   muted: false,
   lookMode: 'lock',
+  resuming: false,
   start: () => set({ started: true }),
-  setWalking: (walking) => set({ walking }),
+  setWalking: (walking) => set(walking ? { walking, resuming: false } : { walking }),
   setNearby: (nearbyPaintingId) => set((s) => (s.nearbyPaintingId === nearbyPaintingId ? s : { nearbyPaintingId })),
-  focus: (focusedPaintingId) => set({ focusedPaintingId, walking: false }),
-  // In drag mode the visitor can walk again at once; in lock mode a click resumes.
-  unfocus: () => set((s) => ({ focusedPaintingId: null, walking: s.lookMode === 'drag' })),
+  focus: (focusedPaintingId) => set({ focusedPaintingId, walking: false, resuming: false }),
+  // In drag mode the visitor can walk again at once. In lock mode the caller asks for the
+  // lock again when it can (a key or click); until it lands, a quiet hint stands in for the pause screen.
+  unfocus: () => set((s) => ({ focusedPaintingId: null, walking: s.lookMode === 'drag', resuming: s.lookMode === 'lock' })),
   setRoom: (currentRoomId) => set((s) => (s.currentRoomId === currentRoomId ? s : { currentRoomId })),
   setQuality: (quality) => set({ quality }),
   toggleMuted: () => set((s) => ({ muted: !s.muted })),

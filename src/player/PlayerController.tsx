@@ -141,9 +141,12 @@ export function PlayerController() {
       const s = state();
       if (!s.started || e.repeat) return;
       if (s.focusedPaintingId) {
-        // Pointer lock can only be re-acquired from a click, so after leaving
-        // focus the visitor clicks once to resume (the UI says so).
-        if (e.code === 'Escape' || e.code === 'KeyE' || e.code === 'KeyQ') s.unfocus();
+        if (e.code === 'Escape' || e.code === 'KeyE' || e.code === 'KeyQ') {
+          s.unfocus();
+          // E and Q count as a user gesture, so the lock can come straight back and the walk
+          // simply continues. Esc does not count; a click resumes then, with a quiet hint.
+          if (e.code !== 'Escape' && lookMode.current === 'lock') void requestLock();
+        }
         return;
       }
       // In drag mode the browser does not use Esc, so it pauses here.

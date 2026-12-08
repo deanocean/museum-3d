@@ -53,6 +53,8 @@ const VIEWS = [
   ['10-night-bench', 1.5, -16.8, 0.25, -0.05],
   ['11-focus-starry', 0, -19, 0, 0, 'starry-night'],
   ['12-focus-cafe', 3, -18, -Math.PI / 2, 0, 'cafe-terrace'],
+  // Leaves the close view with E: the walk should continue with no pause panel.
+  ['13-return-from-focus', 3, -18, -Math.PI / 2, 0, 'cafe-terrace', 'KeyE'],
 ];
 
 const browser = await playwright.chromium.launch({
@@ -70,11 +72,17 @@ await page.waitForFunction(() => window.__museum, null, { timeout: 60000 });
 await page.screenshot({ path: path.join(outDir, '00-start.png') });
 
 const only = process.env.ONLY?.split(',');
-for (const [name, x, z, yaw, pitch, focusId] of VIEWS) {
+for (const [name, x, z, yaw, pitch, focusId, thenKey] of VIEWS) {
   if (only && !only.some((o) => name.startsWith(o))) continue;
   await page.evaluate(([x, z, yaw, pitch]) => window.__museum.teleport(x, z, yaw, pitch), [x, z, yaw, pitch]);
   if (focusId) await page.evaluate((id) => window.__museum.focus(id), focusId);
   await page.waitForTimeout(focusId ? 4500 : 3500);
+  if (thenKey) {
+    await page.keyboard.press(thenKey);
+    await page.waitForTimeout(2500);
+    const pause = await page.locator('.screen.pause').count();
+    if (pause) errors.push(`${name}: the pause screen is showing`);
+  }
   await page.screenshot({ path: path.join(outDir, `${name}.png`) });
   console.log('shot', name);
 }
