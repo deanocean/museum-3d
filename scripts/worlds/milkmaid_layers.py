@@ -68,7 +68,9 @@ alpha = cv2.GaussianBlur(fg, (0, 0), 1.2 * k)
 
 os.makedirs(OUT, exist_ok=True)
 rgba = np.dstack([img, alpha])
-cv2.imwrite(f'{OUT}/figure.png', rgba)
+# Clear the colour where nothing shows: it cuts the file from ~34 MB to ~7 MB.
+rgba[alpha == 0, :3] = 0
+cv2.imwrite(f'{OUT}/figure.png', rgba, [cv2.IMWRITE_PNG_COMPRESSION, 9])
 
 # Clean plate. Only the back wall, its tiles and the floor are drawn from it
 # (everything nearer uses the painting itself), so only those are rebuilt:
