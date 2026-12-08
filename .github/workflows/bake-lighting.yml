@@ -1,0 +1,64 @@
+name: Bake lighting
+
+# Bakes each room's bounce light in Blender (scripts/blender/bake_room.py) from the
+# inputs scripts/export-bake.mjs writes, and commits the lightmaps.
+on:
+  workflow_dispatch:
+    inputs:
+      rooms:
+        description: 'Rooms to bake (space separated); empty = those whose inputs changed'
+        type: string
+        default: ''
+  push:
+    branches: [main]
+    paths:
+      - 'bake/input/**'
+      - 'scripts/blender/**'
+      - '.github/workflows/bake-lighting.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bake-lighting
+  cancel-in-progress: false
+
+jobs:
+  bake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Rooms to bake
+        id: rooms
+        run: echo "ids=${{ inputs.rooms || '' }}$( [ -z '${{ inputs.rooms }}' ] && node scripts/bake-manifest.mjs stale )" >> "$GITHUB_OUTPUT"
+      - name: Install Blender
+        if: steps.rooms.outputs.ids != ''
+        run: |
+          sudo snap install blender --classic --channel=4.2lts/stable
+          blender --version
+      - name: Bake
+        if: steps.rooms.outputs.ids != ''
+        run: |
+          for id in ${{ steps.rooms.outputs.ids }}; do
+            echo "::group::bake $id"
+            blender -b --factory-startup -P scripts/blender/bake_room.py -- "$id" 2048 256
+            node scripts/bake-manifest.mjs record "$id"
+            echo "::endgroup::"
+          done
+      - name: Commit
+        if: steps.rooms.outputs.ids != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A public/bake src/content/generated/bake-manifest.json
+          if git diff --cached --quiet; then
+            echo "No changes."
+          else
+            git commit -m "chore: bake lighting (${{ steps.rooms.outputs.ids }})"
+            git pull --rebase origin main
+            git push
+          fi

@@ -122,6 +122,9 @@ interface StarDomeProps {
   swirlPaintingId?: string;
 }
 
+/** For the light bake: the painted sky glows faintly, a soft blue fill for the whole room. */
+const DOME_GLOW = { bakeEmit: { color: '#22345f', strength: 0.5 } };
+
 export function StarDome({ radius, baseY, swirlPaintingId }: StarDomeProps) {
   const material = useMemo(
     () =>
@@ -145,7 +148,7 @@ export function StarDome({ radius, baseY, swirlPaintingId }: StarDomeProps) {
   });
 
   return (
-    <mesh position-y={baseY} material={material} renderOrder={-1}>
+    <mesh position-y={baseY} material={material} renderOrder={-1} userData={DOME_GLOW}>
       <sphereGeometry args={[radius, 96, 48, 0, Math.PI * 2, 0, Math.PI / 2]} />
     </mesh>
   );

@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
+import { applyBake, hasBake } from './bake/bakedLighting';
 
 /** A three-band sky used as soft, room-scoped fill light. */
 export interface EnvironmentSpec {
@@ -9,6 +10,9 @@ export interface EnvironmentSpec {
   ground: string;
   intensity: number;
 }
+
+/** With a lightmap carrying the diffuse fill, the environment map is kept mostly for reflections. */
+const BAKED_ENV_SCALE = 0.35;
 
 const cache = new Map<string, THREE.Texture>();
 
@@ -44,7 +48,7 @@ function environmentTexture(gl: THREE.WebGLRenderer, spec: EnvironmentSpec): THR
  * scene, an envMap only lights the materials that carry it, so each room keeps
  * its own fill light and nothing leaks through the doorways.
  */
-export function RoomEnvironment({ spec, children }: { spec: EnvironmentSpec; children: ReactNode }) {
+export function RoomEnvironment({ spec, bakeId, children }: { spec: EnvironmentSpec; bakeId: string; children: ReactNode }) {
   const gl = useThree((s) => s.gl);
   const texture = useMemo(() => environmentTexture(gl, spec), [gl, spec]);
   const group = useRef<THREE.Group>(null);
@@ -65,10 +69,24 @@ export function RoomEnvironment({ spec, children }: { spec: EnvironmentSpec; chi
     });
   };
   useEffect(apply);
+  // Baked bounce light, where scripts/blender/bake_room.py has made it for this group.
+  useEffect(() => {
+    if (!hasBake(bakeId) || !group.current) return;
+    const root = group.current;
+    // Wait a moment so lazily built meshes (frames, fixtures) exist before matching.
+    const t = setTimeout(() => {
+      applyBake(bakeId, root, BAKED_ENV_SCALE).then((n) => console.info(`[bake] ${bakeId}: ${n} meshes`), (e) => console.warn(`[bake] ${bakeId}:`, e));
+    }, 300);
+    return () => clearTimeout(t);
+  }, [bakeId]);
   // Materials can appear later (quality switch, late textures): re-check twice a second.
   useFrame(() => {
     if (++frame.current % 30 === 0) apply();
   });
 
-  return <group ref={group}>{children}</group>;
+  return (
+    <group ref={group} userData={{ bakeId }}>
+      {children}
+    </group>
+  );
 }

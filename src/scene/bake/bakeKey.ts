@@ -1,0 +1,56 @@
+import * as THREE from 'three';
+
+/**
+ * Identifies a mesh by its shape where it stands: a hash of its world-space
+ * vertex positions (to the millimetre) and its vertex count.
+ *
+ * The baked lighting for a room is matched to meshes by this key, so nothing
+ * has to be named by hand, and a mesh whose geometry changed since the bake
+ * simply finds no match and keeps the live lighting instead of a wrong lightmap.
+ */
+export function bakeKey(mesh: THREE.Mesh): string {
+  mesh.updateWorldMatrix(true, false);
+  const pos = mesh.geometry.getAttribute('position');
+  const v = new THREE.Vector3();
+  let h = 0x811c9dc5;
+  const mix = (n: number) => {
+    h ^= n & 0xffff;
+    h = Math.imul(h, 0x01000193);
+    h ^= n >>> 16;
+    h = Math.imul(h, 0x01000193);
+  };
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+    mix(Math.round(v.x * 1000));
+    mix(Math.round(v.y * 1000));
+    mix(Math.round(v.z * 1000));
+  }
+  return `${pos.count.toString(36)}_${(h >>> 0).toString(36)}`;
+}
+
+/** How a mesh takes part in a bake. */
+export type BakeRole = 'receiver' | 'occluder' | 'emitter' | 'skip';
+
+/**
+ * Receivers get a lightmap: opaque standard materials (walls, floors, mouldings).
+ * Emitters light the bake: unlit glowing strips and anything tagged with
+ * userData.bakeEmit (the star dome). Occluders only cast shadow and bounce
+ * light: anything tagged userData.bake = 'occluder' (paintings and frames,
+ * which stay lit live). Everything else (water, text, motes) is left out.
+ */
+export function bakeRole(obj: THREE.Object3D): BakeRole {
+  const mesh = obj as THREE.Mesh;
+  if (!mesh.isMesh || !mesh.visible) return 'skip';
+  let o: THREE.Object3D | null = mesh;
+  while (o) {
+    if (o.userData.bake === 'occluder') return 'occluder';
+    if (o.userData.bake === 'skip') return 'skip';
+    o = o.parent;
+  }
+  if (mesh.userData.bakeEmit) return 'emitter';
+  const mat = mesh.material as THREE.Material;
+  if (Array.isArray(mesh.material)) return 'skip';
+  if ((mat as THREE.MeshBasicMaterial).isMeshBasicMaterial) return mat.transparent && (mat as THREE.MeshBasicMaterial).map ? 'skip' : 'emitter';
+  if ((mat as THREE.MeshStandardMaterial).isMeshStandardMaterial && !mat.transparent) return 'receiver';
+  return 'skip';
+}

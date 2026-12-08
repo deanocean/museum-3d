@@ -1,0 +1,34 @@
+#!/usr/bin/env node
+/**
+ * Step 1 of the light bake: packs each bake group of the built site into
+ * bake/input/<id>.glb plus <id>.lights.json, for scripts/blender/bake_room.py
+ * (run by .github/workflows/bake-lighting.yml once these are pushed).
+ *
+ * Usage: npm run build && node scripts/export-bake.mjs [id ...]   (default: every room)
+ * Re-run after changing a room's geometry; unchanged inputs are left as they are.
+ */
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { openMuseum } from './lib/headless.mjs';
+
+const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['lobby', 'night'];
+await mkdir('bake/input', { recursive: true });
+const { page, errors, close } = await openMuseum();
+// Let lazily built meshes and textures settle.
+await page.evaluate(() => window.__museum.teleport(0, 5.5, 0, 0));
+await page.waitForTimeout(4000);
+
+for (const id of ids) {
+  const { glb, lights, counts } = await page.evaluate((id) => window.__museum.exportBake(id), id);
+  const bytes = Buffer.from(glb, 'base64');
+  const lightsJson = JSON.stringify(lights, null, 1) + '\n';
+  const glbPath = `bake/input/${id}.glb`;
+  const old = await readFile(glbPath).catch(() => null);
+  const same = old && createHash('sha256').update(old).digest('hex') === createHash('sha256').update(bytes).digest('hex');
+  if (!same) await writeFile(glbPath, bytes);
+  await writeFile(`bake/input/${id}.lights.json`, lightsJson);
+  console.log(`${id}: ${JSON.stringify(counts)}, ${lights.length} lights, ${(bytes.length / 1024).toFixed(0)} KB${same ? ' (unchanged)' : ''}`);
+}
+if (errors.length) console.log('PAGE ERRORS:\n' + errors.join('\n'));
+await close();
+process.exit(0);

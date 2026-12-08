@@ -69,6 +69,11 @@ export function PlayerController() {
         s.unfocus();
         s.setWalking(true);
       },
+      /** Packs a bake group for scripts/export-bake.mjs. */
+      async exportBake(bakeId: string) {
+        const { exportBake } = await import('../scene/bake/exportBake');
+        return exportBake(scene, bakeId);
+      },
       focus(id: string, zoom = 1) {
         focus.current.zoom = zoom;
         focus.current.pan = { x: 0, y: 0 };

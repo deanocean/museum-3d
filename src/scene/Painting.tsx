@@ -65,6 +65,9 @@ const LABEL = { w: 0.2, h: 0.1, centreY: 1.35, gap: 0.25 };
  * One painting on a wall: canvas at true size, a moulded frame, an optional
  * fabric bay behind it, and a wall label. Its light comes from PaintingLights.
  */
+/** Paintings, frames and labels stay lit live; in a bake they only cast shadow and bounce light. */
+const OCCLUDER = { bake: 'occluder' } as const;
+
 export function Painting({ placed, theme }: PaintingProps) {
   const { painting, widthM: w, heightM: h, frame } = placed;
   const focused = useMuseum((s) => s.focusedPaintingId === painting.id);
@@ -103,25 +106,25 @@ export function Painting({ placed, theme }: PaintingProps) {
             <meshStandardMaterial color={theme.backing} roughness={0.95} />
           </mesh>
         )}
-        <mesh position-z={CANVAS_OFFSET} userData={{ paintingId: painting.id }}>
+        <mesh position-z={CANVAS_OFFSET} userData={{ paintingId: painting.id, bake: 'occluder' }}>
           <planeGeometry args={[w, h]} />
           <meshStandardMaterial map={texture} roughness={0.62} metalness={0} userData={{ envScale: 0.35 }} />
         </mesh>
         {/* Stretcher depth: dark sides so the canvas reads as an object, not a decal. */}
-        <mesh position-z={(CANVAS_OFFSET - 0.004) / 2}>
+        <mesh position-z={(CANVAS_OFFSET - 0.004) / 2} userData={OCCLUDER}>
           <boxGeometry args={[w, h, CANVAS_OFFSET - 0.004]} />
           <meshStandardMaterial color="#1a1410" roughness={0.9} />
         </mesh>
-        <mesh geometry={frameGeometry} material={frameMaterial} castShadow receiveShadow />
-        {linerGeometry && <mesh geometry={linerGeometry} material={linerMaterial} />}
+        <mesh geometry={frameGeometry} material={frameMaterial} castShadow receiveShadow userData={OCCLUDER} />
+        {linerGeometry && <mesh geometry={linerGeometry} material={linerMaterial} userData={OCCLUDER} />}
         {/* Hidden while the work is in close view, where the info card takes its place. */}
-        <mesh position={[labelX, labelY, 0.008]} visible={!focused}>
+        <mesh position={[labelX, labelY, 0.008]} visible={!focused} userData={OCCLUDER}>
           <boxGeometry args={[LABEL.w, LABEL.h, 0.006]} />
           <meshStandardMaterial map={label} roughness={theme.label === 'dark' ? 0.3 : 0.85} />
         </mesh>
       </group>
       {fixture && (
-        <mesh position={[fixture.x, fixture.y + 0.08, fixture.z]}>
+        <mesh position={[fixture.x, fixture.y + 0.08, fixture.z]} userData={OCCLUDER}>
           <cylinderGeometry args={[0.045, 0.06, 0.16, 20]} />
           <meshStandardMaterial color="#0c0c0c" roughness={0.4} metalness={0.6} />
         </mesh>
