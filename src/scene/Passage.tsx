@@ -113,7 +113,8 @@ const guideFragment = /* glsl */ `
   varying vec2 vUv;
   void main() {
     float ax = (vUv.x - 0.5) * 2.0;
-    float across = exp(-ax * ax * 6.0);
+    // A flat band with softened edges, like the old ceiling slot.
+    float across = smoothstep(1.0, 0.75, abs(ax));
     // vUv.y = 0 at the near end, 1 where it vanishes into the dark.
     // Soft start just inside the passage, then darker and darker toward the gallery.
     float fade = smoothstep(0.0, 0.12, vUv.y) * pow(clamp(1.0 - vUv.y, 0.0, 1.0), 2.6);
@@ -130,7 +131,7 @@ function GuideLine({ length, towardB, color }: { length: number; towardB: boolea
       new THREE.ShaderMaterial({
         vertexShader: guideVertex,
         fragmentShader: guideFragment,
-        uniforms: { uColor: { value: new THREE.Color(color).multiplyScalar(1.3) }, uTime: { value: 0 } },
+        uniforms: { uColor: { value: new THREE.Color(color).multiplyScalar(0.55) }, uTime: { value: 0 } },
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
@@ -145,7 +146,7 @@ function GuideLine({ length, towardB, color }: { length: number; towardB: boolea
   // Plane's v runs +y; laid flat, +y becomes −z. Turn it so v runs toward the gallery.
   return (
     <mesh position-y={0.003} rotation-x={-Math.PI / 2} rotation-z={towardB ? Math.PI : 0} material={material} renderOrder={20}>
-      <planeGeometry args={[0.1, Math.max(0.4, length - 1.2)]} />
+      <planeGeometry args={[0.16, Math.max(0.4, length - 1.2)]} />
     </mesh>
   );
 }
