@@ -32,9 +32,11 @@ export function Museum() {
         // A passage takes the look of the gallery it leads into (the room that is not the lobby).
         const theme = THEMES[p.leadsTo.def.theme];
         return (
-          <RoomEnvironment key={i} spec={theme.environment} bakeId={p.leadsTo.def.id} bakeGain={theme.bakeGain}>
-            <Passage passage={p} />
-          </RoomEnvironment>
+          <RoomVisibility key={i} roomId={null}>
+            <RoomEnvironment spec={theme.environment} bakeId={p.leadsTo.def.id} bakeGain={theme.bakeGain}>
+              <Passage passage={p} />
+            </RoomEnvironment>
+          </RoomVisibility>
         );
       })}
       <PaintingLights />
@@ -43,11 +45,15 @@ export function Museum() {
   );
 }
 
-/** Hides a room while the visitor stands in an isolated one (see ThemeEntry.isolated). */
-function RoomVisibility({ roomId, children }: { roomId: string; children: ReactNode }) {
+/**
+ * Hides a room (or, with roomId null, a passage) while the visitor stands
+ * inside an isolated room (see ThemeEntry.isolated). Once they step into a
+ * passage everything shows again, so the way back is there.
+ */
+function RoomVisibility({ roomId, children }: { roomId: string | null; children: ReactNode }) {
   const visible = useMuseum((s) => {
     const current = WORLD.rooms.find((r) => r.def.id === s.currentRoomId);
-    return !current || current.def.id === roomId || !THEMES[current.def.theme].isolated;
+    return !current || !s.insideRoom || current.def.id === roomId || !THEMES[current.def.theme].isolated;
   });
   return <group visible={visible}>{children}</group>;
 }

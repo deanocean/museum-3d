@@ -59,7 +59,7 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
   },
   night: {
     Component: NightTheme,
-    spot: { color: '#ffdcb4', intensity: 70, distance: 2.6, belowCeiling: 0.2, fixture: false },
+    spot: { color: '#ffdcb4', intensity: 48, distance: 2.8, belowCeiling: 0.05, fixture: false },
     label: 'dark',
     labels: false,
     environment: { zenith: '#6f88d8', horizon: '#33467d', ground: '#0a0f1e', intensity: 1.6 },

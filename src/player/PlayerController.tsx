@@ -307,6 +307,7 @@ export function PlayerController() {
     const bobY = Math.sin(bob.current) * 0.012 * speedNorm;
 
     if (room) s.setRoom(room.def.id);
+    if (s.insideRoom !== !!room) useMuseum.setState({ insideRoom: !!room });
 
     // Walking camera pose.
     const walkPos = camPos.current.set(pos.current[0], EYE_HEIGHT + bobY, pos.current[1]);

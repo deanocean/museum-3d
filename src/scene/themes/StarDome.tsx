@@ -6,8 +6,10 @@ import { useMuseum } from '../../state/store';
 const vertexShader = /* glsl */ `
   attribute vec3 skyDir;
   varying vec3 vDir;
+  varying float vBelow;
   void main() {
     vDir = normalize(skyDir);
+    vBelow = step(position.y, -0.001);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
@@ -23,6 +25,7 @@ const fragmentShader = /* glsl */ `
   uniform float uRimFade;
   uniform float uSpin;
   varying vec3 vDir;
+  varying float vBelow;
 
   float hash13(vec3 p) {
     p = fract(p * 0.1031);
@@ -66,13 +69,16 @@ const fragmentShader = /* glsl */ `
     if (h > density) return vec3(0.0);
     vec3 jitter = vec3(hash13(cell + seed + 1.7), hash13(cell + seed + 4.1), hash13(cell + seed + 9.3)) - 0.5;
     float d = length(local - jitter * 0.7);
-    float size = mix(0.05, 0.14, pow(hash13(cell + seed + 2.9), 6.0));
-    float core = smoothstep(size, 0.0, d);
-    float halo = smoothstep(size * 4.0, 0.0, d) * 0.18;
+    float size = mix(0.035, 0.11, pow(hash13(cell + seed + 2.9), 8.0));
+    float core = smoothstep(size, size * 0.2, d);
+    // Only the brightest few get a faint glow.
+    float halo = smoothstep(size * 3.0, 0.0, d) * 0.12 * step(0.09, size);
     float twinkle = 0.75 + 0.25 * sin(uTime * (1.0 + h * 5.0) + h * 40.0);
     float temp = hash13(cell + seed + 7.7);
     vec3 tint = mix(vec3(0.75, 0.85, 1.25), vec3(1.25, 1.0, 0.7), temp);
-    return tint * (core * 2.6 + halo) * twinkle;
+    // The brightest few in each layer shine twice as hard, so the eye has somewhere to go.
+    float bright = 1.0 + step(0.95, hash13(cell + seed + 5.3));
+    return tint * (core * 2.6 + halo) * twinkle * bright;
   }
 
   void main() {
@@ -92,29 +98,35 @@ const fragmentShader = /* glsl */ `
       sdir = normalize(vec3(c * dir.x - s * dir.z, dir.y, s * dir.x + c * dir.z));
     }
 
-    vec3 zenith = vec3(0.006, 0.010, 0.030);
-    vec3 horizon = vec3(0.030, 0.050, 0.120);
-    vec3 col = mix(horizon, zenith, pow(alt, 0.6));
+    vec3 zenith = vec3(0.0012, 0.002, 0.006);
+    vec3 horizon = vec3(0.016, 0.028, 0.072);
+    vec3 col = mix(horizon, zenith, pow(alt, 0.35));
 
     // Milky band across the dome.
     float band = exp(-pow(dot(sdir, normalize(vec3(0.35, 0.25, 1.0))) * 3.2, 2.0));
     float dust = fbm(sdir * 6.0);
-    col += vec3(0.05, 0.07, 0.13) * band * (0.5 + dust);
+    col += vec3(0.05, 0.065, 0.11) * band * (0.4 + dust);
+    // Dark dust lanes along the band.
+    col *= 1.0 - 0.3 * band * band * smoothstep(0.58, 0.74, fbm(sdir * 16.0 + 3.1));
 
     // Van Gogh strokes: bright banded eddies that only appear with uSwirl.
     if (uSwirl > 0.001) {
       float eddy = fbm(sdir * 3.5 + vec3(0.0, uTime * 0.03, 0.0));
       float strokes = 0.5 + 0.5 * sin(eddy * 38.0 + dot(sdir, vec3(4.0, 1.0, 3.0)));
-      vec3 swirlCol = mix(vec3(0.10, 0.20, 0.55), vec3(0.85, 0.80, 0.45), smoothstep(0.62, 0.95, strokes * eddy * 1.6));
-      col = mix(col, swirlCol * (0.25 + strokes * 0.35), uSwirl * 0.75);
+      vec3 swirlCol = mix(vec3(0.05, 0.10, 0.30), vec3(0.30, 0.42, 0.75), smoothstep(0.62, 0.95, strokes * eddy * 1.6));
+      col = mix(col, swirlCol * (0.15 + strokes * 0.15), uSwirl * 0.3);
     }
 
     col += stars(sdir, 60.0, 0.35, 0.0);
     col += stars(sdir, 140.0, 0.22, 17.0) * 0.7;
     col += stars(sdir, 320.0, 0.16, 41.0) * 0.45;
+    // A dense dust of faint stars, thickest in the band.
+    col += stars(sdir, 700.0, 0.10 + 0.25 * band, 73.0) * 0.3;
 
     // Fade toward the rim where the dome meets the walls.
     col *= mix(1.0, smoothstep(0.0, 0.12, alt) * 0.85 + 0.15, uRimFade);
+    // The mirrored lower half stands for distant water: a little darker than the sky.
+    col *= 1.0 - 0.45 * vBelow;
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }

@@ -16,6 +16,8 @@ interface MuseumState {
   /** Painting being viewed up close, with its info card open. */
   focusedPaintingId: string | null;
   currentRoomId: string | null;
+  /** False while the visitor is in a passage between rooms (currentRoomId keeps the last room). */
+  insideRoom: boolean;
   quality: Quality;
   muted: boolean;
   /** 'lock' = pointer lock (mouse look); 'drag' = fallback where the page may not lock the pointer. */
@@ -43,6 +45,7 @@ export const useMuseum = create<MuseumState>((set) => ({
   nearbyPaintingId: null,
   focusedPaintingId: null,
   currentRoomId: null,
+  insideRoom: true,
   quality: 'high',
   muted: false,
   lookMode: 'lock',

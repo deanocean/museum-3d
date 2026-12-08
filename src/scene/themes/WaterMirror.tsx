@@ -19,6 +19,7 @@ const shader = {
     tRipples: { value: null as THREE.Texture | null },
     uTime: { value: 0 },
     uClarity: { value: 0.45 },
+    uRipple: { value: 1 },
   },
   vertexShader: /* glsl */ `
     uniform mat4 textureMatrix;
@@ -40,6 +41,7 @@ const shader = {
     uniform sampler2D tRipples;
     uniform float uTime;
     uniform float uClarity;
+    uniform float uRipple;
     varying vec4 vUv;
     varying vec3 vWorld;
     #include <logdepthbuf_pars_fragment>
@@ -48,7 +50,7 @@ const shader = {
       vec2 p = vWorld.xz * 0.18;
       float r1 = texture2D(tRipples, p + vec2(uTime * 0.010, uTime * 0.006)).r;
       float r2 = texture2D(tRipples, p * 1.7 - vec2(uTime * 0.007, uTime * 0.011)).r;
-      vec2 offset = vec2(r1 - 0.5, r2 - 0.5) * 0.018;
+      vec2 offset = vec2(r1 - 0.5, r2 - 0.5) * 0.018 * uRipple;
       vec4 coord = vUv;
       coord.xy += offset * coord.w;
       vec3 refl = texture2DProj(tDiffuse, coord).rgb;
@@ -63,17 +65,20 @@ const shader = {
 /**
  * clarity: how much sky the water shows looking straight down (0.45 a pool at night, near 1 a black mirror).
  * tint: multiplies the reflection (linear); the default darkens and cools it like real water.
+ * ripple: strength of the gentle ripples in the reflection (0 = glass).
  */
 export function WaterMirror({
   geometry,
   resolutionScale = 0.75,
   clarity = 0.45,
   tint = '#c2cfee',
+  ripple = 1,
 }: {
   geometry: THREE.BufferGeometry;
   resolutionScale?: number;
   clarity?: number;
   tint?: string;
+  ripple?: number;
 }) {
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
@@ -92,6 +97,7 @@ export function WaterMirror({
   }, [geometry]);
   (mirror.material as THREE.ShaderMaterial).uniforms.uClarity.value = clarity;
   (mirror.material as THREE.ShaderMaterial).uniforms.color.value.set(tint);
+  (mirror.material as THREE.ShaderMaterial).uniforms.uRipple.value = ripple;
 
   useEffect(() => {
     mirror.getRenderTarget().setSize(Math.round(size.width * dpr * resolutionScale), Math.round(size.height * dpr * resolutionScale));

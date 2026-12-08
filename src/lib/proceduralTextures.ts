@@ -212,12 +212,15 @@ export function woodPlanks(base: string, seed = 21, planks = 6): { map: THREE.Te
   };
 }
 
+/** Punctuation that may not start a line (CJK line-breaking rules): it stays on the line before, slightly over width. */
+const NO_LINE_START = new Set(Array.from('，。、；：？！」』）》〉,.;:?!)'));
+
 /** Wraps text for a canvas context into lines no wider than maxWidth. Splits CJK per character. */
 export function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const lines: string[] = [];
   let line = '';
   for (const ch of Array.from(text)) {
-    if (ctx.measureText(line + ch).width > maxWidth && line) {
+    if (ctx.measureText(line + ch).width > maxWidth && line && !NO_LINE_START.has(ch)) {
       lines.push(line);
       line = ch.trim() ? ch : '';
     } else {
