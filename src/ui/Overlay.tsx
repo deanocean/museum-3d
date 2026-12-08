@@ -17,6 +17,7 @@ export function Overlay() {
   return (
     <div className="overlay">
       <div className={veil ? 'world-veil on' : 'world-veil'} />
+      <div id="screen-dim" className="screen-dim" />
       {!started && <StartScreen />}
       {started && !walking && !focused && (resuming ? <ResumeHint /> : <PauseScreen />)}
       {started && walking && !focused && <WalkingHud />}

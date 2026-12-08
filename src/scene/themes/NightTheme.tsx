@@ -6,6 +6,7 @@ import { useMuseum } from '../../state/store';
 import { WORLD } from '../../world/world';
 import { constellationObjects } from './constellations';
 import { PaintingSupports, supportStyle } from './PaintingSupports';
+import { setScreenDim } from '../../ui/screenDim';
 import { veilFragment, veilVertex } from '../ThresholdVeil';
 import { StarDome } from './StarDome';
 import type { ThemeProps } from './types';
@@ -99,7 +100,7 @@ export function NightTheme({ room }: ThemeProps) {
       <PaintingSupports spots={supports} style={support} />
 
       {def.doorways.map((door, i) => (
-        <LightDoor key={i} wall={room.walls[door.wall]} offset={door.offset} width={door.width} height={door.height} />
+        <LightDoor key={i} roomId={def.id} wall={room.walls[door.wall]} offset={door.offset} width={door.width} height={door.height} />
       ))}
     </group>
   );
@@ -143,7 +144,7 @@ function Sky({ swirlPaintingId }: { swirlPaintingId?: string }) {
  * of the frame darkens into the starred dark of the passage veil beyond, so
  * stepping through is one continuous fall into night.
  */
-function LightDoor({ wall, offset, width, height }: { wall: Wall; offset: number; width: number; height: number }) {
+function LightDoor({ roomId, wall, offset, width, height }: { roomId: string; wall: Wall; offset: number; width: number; height: number }) {
   const materials = useMemo(
     () => ({
       line: new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe2b8').multiplyScalar(1.4), toneMapped: false }),
@@ -165,6 +166,7 @@ function LightDoor({ wall, offset, width, height }: { wall: Wall; offset: number
     [width, height],
   );
   const pane = useRef<THREE.Mesh>(null);
+  const dim = useRef(0);
   const centre = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera }, delta) => {
     const u = materials.dark.uniforms;
@@ -176,6 +178,18 @@ function LightDoor({ wall, offset, width, height }: { wall: Wall; offset: number
     const k = THREE.MathUtils.clamp((5 - d) / 4.2, 0, 1);
     u.uAlpha.value = k * k * (3 - 2 * k);
     pane.current.visible = u.uAlpha.value > 0.002;
+    // Walking out, the whole screen goes to black just before the threshold,
+    // so the world changes unseen; past it, the black lifts slowly onto the
+    // star veil of the passage.
+    const s = useMuseum.getState();
+    const inHall = s.insideRoom && s.currentRoomId === roomId;
+    if (inHall) {
+      const t = THREE.MathUtils.clamp((2.2 - d) / 1.8, 0, 1);
+      dim.current = t * t * (3 - 2 * t);
+    } else if (dim.current > 0) {
+      dim.current = Math.max(0, dim.current - delta / 1.1);
+    } else return;
+    setScreenDim(dim.current);
   });
   useEffect(() => () => Object.values(materials).forEach((m) => m.dispose()), [materials]);
   const [x, z] = pointOnWall(wall, offset, 0.01);
