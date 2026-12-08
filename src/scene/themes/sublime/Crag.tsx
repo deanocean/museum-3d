@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { Vec2 } from '../../../content/types';
 import { scannedMaterial } from '../../../lib/scannedMaterial';
+import { meltIntoCloud } from './lowFog';
 import { fbm2, noise2, rng, signedDistance } from './terrain';
 
 /** Grid spacing of the rock, metres. */
@@ -131,7 +132,7 @@ export function Crag({ outline, keepClear }: { outline: readonly Vec2[]; keepCle
       if (signedDistance(p, outline) < 0.25) continue;
       if (keepClear.some(([cx, cz]) => Math.hypot(p[0] - cx, p[1] - cz) < 4.2)) continue;
       if (p[1] > -1.5 && Math.abs(p[0]) < 2.2) continue; // the doorway
-      const s = 0.25 + random() ** 2 * 0.9;
+      const s = 0.18 + random() ** 2 * 0.55;
       const geo = new THREE.IcosahedronGeometry(1, 3);
       const pos = geo.attributes.position as THREE.BufferAttribute;
       const seed = random() * 100;
@@ -144,7 +145,7 @@ export function Crag({ outline, keepClear }: { outline: readonly Vec2[]; keepCle
         pos.setXYZ(v, vx * r, Math.max(vy * r, -0.4), vz * r);
       }
       geo.computeVertexNormals();
-      out.push({ pos: [p[0], -0.15 - s * 0.25, p[1]], scale: [s * (1 + random() * 0.6), s * (0.5 + random() * 0.5), s], rot: random() * Math.PI * 2, g: geo });
+      out.push({ pos: [p[0], -0.1, p[1]], scale: [s * (0.8 + random() * 0.5), s * (0.9 + random() * 0.8), s * (0.7 + random() * 0.4)], rot: random() * Math.PI * 2, g: geo });
     }
     return out;
   }, [outline, keepClear]);
@@ -153,7 +154,7 @@ export function Crag({ outline, keepClear }: { outline: readonly Vec2[]; keepCle
   const material = useMemo(() => {
     const m = scannedMaterial('rock_face', { uvTile: 1, useColorMap: false, normalScale: 1.4 }, { roughness: 0.95 });
     m.vertexColors = true;
-    return m;
+    return meltIntoCloud(m, 3.5);
   }, []);
   const stone = useMemo(() => scannedMaterial('rock_boulder_dry', { uvTile: 1, color: '#9a958c', normalScale: 1.2 }, { color: '#6c675f', roughness: 0.92, flatShading: true }), []);
   useEffect(

@@ -96,7 +96,7 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
   sublime: {
     Component: SublimeTheme,
     // Open daylight (or storm-dark): a soft, warm key keeps each work readable against the sky.
-    spot: { color: '#fff0dc', intensity: 26, distance: 3.4, belowCeiling: 7.5, fixture: false },
+    spot: { color: '#fff0dc', intensity: 18, distance: 4.5, belowCeiling: 6.5, fixture: false },
     label: 'dark',
     labels: false,
     environment: { zenith: '#a9b6c8', horizon: '#d8c7ad', ground: '#4a4540', intensity: 0.6 },

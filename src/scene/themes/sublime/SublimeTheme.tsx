@@ -10,6 +10,8 @@ import type { ThemeProps } from '../types';
 import { CloudSea, Mist } from './CloudSea';
 import { Crag } from './Crag';
 import { Peaks } from './Peaks';
+import { Pinnacles } from './Pinnacles';
+import { updateLowFog } from './lowFog';
 import { Sky } from './Sky';
 import { settleWeather, stepWeather, SUMMIT_VEIL, WEATHER } from './weather';
 
@@ -59,6 +61,7 @@ export function SublimeTheme({ room }: ThemeProps) {
       if (b.t > 0.5) (b.t = -1), (WEATHER.flash = 0);
     }
     if (inside) ambience.setGale(WEATHER.storm);
+    updateLowFog();
 
     if (sun.current) {
       sun.current.position.copy(WEATHER.sunDir).multiplyScalar(40).add(target.position);
@@ -79,6 +82,7 @@ export function SublimeTheme({ room }: ThemeProps) {
       <Mist />
       <Mist height={3.4} strength={0.22} />
       <Peaks />
+      <Pinnacles outline={def.polygon} />
       <Crag outline={def.polygon} keepClear={keepClear} />
       <primitive object={target} position={[0, 0, -18]} />
       <directionalLight ref={sun} target={target} />

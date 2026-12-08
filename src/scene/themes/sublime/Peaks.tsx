@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { SEA_LEVEL } from './CloudSea';
+import { meltIntoCloud } from './lowFog';
 import { fbm2, noise2 } from './terrain';
 
 /** Ring of mountains round the ridge, local plan: centre, inner and outer radius, metres. */
@@ -39,8 +40,8 @@ function amplitude(az: number) {
  */
 export function Peaks() {
   const geometry = useMemo(() => {
-    const SEG_A = 360;
-    const SEG_R = 56;
+    const SEG_A = 540;
+    const SEG_R = 80;
     const positions = new Float32Array((SEG_A + 1) * (SEG_R + 1) * 3);
     const colors = new Float32Array(positions.length);
     const rock = new THREE.Color('#58606a');
@@ -77,7 +78,7 @@ export function Peaks() {
     g.computeVertexNormals();
     return g;
   }, []);
-  const material = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), []);
+  const material = useMemo(() => meltIntoCloud(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), 5), []);
   useEffect(() => () => (material.dispose(), geometry.dispose()), [material, geometry]);
   return <mesh geometry={geometry} material={material} userData={{ bake: 'skip' }} />;
 }
