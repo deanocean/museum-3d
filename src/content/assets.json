@@ -1,11 +1,103 @@
 {
-  "$comment": "CC0 assets fetched by scripts/fetch-assets.mjs in GitHub Actions. Poly Haven ids; see scripts/catalog/ for what exists. sizeM = the real-world size one texture repeat covers.",
+  "$comment": "CC0 assets fetched by scripts/fetch-assets.mjs in GitHub Actions. Poly Haven ids; see scripts/catalog/ for what exists. sizeM = the real-world size one texture repeat covers. models: Poly Haven model ids, stored as public/models/<id>.gltf.json.",
   "textures": [
-    { "id": "marble_01", "res": "2k", "sizeM": 1.5, "use": "lobby floor" },
-    { "id": "white_plaster_02", "res": "2k", "sizeM": 1.0, "use": "walls (tinted per room)" },
-    { "id": "slate_floor", "res": "2k", "sizeM": 2.29, "use": "night hall floor" },
-    { "id": "oak_veneer_01", "res": "2k", "sizeM": 1.83, "use": "benches" },
-    { "id": "european_walnut_veneer_04", "res": "2k", "sizeM": 1.0, "use": "doors, dark frames" },
-    { "id": "velour_velvet", "res": "1k", "sizeM": 0.28, "use": "fabric bays behind paintings" }
+    {
+      "id": "marble_01",
+      "res": "2k",
+      "sizeM": 1.5,
+      "use": "lobby floor"
+    },
+    {
+      "id": "white_plaster_02",
+      "res": "2k",
+      "sizeM": 1.0,
+      "use": "walls (tinted per room)"
+    },
+    {
+      "id": "slate_floor",
+      "res": "2k",
+      "sizeM": 2.29,
+      "use": "night hall floor"
+    },
+    {
+      "id": "oak_veneer_01",
+      "res": "2k",
+      "sizeM": 1.83,
+      "use": "benches"
+    },
+    {
+      "id": "european_walnut_veneer_04",
+      "res": "2k",
+      "sizeM": 1.0,
+      "use": "doors, dark frames"
+    },
+    {
+      "id": "velour_velvet",
+      "res": "1k",
+      "sizeM": 0.28,
+      "use": "fabric bays behind paintings"
+    },
+    {
+      "id": "floor_tiles_06",
+      "res": "2k",
+      "sizeM": 3.0,
+      "use": "figurative: front hall checkered marble"
+    },
+    {
+      "id": "painted_plaster_wall",
+      "res": "2k",
+      "sizeM": 2.0,
+      "use": "figurative: kitchen walls"
+    },
+    {
+      "id": "patterned_terracotta_tiling",
+      "res": "2k",
+      "sizeM": 2.15,
+      "use": "figurative: kitchen floor"
+    },
+    {
+      "id": "medieval_wood",
+      "res": "2k",
+      "sizeM": 2.0,
+      "use": "figurative: table, shutters, window frames"
+    },
+    {
+      "id": "dark_wood",
+      "res": "1k",
+      "sizeM": 2.0,
+      "use": "figurative: ebony frame doors"
+    }
+  ],
+  "models": [
+    {
+      "id": "wicker_basket_01",
+      "res": "1k",
+      "use": "milkmaid: bread basket on the table"
+    },
+    {
+      "id": "wicker_basket_02",
+      "res": "1k",
+      "use": "milkmaid: basket hanging on the wall"
+    },
+    {
+      "id": "jug_01",
+      "res": "1k",
+      "use": "milkmaid: earthenware jug"
+    },
+    {
+      "id": "wooden_bowl_01",
+      "res": "1k",
+      "use": "milkmaid: bowl the milk is poured into"
+    },
+    {
+      "id": "wooden_bucket_02",
+      "res": "1k",
+      "use": "milkmaid: pail by the wall"
+    },
+    {
+      "id": "ceramic_vase_03",
+      "res": "1k",
+      "use": "milkmaid: blue jug on the table (tinted)"
+    }
   ]
 }
