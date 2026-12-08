@@ -45,6 +45,7 @@ jobs:
             echo "No changes."
           else
             git commit -m "chore: fetch assets"
-            git pull --rebase origin main
-            git push
+            # Back onto the branch this run was started from (main, or a work branch).
+            git pull --rebase origin "$GITHUB_REF_NAME"
+            git push origin "HEAD:$GITHUB_REF_NAME"
           fi
