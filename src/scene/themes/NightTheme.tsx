@@ -5,7 +5,7 @@ import { pointOnWall, type Wall } from '../../lib/geometry';
 import { useMuseum } from '../../state/store';
 import { WORLD } from '../../world/world';
 import { constellationObjects } from './constellations';
-import { LightPillar } from './LightPillar';
+import { PaintingSupports, supportStyle } from './PaintingSupports';
 import { StarDome } from './StarDome';
 import type { ThemeProps } from './types';
 import { WaterMirror } from './WaterMirror';
@@ -15,10 +15,10 @@ const SKY_RADIUS = 60;
 /** The cut in the water south of the gate, sized to clear the passage and the lobby. */
 const CUT_HALF_WIDTH = 11;
 const CUT_DEPTH = 22;
-/** A crescent moon low in the west, over Two Men Contemplating the Moon. */
+/** A crescent moon in the south-west, over the open stretch of water between the works. */
 const MOON_WORLD = (() => {
-  const az = (262 * Math.PI) / 180;
-  const alt = (12 * Math.PI) / 180;
+  const az = (224 * Math.PI) / 180;
+  const alt = (26 * Math.PI) / 180;
   return new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt));
 })();
 const UP = new THREE.Vector3(0, 1, 0);
@@ -26,8 +26,6 @@ const UP = new THREE.Vector3(0, 1, 0);
 const SKY_LINES_LAYER = 1;
 /** Radians per second the sky turns. */
 const SKY_SPIN = 0.004;
-/** How far behind the picture plane each light pillar stands. */
-const STAND_BEHIND = 0.06;
 
 /**
  * Gallery I, the night hall: no walls, no roof, nothing built. The visitor
@@ -62,16 +60,16 @@ export function NightTheme({ room }: ThemeProps) {
   useEffect(() => () => (water.whole.dispose(), water.cut.dispose()), [water]);
   const waterGeometry = inside ? water.whole : water.cut;
   // Each work rests on a column of light rising out of the water.
-  const pillars = useMemo(
+  const supports = useMemo(
     () =>
       def.paintings.map((spot) => {
         const placed = WORLD.paintings.find((p) => p.roomId === def.id && p.painting.id === spot.paintingId)!;
-        const [x, z] = pointOnWall(room.walls[spot.wall], spot.offset, -STAND_BEHIND);
-        // Up to the bottom of the frame.
-        return { x, z, height: placed.position[1] - placed.heightM / 2 - 0.1 };
+        // Frame included: the band is about 0.1 m each side.
+        return { wall: room.walls[spot.wall], offset: spot.offset, centreY: placed.position[1], width: placed.widthM + 0.2, height: placed.heightM + 0.2 };
       }),
     [def, room.walls],
   );
+  const support = useMemo(supportStyle, []);
   const blackWater = useMemo(() => new THREE.MeshStandardMaterial({ color: '#02040a', roughness: 0.1, metalness: 0.9 }), []);
   useEffect(() => () => blackWater.dispose(), [blackWater]);
 
@@ -81,9 +79,7 @@ export function NightTheme({ room }: ThemeProps) {
       <group rotation-x={-Math.PI / 2}>
         {quality === 'high' ? <WaterMirror geometry={waterGeometry} clarity={0.2} tint="#b9c3e2" ripple={0.06} wake moon={MOON_WORLD} /> : <mesh geometry={waterGeometry} material={blackWater} />}
       </group>
-      {pillars.map((p, i) => (
-        <LightPillar key={i} position={[p.x, p.z]} height={p.height} seed={i * 0.37} />
-      ))}
+      <PaintingSupports spots={supports} style={support} />
 
       {def.doorways.map((door, i) => (
         <LightDoor key={i} wall={room.walls[door.wall]} offset={door.offset} width={door.width} height={door.height} />
@@ -102,7 +98,6 @@ function Sky({ swirlPaintingId }: { swirlPaintingId?: string }) {
   const camera = useThree((s) => s.camera);
   useEffect(() => {
     objects.lines.layers.set(SKY_LINES_LAYER);
-    objects.names.traverse((o) => o.layers.set(SKY_LINES_LAYER));
     camera.layers.enable(SKY_LINES_LAYER);
   }, [objects, camera]);
   const group = useRef<THREE.Group>(null);
@@ -121,7 +116,6 @@ function Sky({ swirlPaintingId }: { swirlPaintingId?: string }) {
       <StarDome radius={SKY_RADIUS} baseY={0} swirlPaintingId={swirlPaintingId} rimFade={false} below moon={moonLocal} meteors />
       <primitive object={objects.lines} />
       <primitive object={objects.stars} />
-      <primitive object={objects.names} />
     </group>
   );
 }

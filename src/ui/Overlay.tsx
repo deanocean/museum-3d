@@ -12,9 +12,11 @@ export function Overlay() {
   const walking = useMuseum((s) => s.walking);
   const focused = useMuseum((s) => s.focusedPaintingId);
   const resuming = useMuseum((s) => s.resuming);
+  const veil = useMuseum((s) => s.veil);
 
   return (
     <div className="overlay">
+      <div className={veil ? 'world-veil on' : 'world-veil'} />
       {!started && <StartScreen />}
       {started && !walking && !focused && (resuming ? <ResumeHint /> : <PauseScreen />)}
       {started && walking && !focused && <WalkingHud />}

@@ -18,6 +18,13 @@ interface MuseumState {
   currentRoomId: string | null;
   /** False while the visitor is in a passage between rooms (currentRoomId keeps the last room). */
   insideRoom: boolean;
+  /**
+   * The isolated room whose world is on screen (others hidden), or null for
+   * all rooms. Lags the visitor's position by a short fade, see WorldTransition.
+   */
+  isolatedShown: string | null;
+  /** A soft fade to dark covering the moment the visible world changes. */
+  veil: boolean;
   quality: Quality;
   muted: boolean;
   /** 'lock' = pointer lock (mouse look); 'drag' = fallback where the page may not lock the pointer. */
@@ -46,6 +53,8 @@ export const useMuseum = create<MuseumState>((set) => ({
   focusedPaintingId: null,
   currentRoomId: null,
   insideRoom: true,
+  isolatedShown: null,
+  veil: false,
   quality: 'high',
   muted: false,
   lookMode: 'lock',

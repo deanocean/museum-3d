@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useMuseum } from '../state/store';
 import { WORLD } from '../world/world';
 import { Atmosphere } from './Atmosphere';
@@ -39,6 +39,7 @@ export function Museum() {
           </RoomVisibility>
         );
       })}
+      <WorldTransition />
       <PaintingLights />
       <Atmosphere />
     </>
@@ -51,9 +52,51 @@ export function Museum() {
  * passage everything shows again, so the way back is there.
  */
 function RoomVisibility({ roomId, children }: { roomId: string | null; children: ReactNode }) {
-  const visible = useMuseum((s) => {
-    const current = WORLD.rooms.find((r) => r.def.id === s.currentRoomId);
-    return !current || !s.insideRoom || current.def.id === roomId || !THEMES[current.def.theme].isolated;
-  });
+  // An isolated room shows only while the visitor is in it; from outside, a veil stands in for it.
+  const isolated = roomId !== null && !!THEMES[WORLD.rooms.find((r) => r.def.id === roomId)!.def.theme].isolated;
+  const visible = useMuseum((s) => (isolated ? s.isolatedShown === roomId : s.isolatedShown === null || s.isolatedShown === roomId));
   return <group visible={visible}>{children}</group>;
+}
+
+/** How long the fade to dark takes before the world changes behind it, and the fade back, ms. */
+const VEIL_IN = 380;
+const VEIL_OUT = 700;
+
+/**
+ * Swaps which rooms are on screen when the visitor enters or leaves an
+ * isolated room, behind a short fade to dark so the world never pops.
+ */
+function WorldTransition() {
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const target = (s: ReturnType<typeof useMuseum.getState>) => {
+      const current = WORLD.rooms.find((r) => r.def.id === s.currentRoomId);
+      return current && s.insideRoom && THEMES[current.def.theme].isolated ? current.def.id : null;
+    };
+    const check = () => {
+      const s = useMuseum.getState();
+      if (timer || target(s) === s.isolatedShown) return;
+      // First start: no fade, just show the right world.
+      if (!s.started) return useMuseum.setState({ isolatedShown: target(s) });
+      // Set the timer before the store changes: the change runs check() again at once.
+      timer = setTimeout(() => {
+        useMuseum.setState({ isolatedShown: target(useMuseum.getState()) });
+        timer = setTimeout(() => {
+          useMuseum.setState({ veil: false });
+          timer = setTimeout(() => {
+            timer = null;
+            check();
+          }, VEIL_OUT);
+        }, 60);
+      }, VEIL_IN);
+      useMuseum.setState({ veil: true });
+    };
+    check();
+    const unsubscribe = useMuseum.subscribe(check);
+    return () => {
+      unsubscribe();
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
+  return null;
 }
