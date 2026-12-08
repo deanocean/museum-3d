@@ -36,7 +36,7 @@ export const milkmaidWorld: PaintingWorldDef = {
     // The table under its green cloth, set at an angle, cloth to the floor.
     { kind: 'box', center: tableCenter, size: [TABLE.width, TABLE.height, TABLE.depth], yaw: TABLE_YAW, skin: 'paint' },
     // On the table: the bread basket, the earthenware bowl, the stoneware jug, the rolls.
-    { kind: 'cylinder', base: [-0.16, 0.75, -1.9], radius: 0.16, height: 0.15, skin: 'paint', occludes: false },
+    { kind: 'cylinder', base: [-0.16, 0.75, -1.9], radius: 0.16, height: 0.1, skin: 'paint', occludes: false },
     { kind: 'cylinder', base: [0.03, 0.75, -2.78], radius: 0.13, height: 0.09, skin: 'paint', occludes: false },
     { kind: 'cylinder', base: [-0.2, 0.75, -2.85], radius: 0.06, height: 0.17, skin: 'paint', occludes: false },
     { kind: 'box', center: [0.23, 0.79, -2.3], size: [0.2, 0.08, 0.18], yaw: TABLE_YAW, skin: 'paint', occludes: false },

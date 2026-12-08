@@ -33,7 +33,7 @@ const HOURS: Record<string, { label: string; elevation: number; swing: number; c
 /** Radius of the marble floor; beyond it is only dark. */
 const FLOOR_RADIUS = 26;
 /** Fraction of the mirrored windows under the floor that shows through its polish. */
-const FLOOR_OPACITY = 0.87;
+const FLOOR_OPACITY = 0.8;
 
 interface WindowSpot {
   spot: PaintingPlacement;
@@ -136,7 +136,7 @@ const MARBLE = /* glsl */ `
     float vein = abs(sin((q.x * 0.8 + q.y * 0.45) * 2.0 + mfbm(q * 1.3) * 6.0));
     vein = 1.0 - smoothstep(0.0, 0.08, vein);
     float cloud = mfbm(q * 0.7);
-    vec3 white = vec3(0.78, 0.75, 0.69) * (0.92 + 0.1 * cloud) - vein * vec3(0.16, 0.16, 0.15);
+    vec3 white = vec3(0.6, 0.575, 0.53) * (0.92 + 0.1 * cloud) - vein * vec3(0.16, 0.16, 0.15);
     vec3 dark = vec3(0.018, 0.017, 0.016) * (0.8 + 0.5 * cloud) + vein * vec3(0.05, 0.05, 0.048);
     return mix(white, dark, black) * mix(0.55, 1.0, grout);
   }
@@ -195,7 +195,16 @@ function HangingWindow({ w }: { w: WindowSpot }) {
   const mats = useMemo(
     () => ({
       picture: new THREE.MeshBasicMaterial({ fog: false }),
-      rim: new THREE.MeshBasicMaterial({ color: w.color.clone().multiplyScalar(2.4), toneMapped: false, fog: false }),
+      rim: new THREE.MeshBasicMaterial({ color: w.color.clone().multiplyScalar(1.6), toneMapped: false, fog: false }),
+      lacquer: new THREE.MeshBasicMaterial({ color: '#0a0908', fog: false }),
+      // Under the floor the reflection sinks into the dark within a metre or so.
+      sink: new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: { uHeight: { value: w.height }, uBottom: { value: w.centre.y - w.height / 2 } },
+        vertexShader: 'varying float vDown; uniform float uHeight; uniform float uBottom; void main(){ vDown = uBottom + uv.y * uHeight; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+        fragmentShader: 'varying float vDown; void main(){ gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0 - exp(-max(vDown, 0.0) * 1.4)); }',
+      }),
       halo: new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
@@ -223,6 +232,23 @@ function HangingWindow({ w }: { w: WindowSpot }) {
   useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
 
   const t = 0.01;
+  // A deep reveal of black lacquer: the picture sits back in the wall of dark, like a window.
+  const REVEAL = 0.18;
+  const LIP = 0.06;
+  const reveal = (
+    <>
+      {[
+        [0, w.height / 2 + LIP / 2, w.width + LIP * 2, LIP],
+        [0, -w.height / 2 - LIP / 2, w.width + LIP * 2, LIP],
+        [-w.width / 2 - LIP / 2, 0, LIP, w.height],
+        [w.width / 2 + LIP / 2, 0, LIP, w.height],
+      ].map(([x, y, sx, sy], i) => (
+        <mesh key={i} material={mats.lacquer} position={[x, y, REVEAL / 2]}>
+          <boxGeometry args={[sx, sy, REVEAL]} />
+        </mesh>
+      ))}
+    </>
+  );
   const frame = (
     <>
       {[
@@ -254,11 +280,15 @@ function HangingWindow({ w }: { w: WindowSpot }) {
         </mesh>
         {picture(false)}
         {frame}
+        {reveal}
       </group>
-      {/* Its reflection in the polished floor: the same window, upside down under it. */}
+      {/* Its reflection in the polished floor: the same window, upside down under it, fading with depth. */}
       <group position={[w.centre.x, -w.centre.y, w.centre.z]} rotation-y={w.wall.facingAngle} scale-y={-1}>
         {picture(true)}
-        {frame}
+        {reveal}
+        <mesh material={mats.sink} position-z={0.004}>
+          <planeGeometry args={[w.width, w.height]} />
+        </mesh>
       </group>
     </>
   );
@@ -513,7 +543,7 @@ function InvertedSky() {
             clouds = smoothstep(0.45, 0.85, clouds);
             vec3 sky = mix(vec3(0.05, 0.08, 0.14), vec3(0.2, 0.2, 0.21), clouds);
             float fade = 1.0 - smoothstep(0.15, 0.5, length(vUv - 0.5));
-            gl_FragColor = vec4(sky * fade * 0.5, fade);
+            gl_FragColor = vec4(sky * fade * 0.25, fade);
             #include <colorspace_fragment>
           }
         `,

@@ -52,18 +52,35 @@ export function ReturnAperture({ world }: { world: PlacedWorld }) {
     [target, mats],
   );
 
-  // On entering, draw what the opening shows: the hall seen from the painting's window.
+  // Draw what the opening shows, the hall seen from the painting's window:
+  // first soon after the visitor reaches the hall (so nothing has to compile
+  // at the moment of stepping in), then again on each entering.
+  const hallShown = useMuseum((s) => s.isolatedShown === portalForWorld(world.def.id)?.window.roomId);
   const drawn = useRef(false);
+  const predrawn = useRef(false);
+  useEffect(() => {
+    if (!hallShown || predrawn.current) return;
+    const id = setTimeout(() => {
+      predrawn.current = true;
+      draw();
+    }, 1500);
+    return () => clearTimeout(id);
+  });
   useEffect(() => {
     if (!inside) {
       drawn.current = false;
       return;
     }
-    const portal = portalForWorld(world.def.id);
-    if (!portal || drawn.current) return;
+    if (drawn.current) return;
     drawn.current = true;
     // Wait a frame so the hall is visible again (it hides nothing, but its theme may lazily build).
-    requestAnimationFrame(() => {
+    requestAnimationFrame(draw);
+  }, [inside]);
+
+  function draw() {
+    const portal = portalForWorld(world.def.id);
+    if (!portal) return;
+    {
       const cam = new THREE.PerspectiveCamera(46, SIZE.w / SIZE.h, 0.05, 60);
       const [nx, nz] = portal.normal;
       cam.position.set(portal.centre[0] + nx * 0.4, VISITOR_EYE, portal.centre[2] + nz * 0.4);
@@ -75,8 +92,8 @@ export function ReturnAperture({ world }: { world: PlacedWorld }) {
       gl.render(scene, cam);
       gl.setRenderTarget(previous);
       gl.shadowMap.autoUpdate = shadows;
-    });
-  }, [inside, world, gl, scene, target]);
+    }
+  }
 
   useFrame((_, delta) => {
     mats.halo.uniforms.uTime.value += delta;

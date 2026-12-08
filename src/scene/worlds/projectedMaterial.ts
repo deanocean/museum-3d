@@ -94,7 +94,7 @@ const fragment = /* glsl */ `
   vec3 groundAndPencil(vec2 pu, float inFront) {
     vec2 w = planeCoords();
     float grain = noise(w * 60.0) * 0.6 + noise(w * 210.0) * 0.4;
-    vec3 ground = vec3(0.2, 0.165, 0.115) * (0.92 + 0.12 * grain);
+    vec3 ground = vec3(0.12, 0.1, 0.07) * (0.92 + 0.12 * grain);
     // The painting's colour bleeds out a little way past its edge, blurred hard so it does not streak.
     vec3 wash = texture(uWash, clamp(pu, 0.04, 0.96), 9.0).rgb;
     float out_ = inFront > 0.5 ? max(max(-pu.x, pu.x - 1.0), max(-pu.y, pu.y - 1.0)) : 3.0;
@@ -103,7 +103,7 @@ const fragment = /* glsl */ `
     float lum = dot(wash, vec3(0.3, 0.55, 0.15));
     float hatch = smoothstep(0.55, 0.95, sin((w.x + w.y) * 260.0 + noise(w * 7.0) * 3.0) * 0.5 + 0.5);
     float shade = (1.0 - smoothstep(0.05, 0.3, lum)) * washAmount;
-    float light = mix(0.16, 1.0, exp(-out_ * 2.2));
+    float light = mix(0.05, 1.0, exp(-out_ * 3.5));
     float line = pencil(w) * (0.7 + 0.3 * grain);
     // Pencil darkens the lit ground; in the dark it catches what light there is, like chalk.
     return col * light * (1.0 - 0.6 * line * light - 0.2 * hatch * shade) + vec3(0.05, 0.045, 0.035) * line * (1.0 - light);
@@ -125,7 +125,9 @@ const fragment = /* glsl */ `
     vec2 pu = clip.xy / clip.w * 0.5 + 0.5;
     float inFront = step(0.0, clip.w);
     vec2 border = min(pu, 1.0 - pu);
-    float inFrame = inFront * smoothstep(0.0, 0.003, min(border.x, border.y));
+    // Inside the world the painting's edge melts into the lay-in; through the window it stays crisp.
+    float soft = mix(0.003, 0.03, clamp((uReveal - 0.55) / 0.45, 0.0, 1.0));
+    float inFrame = inFront * smoothstep(0.0, soft, min(border.x, border.y));
     float seen = inFrame;
     if (uOccluded > 0.5) {
       float stored = texture(uDepth, pu).r;
@@ -134,7 +136,9 @@ const fragment = /* glsl */ `
       float bias = 0.02 + clip.w * (0.006 + 0.0025 / max(facing, 0.06));
       if (stored > 0.01) seen *= 1.0 - smoothstep(bias, bias * 2.0, clip.w - stored);
       // Seen only edge-on, the painting smears into streaks; let it settle into the lay-in there.
-      seen *= smoothstep(0.03, 0.09, facing);
+      // Measured against the visitor's view: a surface seen as obliquely as the painter saw it is fine.
+      float viewFacing = abs(dot(normalize(vNormalW), normalize(cameraPosition - vWorld)));
+      seen *= 1.0 - smoothstep(2.0, 4.0, viewFacing / max(facing, 0.005));
     }
     vec4 paint = texture(uMap, pu);
     if (uFigure > 0.5) {

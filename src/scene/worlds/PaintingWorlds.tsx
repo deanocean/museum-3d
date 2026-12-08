@@ -98,6 +98,21 @@ function PaintingWorld({ world }: { world: PlacedWorld }) {
     };
   }, [started, world, gl]);
 
+  // Compile the world's shaders for the screen now, while it is only seen
+  // through its window: otherwise the first frame inside stalls, or shows black.
+  const scene = useThree((st) => st.scene);
+  const camera = useThree((st) => st.camera);
+  useEffect(() => {
+    if (!built) return;
+    const id = requestAnimationFrame(() => {
+      const previous = gl.getRenderTarget();
+      gl.setRenderTarget(null);
+      gl.compile(scene, camera);
+      gl.setRenderTarget(previous);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [built, gl, scene, camera]);
+
   // Inside, the unpainted world draws itself in from the dark; outside it waits half-drawn.
   const inside = useMuseum((s) => s.paintingWorld === world.def.id);
   const reveal = useState({ value: WINDOW_REVEAL })[0];
