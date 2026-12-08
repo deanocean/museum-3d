@@ -1,3 +1,70 @@
 {
-  "textures": {}
+  "textures": {
+    "marble_01": {
+      "res": "2k",
+      "maps": [
+        "diff",
+        "nor_gl",
+        "rough",
+        "ao"
+      ],
+      "source": "https://polyhaven.com/a/marble_01",
+      "licence": "CC0"
+    },
+    "white_plaster_02": {
+      "res": "2k",
+      "maps": [
+        "diff",
+        "nor_gl",
+        "rough",
+        "ao"
+      ],
+      "source": "https://polyhaven.com/a/white_plaster_02",
+      "licence": "CC0"
+    },
+    "slate_floor": {
+      "res": "2k",
+      "maps": [
+        "diff",
+        "nor_gl",
+        "rough",
+        "ao"
+      ],
+      "source": "https://polyhaven.com/a/slate_floor",
+      "licence": "CC0"
+    },
+    "oak_veneer_01": {
+      "res": "2k",
+      "maps": [
+        "diff",
+        "nor_gl",
+        "rough",
+        "ao"
+      ],
+      "source": "https://polyhaven.com/a/oak_veneer_01",
+      "licence": "CC0"
+    },
+    "european_walnut_veneer_04": {
+      "res": "2k",
+      "maps": [
+        "diff",
+        "nor_gl",
+        "rough",
+        "ao"
+      ],
+      "source": "https://polyhaven.com/a/european_walnut_veneer_04",
+      "licence": "CC0"
+    },
+    "velour_velvet": {
+      "res": "1k",
+      "maps": [
+        "diff",
+        "nor_gl",
+        "rough",
+        "ao"
+      ],
+      "source": "https://polyhaven.com/a/velour_velvet",
+      "licence": "CC0"
+    }
+  }
 }
