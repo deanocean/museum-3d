@@ -7,7 +7,6 @@ import { PaintingLights } from './PaintingLights';
 import { Passage } from './Passage';
 import { RoomEnvironment } from './RoomEnvironment';
 import { THEMES } from './themes';
-import { PaintingWorlds } from './worlds/PaintingWorlds';
 
 /** Everything static in the world: rooms, passages and paintings, all driven by data. */
 export function Museum() {
@@ -43,7 +42,6 @@ export function Museum() {
         );
       })}
       {/* The paintings one can walk into, each a world of its own far from the museum. */}
-      <PaintingWorlds />
       <WorldTransition />
       <PaintingLights />
       <Atmosphere />

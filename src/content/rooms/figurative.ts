@@ -1,35 +1,96 @@
-import { regularPolygon } from '../../lib/geometry';
-import type { RoomDef } from '../types';
+import type { RoomDef, Vec2 } from '../types';
 
 /**
- * Gallery VI — the hall of forms (具象之間). The inside of a camera obscura:
- * no walls and no roof, only a black-and-white marble floor running out into
- * the dark, and five paintings hanging in it like windows of light. Each is
- * one hour of the same summer day in Delft, about 1660, from morning on the
- * left to evening on the right, and each throws its light across the floor.
- * The Milkmaid can be walked into (see src/content/worlds).
+ * Gallery VI — the hall of forms (具象之間). The front room (voorhuis) of a
+ * house in Delft, about 1660: black-and-white marble, white plaster, light
+ * from high windows on the street side. Three of its walls hold an ebony
+ * picture frame as large as a door; each frame is the edge of a painting,
+ * and the painting's room lies behind it, rebuilt in three dimensions:
  *
- * A ten-sided plan, apothem 9 m. Walls: 0 N … 5 S (gate to the lobby), clockwise.
- * The windows hang on the far arc: 8 (WNW), 9, 0 (N, facing the gate), 1, 2 (ENE).
+ *  - west, the kitchen of Vermeer's *Milkmaid* (built);
+ *  - north, de Hooch's courtyard (curtained for now);
+ *  - east, Vermeer's *Little Street* (curtained for now).
+ *
+ * Each original hangs beside its frame at true size, and a brass footprint
+ * in the floor marks where the painter stood.
+ *
+ * Local plan (metres, north is −z): the hall is x −4…4, z 1…9; the kitchen
+ * is x −6.8…−4.2, z 3…6.4, through a shared wall at x −4.2…−4. Walls, clockwise:
+ *   0 N hall (courtyard frame)   1 E hall (street frame)   2 S hall (gate)
+ *   3 W hall south of the kitchen (Milkmaid original)
+ *   4 S kitchen (window)   5 W kitchen (back wall)   6 N kitchen   7 W hall north of the kitchen
  */
+
+/** The kitchen's picture-frame door in the shared wall at x = −4.2…−4 (z range, height). */
+export const KITCHEN_DOOR = { z0: 4.0, z1: 5.8, height: 2.0 } as const;
+
+/** Where each painter stood, local [x, z], and which way they looked (yaw, 0 = −z). */
+export const FOOTPRINTS = {
+  milkmaid: { at: [-2.3, 4.9] as Vec2, yaw: Math.PI / 2 },
+  'delft-courtyard': { at: [0, 4.1] as Vec2, yaw: 0 },
+  'little-street': { at: [1.1, 5] as Vec2, yaw: -Math.PI / 2 },
+} as const;
+
+/** The kitchen table: centre, size and turn, shared by the theme (draws it) and the plan (walks round it). */
+export const KITCHEN_TABLE = { center: [-4.95, 5.72] as Vec2, width: 1.1, depth: 0.72, height: 0.74, yaw: 0.3 } as const;
+
+/** The carpet-covered table against the hall's north wall, left of the courtyard frame. */
+export const HALL_TABLE = { center: [-2.65, 1.52] as Vec2, width: 1.4, depth: 0.75, height: 0.76, yaw: 0 } as const;
+
+function rotatedRect(c: Vec2, w: number, d: number, yaw: number, pad: number): Vec2[] {
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  const hw = w / 2 + pad;
+  const hd = d / 2 + pad;
+  return ([
+    [-hw, -hd],
+    [hw, -hd],
+    [hw, hd],
+    [-hw, hd],
+  ] as Vec2[]).map(([x, z]) => [c[0] + x * cos + z * sin, c[1] - x * sin + z * cos] as Vec2);
+}
+
+const wallPiece = (z0: number, z1: number): Vec2[] => [
+  [-4.2, z0],
+  [-4.0, z0],
+  [-4.0, z1],
+  [-4.2, z1],
+];
+
 export const figurative: RoomDef = {
   id: 'figurative',
   name: { zh: '第六室　具象之間', en: 'Gallery VI · Hall of Forms' },
-  subtitle: { zh: '暗箱裡的一日', en: 'A Day in the Camera Obscura' },
+  subtitle: { zh: '台夫特的一間屋子', en: 'A House in Delft' },
   theme: 'figurative',
-  polygon: regularPolygon(10, 9),
+  polygon: [
+    [-4, 1],
+    [4, 1],
+    [4, 9],
+    [-4, 9],
+    [-4, 6.4],
+    [-6.8, 6.4],
+    [-6.8, 3],
+    [-4, 3],
+  ],
   wallHeight: 4.2,
-  doorways: [{ wall: 5, offset: 0, width: 2.6, height: 3.8 }],
+  doorways: [{ wall: 2, offset: 0, width: 2.6, height: 3.8 }],
   intro:
-    '光從小孔進來，世界便在牆上成形。這裡是一台暗箱，五扇畫是它的透鏡，全都望向 1660 年前後台夫特的同一個夏日：從清晨到黃昏。站到畫家站過的地方，再往前走，就會走進畫裡。',
+    '1660 年前後，台夫特一戶人家的前廳。三面牆上各有一個畫框，大得像門：框是畫的邊，框後就是畫裡的房間。原畫掛在旁邊，地上的銅腳印是畫家當年站的地方。',
   paintings: [
-    // Shown far above true size, as windows: each fills the view from a few steps away.
-    // centerHeight puts each horizon near eye level; The Milkmaid's exactly (its world depends on it).
-    { paintingId: 'view-of-delft', wall: 8, offset: 0, scale: 2.9, centerHeight: 1.75 },
-    { paintingId: 'little-street', wall: 9, offset: 0, scale: 4.95, centerHeight: 1.6 },
-    { paintingId: 'milkmaid', wall: 0, offset: 0, scale: 2.4 / 0.41, centerHeight: 1.5668, featured: true },
-    { paintingId: 'delft-courtyard', wall: 1, offset: 0, scale: 3.67, centerHeight: 1.6 },
-    { paintingId: 'windmill-wijk', wall: 2, offset: 0, scale: 3.27, centerHeight: 1.62 },
+    { paintingId: 'milkmaid', wall: 3, offset: 0.75, centerHeight: 1.5, featured: true },
+    { paintingId: 'delft-courtyard', wall: 0, offset: 1.85, centerHeight: 1.55 },
+    { paintingId: 'little-street', wall: 1, offset: 1.85, centerHeight: 1.55 },
+  ],
+  blocked: [
+    { kind: 'wall', outline: wallPiece(3, KITCHEN_DOOR.z0) },
+    { kind: 'wall', outline: wallPiece(KITCHEN_DOOR.z1, 6.4) },
+    { kind: 'furniture', outline: rotatedRect(KITCHEN_TABLE.center, KITCHEN_TABLE.width, KITCHEN_TABLE.depth, KITCHEN_TABLE.yaw, 0.12) },
+    { kind: 'furniture', outline: rotatedRect(HALL_TABLE.center, HALL_TABLE.width, HALL_TABLE.depth, HALL_TABLE.yaw, 0.1) },
+    // The Spanish chair beside it, and the kitchen stool.
+    { kind: 'furniture', outline: rotatedRect([-2.4, 2.47], 0.55, 0.5, 2.7, 0.05) },
+    { kind: 'furniture', outline: rotatedRect([-5.85, 6.05], 0.3, 0.25, 0, 0.05) },
+    // The foot warmer by the back wall.
+    { kind: 'furniture', outline: [[-6.8, 4.0], [-6.3, 4.0], [-6.3, 4.55], [-6.8, 4.55]] },
   ],
   frame: 'blackLacquer',
 };

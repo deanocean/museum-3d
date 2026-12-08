@@ -118,7 +118,7 @@ export interface RoomDef {
 
 export interface BlockedArea {
   /** What stands here; the theme draws it. */
-  kind: 'pool' | 'bench' | 'pedestal' | 'column';
+  kind: 'pool' | 'bench' | 'pedestal' | 'column' | 'wall' | 'furniture';
   /** Outline in the room's local coordinates. */
   outline: readonly Vec2[];
 }

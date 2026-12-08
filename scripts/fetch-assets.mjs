@@ -5,7 +5,8 @@
  * development sandbox cannot reach polyhaven.
  *
  *   node scripts/fetch-assets.mjs catalog   writes scripts/catalog/*.json (what exists, to choose ids from)
- *   node scripts/fetch-assets.mjs           downloads what src/content/assets.json lists into public/textures/<id>/
+ *   node scripts/fetch-assets.mjs           downloads what src/content/assets.json lists:
+ *                                           textures into public/textures/<id>/, models into public/models/<id>.gltf.json
  *
  * Each texture is stored as <map>.jpg at the listed resolution: diff (sRGB colour),
  * nor_gl (OpenGL normal), rough, ao. A manifest records the source and licence.
@@ -92,5 +93,54 @@ async function fetchTextures() {
   if (failed) process.exitCode = 1;
 }
 
+async function fetchModels() {
+  const { models = [] } = JSON.parse(await readFile('src/content/assets.json', 'utf8'));
+  const manifestPath = 'src/content/generated/asset-manifest.json';
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  manifest.models ??= {};
+  let failed = 0;
+  for (const { id, res = '1k' } of models) {
+    const out = path.join('public/models', `${id}.gltf.json`);
+    if (manifest.models[id]?.res === res && (await exists(out))) continue;
+    try {
+      const files = await (await politeFetch(`${API}/files/${id}`)).json();
+      const entry = files.gltf?.[res]?.gltf;
+      if (!entry) throw new Error(`no gltf at ${res}`);
+      const gltf = await (await politeFetch(entry.url)).json();
+      const dir = path.join('public/models', id);
+      await mkdir(dir, { recursive: true });
+      // The files the glTF names (its .bin and textures), keyed by the relative path it uses.
+      const include = entry.include ?? {};
+      for (const buffer of gltf.buffers ?? []) {
+        const inc = include[buffer.uri];
+        if (!inc) throw new Error(`missing ${buffer.uri}`);
+        const bin = Buffer.from(await (await politeFetch(inc.url)).arrayBuffer());
+        buffer.uri = `data:application/octet-stream;base64,${bin.toString('base64')}`;
+      }
+      for (const image of gltf.images ?? []) {
+        const inc = include[image.uri];
+        if (!inc) throw new Error(`missing ${image.uri}`);
+        const buf = Buffer.from(await (await politeFetch(inc.url)).arrayBuffer());
+        const name = path.basename(image.uri).replace(/\.[a-z]+$/i, '.jpg');
+        await sharp(buf).jpeg({ quality: 86, mozjpeg: true }).toFile(path.join(dir, name));
+        image.uri = `${id}/${name}`;
+        delete image.mimeType;
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      await writeFile(out, JSON.stringify(gltf));
+      manifest.models[id] = { res, source: `https://polyhaven.com/a/${id}`, licence: 'CC0' };
+      console.log(`model ${id}: ${(gltf.images ?? []).length} textures`);
+    } catch (e) {
+      failed++;
+      console.error(`model ${id}: ${e.message}`);
+    }
+  }
+  await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+  if (failed) process.exitCode = 1;
+}
+
 if (process.argv[2] === 'catalog') await catalog();
-else await fetchTextures();
+else {
+  await fetchTextures();
+  await fetchModels();
+}
