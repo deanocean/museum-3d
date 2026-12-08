@@ -5,7 +5,6 @@ import { pointOnWall, type Wall } from '../../lib/geometry';
 import { useMuseum } from '../../state/store';
 import { WORLD } from '../../world/world';
 import { constellationObjects } from './constellations';
-import { DepthPortal } from './DepthPortal';
 import { PaintingSupports, supportStyle } from './PaintingSupports';
 import { StarDome } from './StarDome';
 import type { ThemeProps } from './types';
@@ -153,8 +152,6 @@ function LightDoor({ wall, offset, width, height }: { wall: Wall; offset: number
   const t = 0.018;
   return (
     <group position={[x, 0, z]} rotation-y={wall.facingAngle} userData={{ bake: 'skip' }}>
-      {/* Through the frame: a deep tunnel of night, like the passage seen from the lobby. */}
-      <DepthPortal width={width} height={height} />
       <mesh position={[-width / 2, height / 2, 0]} material={materials.line}>
         <boxGeometry args={[t, height, t]} />
       </mesh>

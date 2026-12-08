@@ -76,8 +76,10 @@ function WorldTransition() {
     const check = () => {
       const s = useMuseum.getState();
       if (timer || target(s) === s.isolatedShown) return;
-      // First start: no fade, just show the right world.
-      if (!s.started) return useMuseum.setState({ isolatedShown: target(s) });
+      // First start: no fade, just show the right world. Leaving an isolated room
+      // needs none either: the visitor steps into the dark slices of the passage
+      // veil and walks out of them toward the light.
+      if (!s.started || target(s) === null) return useMuseum.setState({ isolatedShown: target(s) });
       // Set the timer before the store changes: the change runs check() again at once.
       timer = setTimeout(() => {
         useMuseum.setState({ isolatedShown: target(useMuseum.getState()) });

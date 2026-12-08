@@ -80,6 +80,11 @@ export function PlayerController() {
         const { exportBake } = await import('../scene/bake/exportBake');
         return exportBake(scene, bakeId);
       },
+      /** Where the visitor is, for scripts. */
+      where() {
+        const { currentRoomId, insideRoom, isolatedShown } = useMuseum.getState();
+        return { currentRoomId, insideRoom, isolatedShown, x: pos.current[0], z: pos.current[1] };
+      },
       focus(id: string, zoom = 1) {
         focus.current.zoom = zoom;
         focus.current.pan = { x: 0, y: 0 };
