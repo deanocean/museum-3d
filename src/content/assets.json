@@ -118,6 +118,11 @@
       "id": "wooden_candlestick",
       "res": "1k",
       "use": "candlestick on the hall table"
+    },
+    {
+      "id": "marble_bust_01",
+      "res": "2k",
+      "use": "lobby: marble bust in the niche on the south-west wall"
     }
   ]
 }

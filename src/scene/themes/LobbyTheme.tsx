@@ -17,7 +17,7 @@ import type { ThemeProps } from './types';
 
 const SKYLIGHT_RADIUS = 2.6;
 /** The coffered dome springs from just inside the cornice. */
-const DOME: DomeSpec = { radius: 7.3, rise: 4.4, oculus: SKYLIGHT_RADIUS, columns: 24 };
+const DOME: DomeSpec = { radius: 7.3, rise: 4.4, oculus: SKYLIGHT_RADIUS, columns: 16 };
 /** Dust motes drift in the sun shaft under the skylight. */
 const DUST_AREA = circle(0.4, 0.6, 1.6, 12);
 const DUST_HEIGHTS: [number, number] = [0.4, 9];

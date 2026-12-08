@@ -53,14 +53,14 @@ function cofferRings(spec: DomeSpec): { rings: number[]; top: number } {
   const phiTop = Math.acos(spec.oculus / spec.radius);
   const arc = (phi: number) => Math.hypot(spec.radius * Math.sin(phi), spec.rise * Math.cos(phi));
   const rings = [0.035];
-  // Coffers run nearly to the oculus, leaving only a narrow plain ring at its lip.
-  const limit = phiTop - 0.07;
+  // Three rings at most, then a calm plain band to the oculus: many small cells read as a busy pattern.
+  const limit = phiTop - 0.12;
   for (;;) {
     const phi = rings[rings.length - 1];
     const width = (spec.radius * Math.cos(phi) * 2 * Math.PI) / spec.columns;
     // Coffers a touch taller than wide read square from below.
     const next = phi + (width * 1.02) / arc(phi + 0.05);
-    if (next > limit) break;
+    if (next > limit || rings.length > 3) break;
     rings.push(next);
   }
   return { rings, top: rings[rings.length - 1] };
@@ -251,13 +251,6 @@ export function CofferedDome({ spec, y }: { spec: DomeSpec; y: number }) {
     },
     [parts, mats],
   );
-  const rosettes = useMemo(() => {
-    const mesh = new THREE.InstancedMesh(parts.rosette, mats.gilt, parts.rosettes.length);
-    parts.rosettes.forEach((m, i) => mesh.setMatrixAt(i, m));
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.computeBoundingSphere();
-    return mesh;
-  }, [parts, mats]);
 
   return (
     <group position-y={y}>
@@ -266,7 +259,6 @@ export function CofferedDome({ spec, y }: { spec: DomeSpec; y: number }) {
       <mesh geometry={parts.upper} material={mats.plasterBack} />
       <mesh geometry={parts.spring} material={mats.stone} />
       <mesh geometry={parts.lip} material={mats.stone} position-y={oculusHeight(spec)} />
-      <primitive object={rosettes} />
     </group>
   );
 }
