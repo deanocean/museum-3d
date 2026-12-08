@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import type { Vec2 } from '../../../content/types';
 import type { Wall } from '../../../lib/geometry';
-import { curtainWeave, leadedGlass } from './textures';
+import { curtainWeave, glassTint, leadCames, outsideView } from './textures';
 
 /**
  * Building blocks of the Delft house: wall faces with openings, deep
@@ -180,21 +180,51 @@ export function PictureFrameDoor({ o, ebony, ripple, gilt }: { o: Opening; ebony
  * and mullions, which throw their cross onto the floor in the sun, and glass
  * that glows with the daylight outside.
  */
-export function CrossWindow({ o, depth, oak, broken = false, brightness = 2.4 }: { o: Opening; depth: number; oak: THREE.Material; broken?: boolean; brightness?: number }) {
-  const glass = useMemo(() => {
-    const map = leadedGlass(broken).clone();
-    map.repeat.set(o.width / 0.55, (o.top - o.bottom) / 0.55);
-    map.needsUpdate = true;
-    return new THREE.MeshBasicMaterial({ map, color: new THREE.Color(brightness, brightness * 0.98, brightness * 0.9), alphaTest: 0.5, side: THREE.DoubleSide });
-  }, [o.width, o.top, o.bottom, broken, brightness]);
+export function CrossWindow({
+  o,
+  depth,
+  oak,
+  broken = false,
+  brightness = 2.4,
+  view = 'street',
+}: {
+  o: Opening;
+  depth: number;
+  oak: THREE.Material;
+  broken?: boolean;
+  brightness?: number;
+  /** What the window looks onto, painted on a plane a few metres outside. */
+  view?: 'street' | 'courtyard';
+}) {
+  const { glass, cames, outside } = useMemo(() => {
+    const rep = (t: THREE.Texture) => {
+      const c = t.clone();
+      c.repeat.set(o.width / 0.9, (o.top - o.bottom) / 0.9);
+      c.needsUpdate = true;
+      return c;
+    };
+    const b = brightness * 0.55;
+    return {
+      // Old glass: milky and seedy, so the world outside shows only as soft shapes.
+      glass: new THREE.MeshBasicMaterial({ map: rep(glassTint(broken)), color: new THREE.Color(b, b, b * 0.96), transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide }),
+      cames: new THREE.MeshBasicMaterial({ map: rep(leadCames(broken)), color: '#2a2622', alphaTest: 0.5, side: THREE.DoubleSide }),
+      outside: new THREE.MeshBasicMaterial({ map: outsideView(view), color: new THREE.Color(1.5, 1.48, 1.4) }),
+    };
+  }, [o.width, o.top, o.bottom, broken, brightness, view]);
   const h = o.top - o.bottom;
   const transom = o.bottom + h * 0.62;
   const t = 0.07;
   const z = -depth * 0.55;
   return (
     <group>
-      <mesh position={[o.offset, o.bottom + h / 2, z - 0.01]} material={glass}>
+      <mesh position={[o.offset, o.bottom + h / 2, z - 0.01]} material={glass} renderOrder={2}>
         <planeGeometry args={[o.width, h]} />
+      </mesh>
+      <mesh position={[o.offset, o.bottom + h / 2, z - 0.005]} material={cames}>
+        <planeGeometry args={[o.width, h]} />
+      </mesh>
+      <mesh position={[o.offset, o.bottom + h / 2 + 0.8, -depth - 3.5]} material={outside}>
+        <planeGeometry args={[9, 9]} />
       </mesh>
       {/* Frame, mullion and transom. */}
       {[
@@ -385,8 +415,9 @@ export function WindowGlow({ o, intensity, color = '#f3ecdf' }: { o: Opening; in
  */
 export function PaintingBehind({ id, o }: { id: string; o: Opening }) {
   const mat = useMemo(() => {
-    const map = new THREE.TextureLoader().load(`paintings/${id}.jpg`);
+    const map = new THREE.TextureLoader().load(`paintings/${id}@full.jpg`);
     map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
     return new THREE.MeshStandardMaterial({ map, roughness: 0.6, color: '#b8b0a0' });
   }, [id]);
   const h = o.top - o.bottom;

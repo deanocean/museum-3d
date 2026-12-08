@@ -78,7 +78,7 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     label: 'light',
     // Daylight bouncing off white plaster and marble: warm, soft, from above.
     environment: { zenith: '#f6eedd', horizon: '#e2d6bf', ground: '#7a6a52', intensity: 0.4 },
-    ambience: 'quiet',
+    ambience: 'delft',
     footsteps: 'stone',
     isolated: true,
     passage: { wall: '#d9d0bf', floor: '#2a2622', light: '#fff0d8' },

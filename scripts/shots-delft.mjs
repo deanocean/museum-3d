@@ -25,6 +25,8 @@ const VIEWS = [
   ['10-hall-back-to-gate', 0, 2.6, Math.PI, 0.1],
   ['11-original-milkmaid', -2.6, 7.7, Math.PI / 2, 0],
   ['12-ceiling', 0, 7.5, 0, 0.7],
+  ['13-hall-sw-corner', 2.5, 3.5, Math.PI * 0.75, 0.02],
+  ['14-hall-kast', -1.5, 3.5, -Math.PI / 2 - 0.5, 0.02],
 ];
 
 const { page, errors, close } = await openMuseum();

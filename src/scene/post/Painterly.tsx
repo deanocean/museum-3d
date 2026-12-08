@@ -40,9 +40,9 @@ void quadrant(vec2 uv, vec2 dir, float r, inout vec3 mean, inout float variance)
   vec3 sum = vec3(0.0);
   vec3 sum2 = vec3(0.0);
   float n = 0.0;
-  for (int j = 0; j <= 3; j++) {
-    for (int i = 0; i <= 3; i++) {
-      vec2 o = vec2(float(i), float(j)) * (r / 3.0) * dir;
+  for (int j = 0; j <= 4; j++) {
+    for (int i = 0; i <= 4; i++) {
+      vec2 o = vec2(float(i), float(j)) * (r / 4.0) * dir;
       vec3 c = texture2D(inputBuffer, uv + o * texelSize).rgb;
       // Compress highlights so the sun patches do not dominate the averages.
       c = c / (1.0 + c);
@@ -102,7 +102,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   float checker = step(0.5, fract((floor(q.x) + floor(q.y)) * 0.5));
   float thread = mix(warp, weft, checker);
   float grain = hash12(floor(px)) - 0.5;
-  col *= 1.0 + ((thread - 0.5) * 0.07 + grain * 0.03) * s;
+  col *= 1.0 + ((thread - 0.5) * 0.03 + grain * 0.025) * s;
 
   outputColor = vec4(max(col, vec3(0.0)), inputColor.a);
 }

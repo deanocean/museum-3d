@@ -296,3 +296,298 @@ export function curtainWeave(): THREE.CanvasTexture {
     false,
   );
 }
+
+/** Lead cames only: dark diagonal lines on transparent, drawn over the glass (same lattice as leadedGlass). */
+export function leadCames(broken = false): THREE.CanvasTexture {
+  return canvasTexture(`cames-${broken}`, 512, 512, (ctx) => {
+    ctx.clearRect(0, 0, 512, 512);
+    const n = 6;
+    const s = 512 / n;
+    ctx.strokeStyle = '#1c1a17';
+    ctx.lineWidth = 5;
+    for (let k = -n; k <= 2 * n; k++) {
+      ctx.beginPath();
+      ctx.moveTo(k * s, 0);
+      ctx.lineTo(k * s + 4 * s, 512);
+      ctx.moveTo(k * s, 0);
+      ctx.lineTo(k * s - 4 * s, 512);
+      ctx.stroke();
+    }
+    if (broken) {
+      // The broken pane: a jagged dark crack edge around a missing piece.
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(150, 330);
+      ctx.lineTo(190, 300);
+      ctx.lineTo(205, 360);
+      ctx.lineTo(176, 384);
+      ctx.closePath();
+      ctx.stroke();
+    }
+  });
+}
+
+/** Glass tint with the broken pane cleared (alpha 0 there, so the view outside shows sharp). */
+export function glassTint(broken = false): THREE.CanvasTexture {
+  return canvasTexture(`glass-${broken}`, 512, 512, (ctx) => {
+    const random = rng(broken ? 15 : 14);
+    ctx.fillStyle = 'rgba(236,238,222,1)';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let k = 0; k < 50; k++) {
+      const g = ctx.createRadialGradient(random() * 512, random() * 512, 0, random() * 512, random() * 512, 20 + random() * 70);
+      g.addColorStop(0, `rgba(${200 + random() * 50},${210 + random() * 40},${170 + random() * 50},0.5)`);
+      g.addColorStop(1, 'rgba(230,232,215,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 512);
+    }
+    if (broken) {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      ctx.moveTo(150, 330);
+      ctx.lineTo(190, 300);
+      ctx.lineTo(205, 360);
+      ctx.lineTo(176, 384);
+      ctx.closePath();
+      ctx.fill();
+    }
+  });
+}
+
+/**
+ * What lies outside, painted: the house across the street (or the courtyard
+ * wall) in sunlit brick with a stepped gable, white-framed windows with red
+ * shutters, a strip of sky, and cobbles at the foot. `kind` varies the
+ * composition so each opening looks onto its own piece of Delft.
+ */
+export function outsideView(kind: 'street' | 'courtyard' | 'door'): THREE.CanvasTexture {
+  return canvasTexture(`outside-${kind}`, 1024, 1024, (ctx) => {
+    const random = rng(kind === 'street' ? 31 : kind === 'door' ? 33 : 32);
+    const W = 1024;
+    const H = 1024;
+    // Sky: soft blue to warm white, with a few broad clouds.
+    const sky = ctx.createLinearGradient(0, 0, 0, H * 0.5);
+    sky.addColorStop(0, '#9fb6cc');
+    sky.addColorStop(1, '#e9e6d8');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+    for (let k = 0; k < 8; k++) {
+      const g = ctx.createRadialGradient(random() * W, random() * H * 0.3, 0, random() * W, random() * H * 0.3, 120 + random() * 160);
+      g.addColorStop(0, 'rgba(255,252,244,0.55)');
+      g.addColorStop(1, 'rgba(255,252,244,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H * 0.55);
+    }
+    const ground = kind === 'door' ? H * 0.8 : H * 0.92;
+    // Houses: one or two facades with stepped gables.
+    const houses = kind === 'door' ? [[-40, 420, 0.2], [380, 360, 0.12], [740, 340, 0.26]] : kind === 'street' ? [[-60, 620, 0.22], [560, 520, 0.14]] : [[-80, 1200, 0.3]];
+    for (const [x0, w, top] of houses) {
+      const y0 = H * top;
+      const hue = 8 + random() * 10;
+      ctx.fillStyle = `hsl(${hue}, ${38 + random() * 10}%, ${36 + random() * 8}%)`;
+      // Stepped gable.
+      ctx.beginPath();
+      const steps = 4;
+      ctx.moveTo(x0, ground);
+      ctx.lineTo(x0, y0 + 160);
+      for (let st = 0; st < steps; st++) {
+        const xs = x0 + (w / 2) * (st / steps);
+        const ys = y0 + 160 - (160 * (st + 1)) / steps;
+        ctx.lineTo(xs, ys + 160 / steps);
+        ctx.lineTo(xs, ys);
+        ctx.lineTo(xs + (w / 2) / steps, ys);
+      }
+      for (let st = steps - 1; st >= 0; st--) {
+        const xs = x0 + w - (w / 2) * (st / steps);
+        const ys = y0 + 160 - (160 * (st + 1)) / steps;
+        ctx.lineTo(xs - (w / 2) / steps, ys);
+        ctx.lineTo(xs, ys);
+        ctx.lineTo(xs, ys + 160 / steps);
+      }
+      ctx.lineTo(x0 + w, ground);
+      ctx.closePath();
+      ctx.fill();
+      // Brick courses.
+      ctx.save();
+      ctx.clip();
+      for (let y = y0; y < ground; y += 9) {
+        ctx.fillStyle = `rgba(230,215,190,${0.08 + random() * 0.06})`;
+        ctx.fillRect(x0, y, w, 1.5);
+        for (let x = x0 + ((y / 9) % 2) * 11; x < x0 + w; x += 22) {
+          ctx.fillStyle = `rgba(${random() < 0.5 ? '60,20,10' : '200,120,90'},${random() * 0.18})`;
+          ctx.fillRect(x, y + 1.5, 20, 7.5);
+        }
+      }
+      // Whitewashed base.
+      ctx.fillStyle = 'rgba(232,228,214,0.92)';
+      ctx.fillRect(x0, ground - 90, w, 90);
+      // Windows: white frames, leaded panes, red shutters below.
+      const cols = Math.max(1, Math.round(w / 210));
+      for (let c = 0; c < cols; c++) {
+        for (let r = 0; r < 2; r++) {
+          const wx = x0 + (w / cols) * (c + 0.5) - 55;
+          const wy = y0 + 220 + r * 250;
+          if (wy + 170 > ground - 100) continue;
+          ctx.fillStyle = '#f1ece0';
+          ctx.fillRect(wx - 8, wy - 8, 126, 186);
+          ctx.fillStyle = '#3d4a52';
+          ctx.fillRect(wx, wy, 110, 170);
+          ctx.fillStyle = 'rgba(220,230,235,0.35)';
+          ctx.fillRect(wx + 4, wy + 4, 48, 75);
+          ctx.fillStyle = '#f1ece0';
+          ctx.fillRect(wx + 52, wy, 6, 170);
+          ctx.fillRect(wx, wy + 80, 110, 6);
+          ctx.fillStyle = '#8a2a1e';
+          ctx.fillRect(wx - 42, wy + 86, 34, 84);
+          ctx.fillRect(wx + 118, wy + 86, 34, 84);
+        }
+      }
+      ctx.restore();
+    }
+    // A vine climbing a wall in the courtyard view, a tree in the street.
+    if (kind !== 'door') {
+      for (let k = 0; k < 220; k++) {
+        const x = (kind === 'courtyard' ? 700 : 900) + (random() - 0.5) * 260;
+        const y = ground - random() * 520;
+        ctx.fillStyle = `hsla(${90 + random() * 30}, 35%, ${22 + random() * 18}%, 0.8)`;
+        ctx.beginPath();
+        ctx.arc(x, y, 6 + random() * 12, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // Cobbles.
+    ctx.fillStyle = '#8a8070';
+    ctx.fillRect(0, ground, W, H - ground);
+    for (let y = ground; y < H; y += 10) {
+      for (let x = (y / 10) % 2 ? 0 : 8; x < W; x += 16) {
+        ctx.fillStyle = `rgba(${random() < 0.5 ? '40,35,30' : '220,210,190'},${0.15 + random() * 0.15})`;
+        ctx.fillRect(x, y, 13, 8);
+      }
+    }
+    // Atmosphere: a warm haze toward the bottom (sunlit air).
+    const haze = ctx.createLinearGradient(0, 0, 0, H);
+    haze.addColorStop(0, 'rgba(255,248,230,0)');
+    haze.addColorStop(1, 'rgba(255,240,215,0.25)');
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, 0, W, H);
+  });
+}
+
+/** A Delft plate: white glaze, blue rim band and a loose floral centre. */
+export function delftPlate(): THREE.CanvasTexture {
+  return canvasTexture('delft-plate', 256, 256, (ctx) => {
+    ctx.fillStyle = '#efeadb';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = '#25458f';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(128, 128, 110, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 3;
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(128 + Math.cos(a) * 90, 128 + Math.sin(a) * 90, 9, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.lineWidth = 5;
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(128, 128);
+      ctx.quadraticCurveTo(128 + Math.cos(a + 0.5) * 50, 128 + Math.sin(a + 0.5) * 50, 128 + Math.cos(a) * 55, 128 + Math.sin(a) * 55);
+      ctx.stroke();
+    }
+  });
+}
+
+/** A wall map in the manner of the one in Vermeer's Art of Painting: sepia land, pale sea, a title cartouche, a border of town views. */
+export function wallMap(): THREE.CanvasTexture {
+  return canvasTexture('wall-map', 1024, 768, (ctx) => {
+    const random = rng(41);
+    ctx.fillStyle = '#d9c9a2';
+    ctx.fillRect(0, 0, 1024, 768);
+    // Sea and land.
+    ctx.fillStyle = '#c6c3a6';
+    ctx.fillRect(90, 90, 844, 588);
+    ctx.fillStyle = '#c4a56e';
+    ctx.beginPath();
+    ctx.moveTo(420, 90);
+    for (let y = 90; y <= 678; y += 18) ctx.lineTo(420 + Math.sin(y * 0.03) * 60 + random() * 30 + (y - 90) * 0.2, y);
+    ctx.lineTo(934, 678);
+    ctx.lineTo(934, 90);
+    ctx.closePath();
+    ctx.fill();
+    // Provinces: faint coloured patches and rivers.
+    for (let k = 0; k < 14; k++) {
+      ctx.fillStyle = `hsla(${[10, 40, 100, 200][k % 4]}, 30%, 55%, 0.25)`;
+      ctx.beginPath();
+      ctx.arc(560 + random() * 340, 130 + random() * 520, 40 + random() * 50, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(70,60,40,0.6)';
+    ctx.lineWidth = 2;
+    for (let k = 0; k < 6; k++) {
+      ctx.beginPath();
+      let x = 500 + random() * 400;
+      let y = 100 + random() * 560;
+      ctx.moveTo(x, y);
+      for (let s = 0; s < 12; s++) {
+        x += (random() - 0.6) * 40;
+        y += (random() - 0.5) * 40;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    // Ships and a compass rose on the sea.
+    ctx.fillStyle = 'rgba(60,50,40,0.7)';
+    for (let k = 0; k < 4; k++) {
+      const x = 140 + random() * 230;
+      const y = 200 + random() * 400;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 16, y - 26);
+      ctx.lineTo(x + 30, y);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(60,50,40,0.5)';
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(250, 520);
+      ctx.lineTo(250 + Math.cos(a) * 260, 520 + Math.sin(a) * 260);
+      ctx.stroke();
+    }
+    // Title cartouche.
+    ctx.fillStyle = '#efe4c6';
+    ctx.fillRect(130, 110, 250, 70);
+    ctx.strokeStyle = '#5a4a30';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(130, 110, 250, 70);
+    ctx.fillStyle = '#5a4a30';
+    ctx.font = 'italic 26px serif';
+    ctx.fillText('NOVA XVII PROVINCIARUM', 140, 152);
+    // Border of little town views.
+    for (let k = 0; k < 10; k++) {
+      for (const y of [20, 698]) {
+        ctx.fillStyle = `hsl(35, 25%, ${55 + random() * 15}%)`;
+        ctx.fillRect(20 + k * 99, y, 90, 50);
+        ctx.fillStyle = 'rgba(80,60,40,0.5)';
+        ctx.fillRect(30 + k * 99, y + 25, 70, 18);
+      }
+    }
+    // Age: creases and a varnish tone.
+    ctx.strokeStyle = 'rgba(90,70,40,0.25)';
+    ctx.lineWidth = 2;
+    for (const x of [341, 682]) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 768);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(0, 384);
+    ctx.lineTo(1024, 384);
+    ctx.stroke();
+  });
+}
