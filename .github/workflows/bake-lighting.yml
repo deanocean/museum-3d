@@ -69,5 +69,7 @@ jobs:
             echo "No changes."
           else
             git commit -m "chore: bake lighting (${{ steps.rooms.outputs.ids }})"
-            for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 5; done
+            # On main, rebase onto anything pushed meanwhile; on a feature branch (manual run), push back to that branch.
+            branch="${GITHUB_REF_NAME}"
+            for i in 1 2 3; do git pull --rebase origin "$branch" && git push origin "HEAD:$branch" && break; sleep 5; done
           fi

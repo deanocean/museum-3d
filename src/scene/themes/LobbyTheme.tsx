@@ -1,22 +1,29 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { getRoom } from '../../content/rooms';
-import type { Entrance, FutureDoor, Localized, Vec2 } from '../../content/types';
+import type { FutureDoor, Localized, Vec2 } from '../../content/types';
 import { bounds, circle, pointOnWall, type Wall } from '../../lib/geometry';
-import { marble, plaster, woodPlanks, textTexture } from '../../lib/proceduralTextures';
+import { marble, plaster, textTexture } from '../../lib/proceduralTextures';
 import { scannedMaterial } from '../../lib/scannedMaterial';
 import { outlineGeometry } from '../../lib/uvPlane';
 import { WORLD } from '../../world/world';
 import { RoomShell, WallStrip } from '../RoomShell';
 import { solidSpans } from '../../world/world';
 import { Fireflies } from './Fireflies';
+import { SITE } from '../../content/site';
+import { BAND, Doorway } from '../lobby/Doorway';
+import { CofferedDome, oculusHeight, type DomeSpec } from '../lobby/CofferedDome';
 import type { ThemeProps } from './types';
 
 const SKYLIGHT_RADIUS = 2.6;
+/** The coffered dome springs from just inside the cornice. */
+const DOME: DomeSpec = { radius: 7.3, rise: 4.4, oculus: SKYLIGHT_RADIUS, columns: 24 };
 /** Dust motes drift in the sun shaft under the skylight. */
 const DUST_AREA = circle(0.4, 0.6, 1.6, 12);
-const DUST_HEIGHTS: [number, number] = [0.4, 6];
-const WELL_HEIGHT = 1.4;
+const DUST_HEIGHTS: [number, number] = [0.4, 9];
+const WELL_HEIGHT = 0.9;
+/** Daylight transom over the front doors. */
+const ENTRANCE_TRANSOM = 0.7;
 const SERIF = '"Noto Serif TC", "Songti TC", "PMingLiU", serif';
 
 /**
@@ -27,6 +34,7 @@ const SERIF = '"Noto Serif TC", "Songti TC", "PMingLiU", serif';
 export function LobbyTheme({ room }: ThemeProps) {
   const { def } = room;
   const H = def.wallHeight;
+  const oculusY = H + oculusHeight(DOME);
 
   const mats = useMemo(() => {
     const wall = plaster('#ece6da', 3, 0.05);
@@ -59,11 +67,21 @@ export function LobbyTheme({ room }: ThemeProps) {
   const floor = useMemo(() => outlineGeometry(def.polygon, 2.4), [def.polygon]);
   const ceiling = useMemo(() => {
     const hole = new THREE.Path();
-    hole.absarc(0, 0, SKYLIGHT_RADIUS, 0, Math.PI * 2, true);
+    hole.absarc(0, 0, DOME.radius + 0.05, 0, Math.PI * 2, true);
     return outlineGeometry(def.polygon, 3, [hole]);
   }, [def.polygon]);
   useEffect(() => () => (floor.dispose(), ceiling.dispose()), [floor, ceiling]);
   const pedestal = def.blocked?.find((b) => b.kind === 'pedestal');
+  // Every opening with its stone surround, so the dado and rail stop short of the stone.
+  const surrounds = useMemo(
+    () =>
+      [
+        ...def.doorways,
+        ...(def.futureDoors ?? []).map((fd) => ({ wall: fd.wall, offset: fd.offset, width: fd.width ?? 2.6, height: fd.height ?? 3.8 })),
+        ...(def.entrance ? [{ ...def.entrance }] : []),
+      ].map((d) => ({ ...d, width: d.width + 2 * BAND + 0.04 })),
+    [def],
+  );
 
   return (
     <RoomShell
@@ -71,31 +89,26 @@ export function LobbyTheme({ room }: ThemeProps) {
       wallMaterial={mats.wall}
       wallTile={3}
       skirting={{ material: mats.darkStone, height: 0.2, depth: 0.03, profile: 'plinth' }}
-      architrave={{ material: mats.limestone, width: 0.22 }}
     >
       <mesh geometry={floor} material={mats.floor} receiveShadow />
 
-      {/* Ceiling, ribs and the skylight well */}
+      {/* Flat spandrels from the octagon to the dome, the coffered dome, and the oculus well */}
       <mesh geometry={ceiling} position-y={H} material={mats.ceiling} receiveShadow />
-      {room.walls.map((w) => (
-        <Rib key={w.index} from={w.start} height={H} material={mats.limestone} />
-      ))}
-      <mesh position-y={H + WELL_HEIGHT / 2} material={mats.ceiling}>
+      <CofferedDome spec={DOME} y={H} />
+      <mesh position-y={oculusY + WELL_HEIGHT / 2} material={mats.ceiling}>
         <cylinderGeometry args={[SKYLIGHT_RADIUS, SKYLIGHT_RADIUS, WELL_HEIGHT, 64, 1, true]} />
       </mesh>
-      <mesh position-y={H} rotation-x={Math.PI / 2} material={mats.limestone}>
-        <torusGeometry args={[SKYLIGHT_RADIUS, 0.09, 10, 64]} />
-      </mesh>
-      <SkyDisc y={H + WELL_HEIGHT} />
-      <SkylightMuntins y={H + WELL_HEIGHT - 0.06} />
-      <LightShaft height={H + WELL_HEIGHT} />
+      <SkyDisc y={oculusY + WELL_HEIGHT} />
+      <SkylightMuntins y={oculusY + WELL_HEIGHT - 0.06} />
+      <LightShaft height={oculusY + WELL_HEIGHT} />
+      <DomeBounce />
       <Fireflies area={DUST_AREA} count={40} color="#fff1d6" heights={DUST_HEIGHTS} size={5} brightness={0.35} pulse={false} />
 
       {/* Limestone dado, entablature and cornice */}
       {room.walls.map((wall) => (
         <group key={wall.index}>
           {/* Dado and rail stop at open doorways (the rail used to run straight across the night hall's door). */}
-          {solidSpans(wall, def.doorways).map(([from, to]) => (
+          {solidSpans(wall, surrounds).map(([from, to]) => (
             <group key={from}>
               <WallStrip wall={wall} from={from} to={to} y={0.5} height={1.0} depth={0.012} material={mats.limestone} />
               <WallStrip wall={wall} from={from} to={to} y={1.02} height={0.07} depth={0.045} material={mats.limestone} profile="chairRail" />
@@ -115,17 +128,28 @@ export function LobbyTheme({ room }: ThemeProps) {
         const to = room.doorLinks[i];
         if (!to) return null;
         const target = getRoom(to);
+        const wall = room.walls[door.wall];
         return (
-          <Sign key={i} wall={room.walls[door.wall]} offset={door.offset} y={door.height + 0.62} title={target.name} subtitle={target.subtitle} />
+          <Doorway key={`d${i}`} wall={wall} offset={door.offset} width={door.width} height={door.height} title={target.name} subtitle={target.subtitle} fill="open" />
         );
       })}
       {(def.futureDoors ?? []).map((fd, i) => (
-        <FutureDoorway key={i} wall={room.walls[fd.wall]} door={fd} stone={mats.limestone} />
+        <FutureDoorway key={`f${i}`} wall={room.walls[fd.wall]} door={fd} />
       ))}
-      {def.entrance && <EntranceDoors wall={room.walls[def.entrance.wall]} entrance={def.entrance} stone={mats.limestone} />}
+      {def.entrance && (
+        <Doorway
+          wall={room.walls[def.entrance.wall]}
+          offset={def.entrance.offset}
+          width={def.entrance.width}
+          height={def.entrance.height + ENTRANCE_TRANSOM}
+          doorHeight={def.entrance.height}
+          title={{ zh: SITE.name, en: SITE.name }}
+          fill="entrance"
+        />
+      )}
       {pedestal && <PlanLectern outline={pedestal.outline} />}
 
-      <Sun height={H + WELL_HEIGHT - 0.2} />
+      <Sun height={oculusY + WELL_HEIGHT - 0.2} />
     </RoomShell>
   );
 }
@@ -188,16 +212,23 @@ function SkyDisc({ y }: { y: number }) {
   );
 }
 
-/** A stone rib on the ceiling from a corner to the skylight ring. */
-function Rib({ from, height, material }: { from: Vec2; height: number; material: THREE.Material }) {
-  const r = Math.hypot(from[0], from[1]);
-  const len = r - SKYLIGHT_RADIUS;
-  const mid = (SKYLIGHT_RADIUS + r) / 2;
-  const angle = Math.atan2(from[0], from[1]);
+/**
+ * Sunlight bounced off the pale floor: a soft, shadowless glow from below
+ * that lights the undersides of the coffers' steps and leaves their upper
+ * faces in shade, so the dome reads in relief.
+ */
+function DomeBounce() {
+  const light = useRef<THREE.SpotLight>(null);
+  const target = useRef<THREE.Object3D>(null);
+  useLayoutEffect(() => {
+    if (light.current && target.current) light.current.target = target.current;
+  }, []);
+  // Aimed straight up from head height, so it reaches the dome and the top of the walls but never the floor.
   return (
-    <mesh position={[Math.sin(angle) * mid, height - 0.09, Math.cos(angle) * mid]} rotation-y={angle} material={material}>
-      <boxGeometry args={[0.28, 0.18, len]} />
-    </mesh>
+    <>
+      <object3D ref={target} position={[0, 20, 0]} />
+      <spotLight ref={light} position={[0.4, 2.2, 0.8]} color="#ffe6c4" intensity={140} angle={1.3} penumbra={0.7} decay={1.5} />
+    </>
   );
 }
 
@@ -287,131 +318,18 @@ function Pilaster({ at, height, material }: { at: Vec2; height: number; material
 
 const canvasTexture = textTexture;
 
-/** Bronze sign with gilt lettering above a doorway. */
 const COMING_SOON: Localized = { zh: '籌備中', en: 'Coming soon' };
 
-function Sign({
-  wall,
-  offset,
-  y,
-  title,
-  subtitle,
-  muted = false,
-}: {
-  wall: Wall;
-  offset: number;
-  y: number;
-  title: Localized;
-  subtitle?: Localized;
-  muted?: boolean;
-}) {
-  const tex = useMemo(
-    () =>
-      canvasTexture(1600, 440, (ctx, w, h) => {
-        ctx.fillStyle = '#2a251f';
-        ctx.fillRect(0, 0, w, h);
-        ctx.strokeStyle = '#b8955a';
-        ctx.lineWidth = 6;
-        ctx.strokeRect(18, 18, w - 36, h - 36);
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#e3c88f';
-        ctx.font = `600 ${subtitle ? 120 : 132}px ${SERIF}`;
-        ctx.fillText(title.zh, w / 2, subtitle ? 190 : 265);
-        if (subtitle) {
-          ctx.font = `${muted ? 400 : 600} ${muted ? 80 : 92}px ${SERIF}`;
-          ctx.fillStyle = muted ? '#a39a8a' : '#d4bf94';
-          ctx.fillText(subtitle.zh, w / 2, 340);
-        }
-      }),
-    [title, subtitle, muted],
-  );
-  useEffect(() => () => tex.dispose(), [tex]);
-  const [x, z] = pointOnWall(wall, offset, 0.03);
-  return (
-    <mesh position={[x, y, z]} rotation-y={wall.facingAngle}>
-      <planeGeometry args={[2.6, 0.715]} />
-      <meshStandardMaterial map={tex} roughness={0.5} metalness={0.2} />
-    </mesh>
-  );
-}
-
-function useDoorMaterials() {
-  const mats = useMemo(() => {
-    const t = woodPlanks('#4a3324', 41, 2);
-    return {
-      wood: scannedMaterial('european_walnut_veneer_04', { uvTile: 1, color: '#8a6a52', roughness: 0.8 }, { map: t.map, roughnessMap: t.roughness }),
-      // Raised panels in the same walnut, a shade deeper and with a waxed sheen.
-      panel: scannedMaterial('european_walnut_veneer_04', { uvTile: 1, color: '#74563f', roughness: 0.6 }, { map: t.map, color: '#d8c8b8', roughness: 0.55 }),
-      brass: new THREE.MeshStandardMaterial({
-        color: '#b08d4f',
-        metalness: 1,
-        roughness: 0.3,
-      }),
-    };
-  }, []);
-  useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
-  return mats;
-}
-
-/** One door leaf with two raised panels, laid on the wall between offsets. */
-function DoorLeaf({
-  wall,
-  from,
-  to,
-  height,
-  mats,
-}: {
-  wall: Wall;
-  from: number;
-  to: number;
-  height: number;
-  mats: ReturnType<typeof useDoorMaterials>;
-}) {
-  const inset = 0.14;
-  const lowerTop = height * 0.38;
-  return (
-    <>
-      <WallStrip wall={wall} from={from} to={to} y={height / 2} height={height} depth={0.03} material={mats.wood} />
-      <WallStrip
-        wall={wall}
-        from={from + inset}
-        to={to - inset}
-        y={(inset + lowerTop) / 2}
-        height={lowerTop - inset}
-        depth={0.045}
-        material={mats.panel}
-      />
-      <WallStrip
-        wall={wall}
-        from={from + inset}
-        to={to - inset}
-        y={(lowerTop + inset + height - inset) / 2}
-        height={height - inset - lowerTop - inset}
-        depth={0.045}
-        material={mats.panel}
-      />
-    </>
-  );
-}
-
-/** Closed oak double doors behind a rope, with a sign naming the gallery to come. */
-function FutureDoorway({ wall, door, stone }: { wall: Wall; door: FutureDoor; stone: THREE.Material }) {
-  const mats = useDoorMaterials();
+/** A gallery still to come: closed doors in a full surround, its name cut over them, a rope before it. */
+function FutureDoorway({ wall, door }: { wall: Wall; door: FutureDoor }) {
+  const brass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b8955a', metalness: 1, roughness: 0.28 }), []);
+  useEffect(() => () => brass.dispose(), [brass]);
   const W = door.width ?? 2.6;
   const Hd = door.height ?? 3.8;
-  const o = door.offset;
   return (
     <group>
-      <WallStrip wall={wall} from={o - W / 2 - 0.22} to={o - W / 2} y={Hd / 2} height={Hd} depth={0.06} material={stone} />
-      <WallStrip wall={wall} from={o + W / 2} to={o + W / 2 + 0.22} y={Hd / 2} height={Hd} depth={0.06} material={stone} />
-      <WallStrip wall={wall} from={o - W / 2 - 0.22} to={o + W / 2 + 0.22} y={Hd + 0.11} height={0.22} depth={0.07} material={stone} />
-      <DoorLeaf wall={wall} from={o - W / 2} to={o - 0.008} height={Hd} mats={mats} />
-      <DoorLeaf wall={wall} from={o + 0.008} to={o + W / 2} height={Hd} mats={mats} />
-      {[-0.1, 0.1].map((dx) => (
-        <WallStrip key={dx} wall={wall} from={o + dx - 0.015} to={o + dx + 0.015} y={1.1} height={0.45} depth={0.08} material={mats.brass} />
-      ))}
-      <Stanchions wall={wall} offset={o} width={W + 0.6} brass={mats.brass} />
-      <Sign wall={wall} offset={o} y={Hd + 0.62} title={door.label} subtitle={COMING_SOON} muted />
+      <Doorway wall={wall} offset={door.offset} width={W} height={Hd} title={door.label} subtitle={COMING_SOON} muted fill="doors" />
+      <Stanchions wall={wall} offset={door.offset} width={W + 0.6} brass={brass} />
     </group>
   );
 }
@@ -451,35 +369,6 @@ function Stanchions({ wall, offset, width, brass }: { wall: Wall; offset: number
       ))}
       <mesh material={rope}>
         <tubeGeometry args={[curve, 32, 0.022, 8, false]} />
-      </mesh>
-    </group>
-  );
-}
-
-/** The museum's front doors: tall, closed, daylight through the transom. */
-function EntranceDoors({ wall, entrance, stone }: { wall: Wall; entrance: Entrance; stone: THREE.Material }) {
-  const mats = useDoorMaterials();
-  const glow = useMemo(
-    () =>
-      new THREE.MeshBasicMaterial({
-        color: new THREE.Color('#fff4e0').multiplyScalar(1.4),
-        toneMapped: false,
-      }),
-    [],
-  );
-  useEffect(() => () => glow.dispose(), [glow]);
-  const { offset: o, width: W, height: Hd } = entrance;
-  const [tx, tz] = pointOnWall(wall, o, 0.012);
-  return (
-    <group>
-      <WallStrip wall={wall} from={o - W / 2 - 0.3} to={o - W / 2} y={(Hd + 1.2) / 2} height={Hd + 1.2} depth={0.08} material={stone} />
-      <WallStrip wall={wall} from={o + W / 2} to={o + W / 2 + 0.3} y={(Hd + 1.2) / 2} height={Hd + 1.2} depth={0.08} material={stone} />
-      <WallStrip wall={wall} from={o - W / 2 - 0.3} to={o + W / 2 + 0.3} y={Hd + 1.35} height={0.3} depth={0.09} material={stone} />
-      <DoorLeaf wall={wall} from={o - W / 2} to={o - 0.01} height={Hd} mats={mats} />
-      <DoorLeaf wall={wall} from={o + 0.01} to={o + W / 2} height={Hd} mats={mats} />
-      <WallStrip wall={wall} from={o - W / 2} to={o + W / 2} y={Hd + 0.08} height={0.12} depth={0.05} material={stone} />
-      <mesh position={[tx, Hd + 0.65, tz]} rotation-y={wall.facingAngle} material={glow}>
-        <planeGeometry args={[W, 0.9]} />
       </mesh>
     </group>
   );
