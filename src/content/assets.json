@@ -1,4 +1,11 @@
 {
-  "$comment": "CC0 assets fetched by scripts/fetch-assets.mjs in GitHub Actions. Poly Haven ids; see scripts/catalog/ for what exists.",
-  "textures": []
+  "$comment": "CC0 assets fetched by scripts/fetch-assets.mjs in GitHub Actions. Poly Haven ids; see scripts/catalog/ for what exists. sizeM = the real-world size one texture repeat covers.",
+  "textures": [
+    { "id": "marble_01", "res": "2k", "sizeM": 1.5, "use": "lobby floor" },
+    { "id": "white_plaster_02", "res": "2k", "sizeM": 1.0, "use": "walls (tinted per room)" },
+    { "id": "slate_floor", "res": "2k", "sizeM": 2.29, "use": "night hall floor" },
+    { "id": "oak_veneer_01", "res": "2k", "sizeM": 1.83, "use": "benches" },
+    { "id": "european_walnut_veneer_04", "res": "2k", "sizeM": 1.0, "use": "doors, dark frames" },
+    { "id": "velour_velvet", "res": "1k", "sizeM": 0.28, "use": "fabric bays behind paintings" }
+  ]
 }
