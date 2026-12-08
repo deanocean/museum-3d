@@ -1,1 +1,16 @@
-{ "bakes": {} }
+{
+  "bakes": {
+    "lobby": {
+      "glb": "bake/lobby.glb",
+      "hdr": "bake/lobby.hdr",
+      "scale": 3.141592653589793,
+      "input": "12436c50e0cd851f"
+    },
+    "night": {
+      "glb": "bake/night.glb",
+      "hdr": "bake/night.hdr",
+      "scale": 3.141592653589793,
+      "input": "a0037fcc2efd231e"
+    }
+  }
+}
