@@ -53,12 +53,13 @@ const footFragment = /* glsl */ `
   void main() {
     float r = length(vUv - 0.5) * 2.0;
     float glow = exp(-r * r * 40.0) * 0.6;
-    // Slow rings spreading from the foot of the light.
+    // Rings spreading from beneath the work without pause: four at once, evenly
+    // staggered, each fading as it widens, so the water is always gently moving.
     float rings = 0.0;
-    for (int i = 0; i < 3; i++) {
-      float ph = fract(uTime * 0.12 + float(i) / 3.0 + uSeed);
-      float d = abs(r - ph);
-      rings += exp(-d * d * 1400.0) * (1.0 - ph) * (1.0 - ph) * 0.18;
+    for (int i = 0; i < 4; i++) {
+      float ph = fract(uTime * 0.1 + float(i) / 4.0 + uSeed);
+      float d = abs(r - (0.08 + ph * 0.92));
+      rings += exp(-d * d * 1100.0) * smoothstep(0.0, 0.08, ph) * (1.0 - ph) * 0.3;
     }
     gl_FragColor = vec4(uColor * (glow + rings) * smoothstep(1.0, 0.85, r), 1.0);
   }
@@ -111,7 +112,7 @@ export function LightPillar({
         </mesh>
       )}
       <mesh position-y={0.003} rotation-x={-Math.PI / 2} material={materials.foot}>
-        <planeGeometry args={[1.6, 1.6]} />
+        <planeGeometry args={[2.4, 2.4]} />
       </mesh>
     </group>
   );
