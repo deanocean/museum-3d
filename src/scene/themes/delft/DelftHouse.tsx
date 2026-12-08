@@ -7,7 +7,7 @@ import { scannedMaterial } from '../../../lib/scannedMaterial';
 import { outlineGeometry } from '../../../lib/uvPlane';
 import type { ThemeProps } from '../types';
 import { Kitchen } from './Kitchen';
-import { BeamedCeiling, CrossWindow, Curtain, WindowGlow, faceOf, Footprint, PictureFrameDoor, Reveal, WallFace, WallGroup, type Opening } from './parts';
+import { BeamedCeiling, CrossWindow, Curtain, PaintingBehind, WindowGlow, faceOf, Footprint, PictureFrameDoor, Reveal, WallFace, WallGroup, type Opening } from './parts';
 import { Chandelier } from './Chandelier';
 import { HallFurniture } from './HallFurniture';
 import { MARBLE_SQUARE, marbleChecker, marbleRoughness } from './textures';
@@ -39,12 +39,14 @@ export interface DelftMaterials {
   beam: THREE.MeshStandardMaterial;
   ebony: THREE.MeshStandardMaterial;
   ebonyRipple: THREE.MeshStandardMaterial;
+  gilt: THREE.MeshStandardMaterial;
   brass: THREE.MeshStandardMaterial;
   blackMarble: THREE.MeshStandardMaterial;
 }
 
 function useDelftMaterials(): DelftMaterials {
   return useMemo(() => {
+    const gilt = new THREE.MeshStandardMaterial({ color: '#c9a259', metalness: 0.9, roughness: 0.35 });
     const ebony = scannedMaterial('dark_wood', { uvTile: 1, color: '#2b2522', roughness: 0.42, normalScale: 0.5 }, { color: '#16120f' });
     return {
       plaster: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#e6dece', useColorMap: false, normalScale: 0.8, aoIntensity: 0.4 }, { color: '#e9e1d0' }),
@@ -52,12 +54,13 @@ function useDelftMaterials(): DelftMaterials {
       oak: scannedMaterial('medieval_wood', { uvTile: 1, color: '#a07a52', roughness: 0.85, normalScale: 0.5 }, { color: '#6a4c32' }),
       beam: scannedMaterial('medieval_wood', { uvTile: 1, color: '#6b5038', roughness: 0.9 }, { color: '#4a3626' }),
       ebony,
+      gilt,
       ebonyRipple: (() => {
         const m = ebony.clone();
         m.roughness = 0.28;
         return m;
       })(),
-      brass: new THREE.MeshStandardMaterial({ color: '#b9924c', metalness: 0.92, roughness: 0.32 }),
+      brass: new THREE.MeshStandardMaterial({ color: '#d8b060', metalness: 1, roughness: 0.22 }),
       blackMarble: new THREE.MeshStandardMaterial({ color: '#16130f', roughness: 0.3 }),
     };
   }, []);
@@ -123,7 +126,7 @@ export function DelftHouse({ room }: ThemeProps) {
           <group key={i}>
             <Reveal o={o} depth={WALL_DEPTH} material={m.plaster} />
             <CrossWindow o={o} depth={WALL_DEPTH} oak={m.oak} brightness={2.6} />
-            <WindowGlow o={o} intensity={7} />
+            <WindowGlow o={o} intensity={9} />
             {/* Plain oak sill board inside. */}
             <mesh position={[o.offset, o.bottom - 0.02, 0.04]} material={m.oak} castShadow receiveShadow>
               <boxGeometry args={[o.width + 0.16, 0.04, 0.12]} />
@@ -135,20 +138,35 @@ export function DelftHouse({ room }: ThemeProps) {
       {/* The three picture frames. West: the kitchen, open. North and east: curtained for now. */}
       <WallGroup wall={hallFace}>
         <Reveal o={kitchenDoor} depth={0.2} material={m.plaster} />
-        <PictureFrameDoor o={kitchenDoor} ebony={m.ebony} ripple={m.ebonyRipple} />
+        <PictureFrameDoor o={kitchenDoor} ebony={m.ebony} ripple={m.ebonyRipple} gilt={m.gilt} />
       </WallGroup>
       <WallGroup wall={walls[FRAMES.courtyard.wall]}>
-        <PictureFrameDoor o={FRAMES.courtyard.o} ebony={m.ebony} ripple={m.ebonyRipple} />
-        <Curtain o={FRAMES.courtyard.o} color="#4a5a3a" />
+        <PictureFrameDoor o={FRAMES.courtyard.o} ebony={m.ebony} ripple={m.ebonyRipple} gilt={m.gilt} />
+        <PaintingBehind id="delft-courtyard" o={FRAMES.courtyard.o} />
+        <Curtain o={FRAMES.courtyard.o} color="#3f5136" />
       </WallGroup>
       <WallGroup wall={walls[FRAMES.street.wall]}>
-        <PictureFrameDoor o={FRAMES.street.o} ebony={m.ebony} ripple={m.ebonyRipple} />
-        <Curtain o={FRAMES.street.o} color="#6a2e26" />
+        <PictureFrameDoor o={FRAMES.street.o} ebony={m.ebony} ripple={m.ebonyRipple} gilt={m.gilt} />
+        <PaintingBehind id="little-street" o={FRAMES.street.o} />
+        <Curtain o={FRAMES.street.o} color="#3f5136" />
       </WallGroup>
 
       <WallGroup wall={walls[2]}>
         <DaylightBeyond o={{ offset: 0, width: 2.6, bottom: 0, top: 3.8 }} roomId={room.def.id} />
         <WindowGlow o={{ offset: 0, width: 2.6, bottom: 0, top: 3.8 }} intensity={3.5} color="#fff0d8" />
+        {/* The two leaves of the front door, standing open into the hall. */}
+        {[-1, 1].map((side) => (
+          <group key={side} position={[side * 1.3, 0, 0.03]} rotation-y={side * -1.15}>
+            <mesh position={[-side * 0.64, 1.88, 0]} material={m.oak} castShadow receiveShadow>
+              <boxGeometry args={[1.26, 3.74, 0.07]} />
+            </mesh>
+            {[0.6, 1.9, 3.2].map((y) => (
+              <mesh key={y} position={[-side * 0.64, y, 0.045]} material={m.beam} castShadow>
+                <boxGeometry args={[1.1, 0.08, 0.02]} />
+              </mesh>
+            ))}
+          </group>
+        ))}
       </WallGroup>
 
       <BeamedCeiling x0={-4} x1={4} z0={1} z1={9} y={HALL_HEIGHT} spacing={0.95} beam={m.beam} plaster={m.plaster} />
@@ -204,7 +222,7 @@ function Sun() {
         position={pos}
         target={target}
         color="#fff1d8"
-        intensity={5.2}
+        intensity={2.6}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0004}

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { KITCHEN_DOOR, KITCHEN_TABLE } from '../../../content/rooms/figurative';
 import type { Vec2 } from '../../../content/types';
 import { scannedMaterial } from '../../../lib/scannedMaterial';
@@ -12,7 +13,7 @@ import { DELFT_TILE, delftTiles } from './textures';
 const HEIGHT = 3.2;
 const WALL_DEPTH = 0.32;
 /** The Milkmaid's window: wall 4, near the back corner. */
-const WINDOW: Opening = { offset: 1.05, width: 1.1, bottom: 1.15, top: 2.8 };
+const WINDOW: Opening = { offset: 0.6, width: 1.0, bottom: 1.2, top: 2.75 };
 
 /**
  * The kitchen of Vermeer's *Milkmaid*, about 1660, a moment after she has
@@ -30,10 +31,10 @@ export function Kitchen({ room, materials: m }: { room: PlacedRoom; materials: D
   }, []);
   const floor = useMemo(() => {
     const outline: Vec2[] = [
-      [-7.8, 3],
+      [-6.8, 3],
       [-4.0, 3],
       [-4.0, 6.4],
-      [-7.8, 6.4],
+      [-6.8, 6.4],
     ];
     return {
       geo: outlineGeometry(outline, 1),
@@ -64,36 +65,36 @@ export function Kitchen({ room, materials: m }: { room: PlacedRoom; materials: D
       <WallGroup wall={walls[4]}>
         <Reveal o={WINDOW} depth={WALL_DEPTH} material={m.kitchenPlaster} />
         <CrossWindow o={WINDOW} depth={WALL_DEPTH} oak={m.oak} broken brightness={2.9} />
-        <WindowGlow o={WINDOW} intensity={9} />
+        <WindowGlow o={WINDOW} intensity={11} color="#e9eef2" />
       </WallGroup>
 
       <TileSkirting wall={walls[5]} />
       <TileSkirting wall={walls[4]} />
       <TileSkirting wall={walls[6]} />
 
-      <BeamedCeiling x0={-7.8} x1={-4.2} z0={3} z1={6.4} y={HEIGHT} spacing={0.85} beam={m.beam} plaster={m.kitchenPlaster} />
+      <BeamedCeiling x0={-6.8} x1={-4.2} z0={3} z1={6.4} y={HEIGHT} spacing={0.85} beam={m.beam} plaster={m.kitchenPlaster} />
 
       <Table oak={m.oak} />
       <FootWarmer oak={m.oak} />
 
       {/* On the back wall: the nail (and the hole of another), the wicker basket and the brass pail by the window. */}
-      <mesh position={[-7.785, 2.18, 4.55]} rotation-z={Math.PI / 2} castShadow>
+      <mesh position={[-6.785, 2.18, 4.75]} rotation-z={Math.PI / 2} castShadow>
         <cylinderGeometry args={[0.004, 0.003, 0.05, 6]} />
         <meshStandardMaterial color="#2a2622" metalness={0.6} roughness={0.5} />
       </mesh>
-      <mesh position={[-7.798, 2.3, 4.2]} rotation-y={Math.PI / 2}>
+      <mesh position={[-6.798, 2.3, 4.35]} rotation-y={Math.PI / 2}>
         <circleGeometry args={[0.006, 10]} />
         <meshBasicMaterial color="#3a3026" />
       </mesh>
       {/* The brass pot hanging from a nail by the window. */}
-      <mesh position={[-7.785, 2.3, 5.95]} rotation-z={Math.PI / 2} castShadow>
+      <mesh position={[-6.785, 2.3, 5.95]} rotation-z={Math.PI / 2} castShadow>
         <cylinderGeometry args={[0.004, 0.003, 0.05, 6]} />
         <meshStandardMaterial color="#2a2622" metalness={0.6} roughness={0.5} />
       </mesh>
-      <Prop id="brass_pot_01" position={[-7.64, 1.98, 5.95]} rotation={[0, 0, -0.08]} />
+      <Prop id="brass_pot_01" position={[-6.64, 1.98, 5.95]} rotation={[0, 0, -0.08]} />
       {/* Her stool, pushed back from the table as she stood up, and the broom in the corner. */}
-      <Prop id="wooden_stool_02" position={[-6.55, 0, 5.85]} rotation-y={0.5} />
-      <Prop id="wooden_broom" position={[-7.62, 0, 3.18]} rotation={[0.12, 0.6, -0.12]} />
+      <Prop id="wooden_stool_02" position={[-5.85, 0, 6.05]} rotation-y={0.5} />
+      <Prop id="wooden_broom" position={[-6.62, 0, 3.18]} rotation={[0.12, 0.6, -0.12]} />
     </group>
   );
 }
@@ -132,13 +133,13 @@ const stoneware = (mat: THREE.MeshStandardMaterial) => {
 function useBread() {
   return useMemo(() => {
     const make = (seed: number, sx: number, sy: number, sz: number, broken: boolean) => {
-      const g = new THREE.IcosahedronGeometry(1, 3);
+      const g = mergeVertices(new THREE.IcosahedronGeometry(1, 5));
       const p = g.attributes.position as THREE.BufferAttribute;
       const v = new THREE.Vector3();
       for (let i = 0; i < p.count; i++) {
         v.fromBufferAttribute(p, i);
-        const n = Math.sin(v.x * 7 + seed) * Math.sin(v.y * 6 + seed * 2) * Math.sin(v.z * 8 + seed * 3);
-        let r = 1 + n * 0.08;
+        const n = Math.sin(v.x * 7 + seed) * Math.sin(v.y * 6 + seed * 2) * Math.sin(v.z * 8 + seed * 3) + 0.3 * Math.sin(v.x * 23 + v.z * 19 + seed);
+        let r = 1 + n * 0.06;
         // A broken piece: one side sheared flat.
         if (broken && v.x > 0.3) r *= 0.3 / Math.max(v.x, 0.3) + 0.0;
         v.multiplyScalar(r);
@@ -168,7 +169,7 @@ function Table({ oak }: { oak: THREE.Material }) {
   const bread = useBread();
   const cloth = useMemo(() => drapedCloth(width, depth, height), [width, depth, height]);
   const clothMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#3f5a52', roughness: 0.95, side: THREE.DoubleSide }), []);
-  const milk = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f4f0e6', roughness: 0.15 }), []);
+  const milk = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e4ddcc', roughness: 0.35 }), []);
   const top = height;
   const legs: Vec2[] = [
     [-width / 2 + 0.07, -depth / 2 + 0.07],
@@ -196,8 +197,8 @@ function Table({ oak }: { oak: THREE.Material }) {
 
       {/* The pot she poured into, the milk in it still settling, and her jug beside it. */}
       <Prop id="wooden_bowl_01" position={[-0.32, top, 0.02]} scale={[1.05, 1.25, 1.05]} edit={earthenware} />
-      <mesh position={[-0.32, top + 0.085, 0.02]} rotation-x={-Math.PI / 2} material={milk} receiveShadow>
-        <circleGeometry args={[0.128, 40]} />
+      <mesh position={[-0.32, top + 0.07, 0.02]} rotation-x={-Math.PI / 2} material={milk} receiveShadow>
+        <circleGeometry args={[0.118, 40]} />
       </mesh>
       <Prop id="jug_01" position={[-0.47, top, -0.25]} rotation-y={2.3} edit={stoneware} />
       {/* A drop on the cloth where the last of the milk fell. */}
@@ -219,7 +220,7 @@ function Table({ oak }: { oak: THREE.Material }) {
       <mesh geometry={bread.piece} material={bread.crust} position={[0.22, top + 0.035, 0.1]} rotation={[0, -0.6, 0]} castShadow receiveShadow />
       <mesh geometry={bread.piece2} material={bread.crust} position={[0.33, top + 0.03, 0.02]} rotation={[0.1, 2.6, 0]} castShadow receiveShadow />
       <mesh geometry={bread.piece2} material={bread.crumb} position={[0.27, top + 0.028, 0.2]} rotation={[0, 0.8, 0.15]} scale={0.6} castShadow receiveShadow />
-      <Prop id="ceramic_vase_03" position={[-0.12, top, -0.32]} scale={0.6} tint="#5a7ec0" />
+      <RhenishJug position={[-0.1, top, -0.28]} />
     </group>
   );
 }
@@ -288,7 +289,7 @@ function FootWarmer({ oak }: { oak: THREE.Material }) {
     return out;
   }, []);
   return (
-    <group position={[-7.52, 0, 3.9]} rotation-y={0.25}>
+    <group position={[-6.52, 0, 4.28]} rotation-y={0.25}>
       {/* Four sides and the lid; the front left open, as in the painting. */}
       <mesh position={[0, 0.25, 0]} material={oak} castShadow receiveShadow>
         <boxGeometry args={[0.28, 0.02, 0.28]} />
@@ -315,6 +316,29 @@ function FootWarmer({ oak }: { oak: THREE.Material }) {
         <cylinderGeometry args={[0.08, 0.06, 0.12, 16]} />
         <meshStandardMaterial color="#7a4a2c" roughness={0.7} />
       </mesh>
+    </group>
+  );
+}
+
+/** A round blue-grey Rhenish stoneware jug with a narrow neck and a handle, turned on a lathe. */
+function RhenishJug(props: { position: [number, number, number] }) {
+  const { body, handle, mat } = useMemo(() => {
+    const prof: [number, number][] = [
+      [0, 0], [0.04, 0], [0.045, 0.01], [0.07, 0.05], [0.078, 0.09], [0.07, 0.13], [0.045, 0.16],
+      [0.03, 0.175], [0.03, 0.21], [0.036, 0.225], [0.033, 0.23], [0.026, 0.225],
+    ];
+    const body = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 32);
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.028, 0.205, 0), new THREE.Vector3(0.075, 0.2, 0), new THREE.Vector3(0.085, 0.15, 0), new THREE.Vector3(0.068, 0.11, 0),
+    ]);
+    const handle = new THREE.TubeGeometry(curve, 16, 0.007, 8, false);
+    const mat = new THREE.MeshStandardMaterial({ color: '#5d6f8e', roughness: 0.3 });
+    return { body, handle, mat };
+  }, []);
+  return (
+    <group position={props.position} rotation-y={0.8}>
+      <mesh geometry={body} material={mat} castShadow receiveShadow />
+      <mesh geometry={handle} material={mat} castShadow />
     </group>
   );
 }

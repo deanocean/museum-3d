@@ -26,12 +26,12 @@ export function HallFurniture({ oak, brass }: { oak: THREE.Material; brass: THRE
       g.computeVertexNormals();
       return g;
     };
-    return { top, long: side(width + 0.08, 0.42), short: side(depth + 0.08, 0.42) };
-  }, [width, depth]);
+    return { top, long: side(width + 0.08, height - 0.02), short: side(depth + 0.08, height - 0.02) };
+  }, [width, depth, height]);
   const leather = useMemo(() => new THREE.MeshStandardMaterial({ color: '#5a2a1c', roughness: 0.6 }), []);
   const paper = useMemo(() => new THREE.MeshStandardMaterial({ color: '#efe6cf', roughness: 0.9 }), []);
   const lip = 0.04;
-  const drop = 0.42;
+  const drop = HALL_TABLE.height - 0.02;
   return (
     <group>
       <group position={[center[0], 0, center[1]]} rotation-y={yaw}>

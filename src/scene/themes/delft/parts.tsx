@@ -133,14 +133,15 @@ export function Reveal({ o, depth, material }: { o: Opening; depth: number; mate
  * profile (outer bead, broad flat, inner ripple band, sight edge), standing
  * proud of the wall face. The bottom rail is a low threshold to step over.
  */
-export function PictureFrameDoor({ o, ebony, ripple }: { o: Opening; ebony: THREE.Material; ripple: THREE.Material }) {
+export function PictureFrameDoor({ o, ebony, ripple, gilt }: { o: Opening; ebony: THREE.Material; ripple: THREE.Material; gilt: THREE.Material }) {
   const h = o.top - o.bottom;
   // Steps of the profile, outside to inside: [width, proud of wall].
   const steps: [number, number, THREE.Material][] = [
-    [0.05, 0.05, ebony],
-    [0.14, 0.085, ebony],
-    [0.045, 0.11, ripple],
-    [0.03, 0.075, ebony],
+    [0.05, 0.08, ebony],
+    [0.16, 0.13, ebony],
+    [0.05, 0.17, ripple],
+    [0.04, 0.12, ebony],
+    [0.018, 0.09, gilt],
   ];
   const total = steps.reduce((s, [w]) => s + w, 0);
   const pieces: React.ReactNode[] = [];
@@ -212,11 +213,14 @@ export function CrossWindow({ o, depth, oak, broken = false, brightness = 2.4 }:
   );
 }
 
+/** Share of the frame the curtain covers: drawn most of the way, the painting glimpsed beside it. */
+const COVER = 0.68;
+
 /** A heavy curtain drawn across an opening on a brass rod: folds hang straight, a little gathered at one side. */
 export function Curtain({ o, color }: { o: Opening; color: string }) {
   const { geometry, material } = useMemo(() => {
     const h = o.top - o.bottom + 0.15;
-    const w = o.width + 0.3;
+    const w = (o.width + 0.3) * COVER;
     const geo = new THREE.PlaneGeometry(w, h, 120, 12);
     const pos = geo.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
@@ -225,9 +229,12 @@ export function Curtain({ o, color }: { o: Opening; color: string }) {
       const u = (x + w / 2) / w;
       const v = (y + h / 2) / h;
       // Folds deeper at the hem, gathered toward the left edge where it is pulled a little aside.
-      const freq = 9 + 7 * (1 - u);
-      const depth = 0.045 + 0.03 * (1 - v) + 0.04 * (1 - u) ** 2;
-      pos.setZ(i, Math.sin(u * freq * Math.PI * 2 + Math.sin(u * 7) * 0.6) * depth + 0.06);
+      // Folds tighter toward the right where it is gathered; the leading edge swags.
+      const freq = 6 + 6 * u;
+      const depth = 0.035 + 0.03 * (1 - v) + 0.03 * u * u;
+      pos.setZ(i, Math.sin(u * freq * Math.PI * 2 + Math.sin(u * 5 + v * 2) * 0.8) * depth + 0.06);
+      // The left (leading) edge is tied back: pulled toward the right low down.
+      pos.setX(i, x + (1 - u) * (1 - v) * 0.18);
     }
     geo.computeVertexNormals();
     const weave = curtainWeave().clone();
@@ -240,7 +247,7 @@ export function Curtain({ o, color }: { o: Opening; color: string }) {
   const brass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b08a45', metalness: 0.9, roughness: 0.35 }), []);
   return (
     <group>
-      <mesh geometry={geometry} material={material} position={[o.offset, o.bottom + h / 2 - 0.02, 0.04]} castShadow receiveShadow />
+      <mesh geometry={geometry} material={material} position={[o.offset + ((o.width + 0.3) * (1 - COVER)) / 2, o.bottom + h / 2 - 0.02, 0.04]} castShadow receiveShadow />
       <mesh position={[o.offset, o.top + 0.12, 0.13]} rotation-z={Math.PI / 2} material={brass} castShadow>
         <cylinderGeometry args={[0.014, 0.014, o.width + 0.5, 12]} />
       </mesh>
@@ -370,4 +377,22 @@ export function WindowGlow({ o, intensity, color = '#f3ecdf' }: { o: Opening; in
   }
   const h = o.top - o.bottom;
   return <rectAreaLight position={[o.offset, o.bottom + h / 2, 0.02]} rotation-y={Math.PI} width={o.width} height={h} intensity={intensity} color={color} />;
+}
+
+/**
+ * Behind a curtained frame (a room not yet rebuilt): the painting itself,
+ * dim, glimpsed where the curtain is drawn aside.
+ */
+export function PaintingBehind({ id, o }: { id: string; o: Opening }) {
+  const mat = useMemo(() => {
+    const map = new THREE.TextureLoader().load(`paintings/${id}.jpg`);
+    map.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshStandardMaterial({ map, roughness: 0.6, color: '#b8b0a0' });
+  }, [id]);
+  const h = o.top - o.bottom;
+  return (
+    <mesh position={[o.offset, o.bottom + h / 2, 0.005]} material={mat} receiveShadow>
+      <planeGeometry args={[o.width, h]} />
+    </mesh>
+  );
 }

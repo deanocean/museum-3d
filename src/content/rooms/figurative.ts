@@ -15,7 +15,7 @@ import type { RoomDef, Vec2 } from '../types';
  * in the floor marks where the painter stood.
  *
  * Local plan (metres, north is −z): the hall is x −4…4, z 1…9; the kitchen
- * is x −7.8…−4.2, z 3…6.4, through a shared wall at x −4.2…−4. Walls, clockwise:
+ * is x −6.8…−4.2, z 3…6.4, through a shared wall at x −4.2…−4. Walls, clockwise:
  *   0 N hall (courtyard frame)   1 E hall (street frame)   2 S hall (gate)
  *   3 W hall south of the kitchen (Milkmaid original)
  *   4 S kitchen (window)   5 W kitchen (back wall)   6 N kitchen   7 W hall north of the kitchen
@@ -26,13 +26,13 @@ export const KITCHEN_DOOR = { z0: 4.0, z1: 5.8, height: 2.0 } as const;
 
 /** Where each painter stood, local [x, z], and which way they looked (yaw, 0 = −z). */
 export const FOOTPRINTS = {
-  milkmaid: { at: [-1.1, 4.9] as Vec2, yaw: Math.PI / 2 },
+  milkmaid: { at: [-2.3, 4.9] as Vec2, yaw: Math.PI / 2 },
   'delft-courtyard': { at: [0, 4.1] as Vec2, yaw: 0 },
   'little-street': { at: [1.1, 5] as Vec2, yaw: -Math.PI / 2 },
 } as const;
 
 /** The kitchen table: centre, size and turn, shared by the theme (draws it) and the plan (walks round it). */
-export const KITCHEN_TABLE = { center: [-5.75, 5.25] as Vec2, width: 1.25, depth: 0.85, height: 0.74, yaw: 0.52 } as const;
+export const KITCHEN_TABLE = { center: [-4.95, 5.72] as Vec2, width: 1.1, depth: 0.72, height: 0.74, yaw: 0.3 } as const;
 
 /** The carpet-covered table against the hall's north wall, left of the courtyard frame. */
 export const HALL_TABLE = { center: [-2.65, 1.52] as Vec2, width: 1.4, depth: 0.75, height: 0.76, yaw: 0 } as const;
@@ -68,8 +68,8 @@ export const figurative: RoomDef = {
     [4, 9],
     [-4, 9],
     [-4, 6.4],
-    [-7.8, 6.4],
-    [-7.8, 3],
+    [-6.8, 6.4],
+    [-6.8, 3],
     [-4, 3],
   ],
   wallHeight: 4.2,
@@ -77,9 +77,9 @@ export const figurative: RoomDef = {
   intro:
     '1660 年前後，台夫特一戶人家的前廳。三面牆上各有一個畫框，大得像門：框是畫的邊，框後就是畫裡的房間。原畫掛在旁邊，地上的銅腳印是畫家當年站的地方。',
   paintings: [
-    { paintingId: 'milkmaid', wall: 3, offset: 0, centerHeight: 1.5, featured: true },
-    { paintingId: 'delft-courtyard', wall: 0, offset: 2.45, centerHeight: 1.55 },
-    { paintingId: 'little-street', wall: 1, offset: 2.4, centerHeight: 1.55 },
+    { paintingId: 'milkmaid', wall: 3, offset: 0.75, centerHeight: 1.5, featured: true },
+    { paintingId: 'delft-courtyard', wall: 0, offset: 1.85, centerHeight: 1.55 },
+    { paintingId: 'little-street', wall: 1, offset: 1.85, centerHeight: 1.55 },
   ],
   blocked: [
     { kind: 'wall', outline: wallPiece(3, KITCHEN_DOOR.z0) },
@@ -88,9 +88,9 @@ export const figurative: RoomDef = {
     { kind: 'furniture', outline: rotatedRect(HALL_TABLE.center, HALL_TABLE.width, HALL_TABLE.depth, HALL_TABLE.yaw, 0.1) },
     // The Spanish chair beside it, and the kitchen stool.
     { kind: 'furniture', outline: rotatedRect([-2.4, 2.47], 0.55, 0.5, 2.7, 0.05) },
-    { kind: 'furniture', outline: rotatedRect([-6.55, 5.85], 0.4, 0.4, 0, 0.05) },
+    { kind: 'furniture', outline: rotatedRect([-5.85, 6.05], 0.3, 0.25, 0, 0.05) },
     // The foot warmer by the back wall.
-    { kind: 'furniture', outline: [[-7.8, 3.6], [-7.3, 3.6], [-7.3, 4.15], [-7.8, 4.15]] },
+    { kind: 'furniture', outline: [[-6.8, 4.0], [-6.3, 4.0], [-6.3, 4.55], [-6.8, 4.55]] },
   ],
   frame: 'blackLacquer',
 };

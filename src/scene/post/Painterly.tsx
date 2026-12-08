@@ -92,8 +92,8 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   float dotRnd = hash12(cell);
   float detail = clamp((v0 + v1 + v2 + v3) * 60.0, 0.0, 1.0);
   float hi = smoothstep(0.55, 0.8, l);
-  float dots = step(0.82, dotRnd) * hi * detail;
-  col += vec3(1.0, 0.95, 0.82) * dots * 0.35 * s * (lum + 0.2);
+  float dots = step(0.78, dotRnd) * hi * detail;
+  col += vec3(1.0, 0.95, 0.82) * dots * 0.6 * s * (lum + 0.2);
 
   // Canvas: plain weave in screen space, threads about 3 px apart.
   vec2 q = px / 3.2;
@@ -144,12 +144,12 @@ export const Painterly = forwardRef<PainterlyEffect>(function Painterly(_, ref) 
       const p = state.camera.position;
       for (const [x, z] of SPOTS) near = Math.max(near, 1 - Math.min(1, Math.hypot(p.x - x, p.z - z) / 1.6));
     }
-    const target = inside ? 0.7 + 0.3 * near * near : 0;
+    const target = inside ? 0.85 + 0.15 * near * near : 0;
     const u = effect.uniforms.get('uStrength')!;
     u.value += (target - u.value) * Math.min(1, dt * 3);
     if (!inside && u.value < 0.002) u.value = 0;
     // Brush size follows the screen's height, about 3 px at 900.
-    effect.uniforms.get('uRadius')!.value = 5 * Math.max(0.6, size.height / 900);
+    effect.uniforms.get('uRadius')!.value = 7 * Math.max(0.6, size.height / 900);
     effect.uniforms.get('uTime')!.value = state.clock.elapsedTime;
   });
   return <primitive object={effect} dispose={null} />;
