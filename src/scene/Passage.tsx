@@ -112,10 +112,11 @@ const guideFragment = /* glsl */ `
   uniform float uTime;
   varying vec2 vUv;
   void main() {
-    float across = exp(-pow((vUv.x - 0.5) * 2.0, 2.0) * 6.0);
+    float ax = (vUv.x - 0.5) * 2.0;
+    float across = exp(-ax * ax * 6.0);
     // vUv.y = 0 at the near end, 1 where it vanishes into the dark.
     // Soft start just inside the passage, then darker and darker toward the gallery.
-    float fade = smoothstep(0.0, 0.12, vUv.y) * pow(1.0 - vUv.y, 2.6);
+    float fade = smoothstep(0.0, 0.12, vUv.y) * pow(clamp(1.0 - vUv.y, 0.0, 1.0), 2.6);
     // A slow pulse drifting inward, drawing the eye ahead.
     float pulse = 0.75 + 0.25 * sin(vUv.y * 9.0 - uTime * 1.2);
     gl_FragColor = vec4(uColor * across * fade * pulse, 1.0);
