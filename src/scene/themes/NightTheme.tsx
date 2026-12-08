@@ -22,6 +22,22 @@ const MOON_WORLD = (() => {
   return new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt));
 })();
 const UP = new THREE.Vector3(0, 1, 0);
+/**
+ * The dome's moon direction, as handed to StarDome; zeroed while the water
+ * draws its reflection, so the water shows only the moon's glitter path and
+ * not a second, mirrored crescent on top of it.
+ */
+const MOON_LOCAL = MOON_WORLD.clone();
+const moonSaved = new THREE.Vector3();
+const HIDE_MOON_IN_REFLECTION = {
+  before: () => {
+    moonSaved.copy(MOON_LOCAL);
+    MOON_LOCAL.set(0, 0, 0);
+  },
+  after: () => {
+    MOON_LOCAL.copy(moonSaved);
+  },
+};
 /** Render layer for constellation lines (see Sky). */
 const SKY_LINES_LAYER = 1;
 /** Radians per second the sky turns. */
@@ -77,7 +93,7 @@ export function NightTheme({ room }: ThemeProps) {
     <group position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
       <Sky swirlPaintingId={def.swirlPaintingId} />
       <group rotation-x={-Math.PI / 2}>
-        {quality === 'high' ? <WaterMirror geometry={waterGeometry} clarity={0.2} tint="#b9c3e2" ripple={0.06} wake moon={MOON_WORLD} /> : <mesh geometry={waterGeometry} material={blackWater} />}
+        {quality === 'high' ? <WaterMirror geometry={waterGeometry} clarity={0.2} tint="#b9c3e2" ripple={0.06} wake moon={MOON_WORLD} onReflect={HIDE_MOON_IN_REFLECTION} /> : <mesh geometry={waterGeometry} material={blackWater} />}
       </group>
       <PaintingSupports spots={supports} style={support} />
 
@@ -103,7 +119,7 @@ function Sky({ swirlPaintingId }: { swirlPaintingId?: string }) {
   const group = useRef<THREE.Group>(null);
   // The stars turn; the moon stays over its painting. The dome draws it in its
   // own turning frame, so hand it the moon's direction turned back.
-  const moonLocal = useMemo(() => MOON_WORLD.clone(), []);
+  const moonLocal = MOON_LOCAL;
   useFrame((_, delta) => {
     if (group.current) {
       group.current.rotation.y += delta * SKY_SPIN;

@@ -88,7 +88,7 @@ const shader = {
         vec3 nrm = normalize(vec3(n1 * 0.3, 1.0, n2 * 0.3));
         vec3 r = reflect(-view, nrm);
         float m = max(dot(r, uMoon), 0.0);
-        outCol += vec3(1.0, 0.9, 0.72) * (pow(m, 1400.0) * 3.0 + pow(m, 120.0) * 0.06);
+        outCol += vec3(1.0, 0.92, 0.78) * (pow(m, 1400.0) * 1.4 + pow(m, 160.0) * 0.035);
       }
       gl_FragColor = vec4(outCol, 1.0);
       #include <tonemapping_fragment>
@@ -109,6 +109,7 @@ export function WaterMirror({
   ripple = 1,
   wake = false,
   moon,
+  onReflect,
 }: {
   geometry: THREE.BufferGeometry;
   resolutionScale?: number;
@@ -119,7 +120,11 @@ export function WaterMirror({
   wake?: boolean;
   /** World direction to a moon whose light glitters on the water (may be changed later). */
   moon?: THREE.Vector3;
+  /** Called around the reflection pass, to leave things out of the reflection (the moon's disc). */
+  onReflect?: { before?: () => void; after?: () => void };
 }) {
+  const hooks = useRef<{ before?: () => void; after?: () => void }>({});
+  hooks.current = onReflect ?? {};
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
   const mirror = useMemo(() => {
@@ -138,7 +143,9 @@ export function WaterMirror({
     const render = m.onBeforeRender.bind(m);
     m.onBeforeRender = (...args: Parameters<THREE.Object3D['onBeforeRender']>) => {
       m.getReflectionCamera(args[2]).layers.set(0);
+      hooks.current.before?.();
       render(...args);
+      hooks.current.after?.();
     };
     return m;
   }, [geometry]);
