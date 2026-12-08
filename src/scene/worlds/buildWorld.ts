@@ -187,7 +187,7 @@ function milkStream(w: PlacedWorld, disposables: { dispose(): void }[]): THREE.M
       uniform float uTime;
       uniform vec3 uColor;
       void main() {
-        float edge = 1.0 - pow(abs(vUv.x - 0.5) * 2.0, 2.0);
+        float edge = 1.0 - min(1.0, (vUv.x - 0.5) * (vUv.x - 0.5) * 4.0);
         float streak = 0.85 + 0.15 * sin(vUv.y * 80.0 + uTime * 30.0);
         gl_FragColor = vec4(uColor * streak, edge * 0.95);
         #include <tonemapping_fragment>

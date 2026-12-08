@@ -122,7 +122,9 @@ const fragment = /* glsl */ `
 
   void main() {
     vec4 clip = uViewProj * vec4(vWorld, 1.0);
-    vec2 pu = clip.xy / clip.w * 0.5 + 0.5;
+    // Never divide by (near) zero: surfaces crossing the painter's own plane would
+    // give infinite coordinates, NaN colours, and bloom would spread them over the screen.
+    vec2 pu = clamp(clip.xy / max(clip.w, 1e-3) * 0.5 + 0.5, vec2(-20.0), vec2(20.0));
     float inFront = step(0.0, clip.w);
     vec2 border = min(pu, 1.0 - pu);
     // Inside the world the painting's edge melts into the lay-in; through the window it stays crisp.
@@ -150,7 +152,7 @@ const fragment = /* glsl */ `
       // Painted where the painter saw; dead colouring where the canvas hid it; ground and pencil beyond.
       vec3 beyond = groundAndPencil(pu, inFront) * uReveal;
       vec3 hidden = deadColouring(pu) * uReveal;
-      gl_FragColor = vec4(mix(mix(beyond, hidden, inFrame), paint.rgb, seen), 1.0);
+      gl_FragColor = vec4(max(mix(mix(beyond, hidden, inFrame), paint.rgb, seen), vec3(0.0)), 1.0);
       if (uDebug > 1.5) { float st = texture(uDepth, pu).r; gl_FragColor = vec4(clamp((clip.w - st) * 4.0, 0.0, 1.0), clamp((st - clip.w) * 4.0, 0.0, 1.0), st / 5.0, 1.0); }
       else if (uDebug > 0.5) gl_FragColor = vec4(mix(vec3(0.1, 0.2, 1.0), vec3(1.0, 0.2, 0.1), seen) * (0.6 + 0.4 * fract(vUv.x * 4.0)), 1.0);
     }
