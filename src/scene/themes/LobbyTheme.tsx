@@ -14,7 +14,6 @@ import { SITE } from '../../content/site';
 import { BAND, Doorway } from '../lobby/Doorway';
 import { Column, useColumnGeometry } from '../lobby/Column';
 import { FloorMedallion } from '../lobby/FloorMedallion';
-import { Niche, NICHE_WIDTH } from '../lobby/Niche';
 import { CofferedDome, oculusHeight, type DomeSpec } from '../lobby/CofferedDome';
 import type { ThemeProps } from './types';
 
@@ -25,8 +24,6 @@ const DOME: DomeSpec = { radius: 7.3, rise: 4.4, oculus: SKYLIGHT_RADIUS, column
 const DUST_AREA = circle(0.4, 0.6, 1.6, 12);
 const DUST_HEIGHTS: [number, number] = [0.4, 9];
 const WELL_HEIGHT = 0.9;
-/** The one wall with no doorway (south-west) holds a niche with a bust. */
-const NICHE_WALL = 5;
 /** Daylight transom over the front doors. */
 const ENTRANCE_TRANSOM = 0.7;
 const SERIF = '"Noto Serif TC", "Songti TC", "PMingLiU", serif';
@@ -85,9 +82,7 @@ export function LobbyTheme({ room }: ThemeProps) {
         ...def.doorways,
         ...(def.futureDoors ?? []).map((fd) => ({ wall: fd.wall, offset: fd.offset, width: fd.width ?? 2.6, height: fd.height ?? 3.8 })),
         ...(def.entrance ? [{ ...def.entrance }] : []),
-      ]
-        .map((d) => ({ ...d, width: d.width + 2 * BAND + 0.04 }))
-        .concat([{ wall: NICHE_WALL, offset: 0, width: NICHE_WIDTH + 0.04, height: 3 }]),
+      ].map((d) => ({ ...d, width: d.width + 2 * BAND + 0.04 })),
     [def],
   );
 
@@ -100,7 +95,6 @@ export function LobbyTheme({ room }: ThemeProps) {
     >
       <mesh geometry={floor} material={mats.floor} receiveShadow />
       <FloorMedallion radius={3.4} />
-      <Niche wall={room.walls[NICHE_WALL]} offset={0} stone={mats.limestone} />
 
       {/* Flat spandrels from the octagon to the dome, the coffered dome, and the oculus well */}
       <mesh geometry={ceiling} position-y={H} material={mats.ceiling} receiveShadow />
