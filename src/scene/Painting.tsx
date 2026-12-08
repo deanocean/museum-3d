@@ -6,6 +6,8 @@ import { scannedMaterial } from '../lib/scannedMaterial';
 import { useMuseum } from '../state/store';
 import type { PlacedPainting } from '../world/world';
 import { spotFor } from './PaintingLights';
+import { sweepFrame } from './frameProfiles';
+import { reliefFor } from './paintingRelief';
 import { usePaintingTexture } from './paintingTexture';
 import type { ThemeEntry } from './themes';
 
@@ -27,7 +29,7 @@ const gold = () =>
   });
 
 const FRAMES: Record<FrameStyle, FrameSpec> = {
-  gilded: { width: 0.085, depth: 0.065, material: gold },
+  gilded: { width: 0.095, depth: 0.07, material: gold },
   darkWood: {
     width: 0.075,
     depth: 0.06,
@@ -62,22 +64,27 @@ interface PaintingProps {
 /** Wall label: 20 × 10 cm, centre 1.35 m above the floor, 25 cm right of the frame. */
 const LABEL = { w: 0.2, h: 0.1, centreY: 1.35, gap: 0.25 };
 
+/** Paintings, frames and labels stay lit live; in a bake they only cast shadow and bounce light. */
+const OCCLUDER = { bake: 'occluder' } as const;
+
 /**
  * One painting on a wall: canvas at true size, a moulded frame, an optional
  * fabric bay behind it, and a wall label. Its light comes from PaintingLights.
  */
-/** Paintings, frames and labels stay lit live; in a bake they only cast shadow and bounce light. */
-const OCCLUDER = { bake: 'occluder' } as const;
 
 export function Painting({ placed, theme }: PaintingProps) {
   const { painting, widthM: w, heightM: h, frame } = placed;
   const focused = useMuseum((s) => s.focusedPaintingId === painting.id);
   const texture = usePaintingTexture(painting, focused);
+  const quality = useMuseum((s) => s.quality);
+  const image = texture.image as (CanvasImageSource & { width: number; height: number }) | undefined;
+  const relief = useMemo(() => (quality === 'high' && image?.width ? reliefFor(image) : null), [quality, image]);
+  const reliefStrength = 0.35 * (painting.impasto ?? 0.25);
   const spec = FRAMES[frame];
   const liner = spec.liner ?? 0;
   const band = liner + spec.width;
 
-  const frameGeometry = useMemo(() => buildFrameGeometry(w, h, band, spec.depth, liner + 0.002), [w, h, band, spec, liner]);
+  const frameGeometry = useMemo(() => sweepFrame(frame, w, h, band, spec.depth, liner + 0.002), [frame, w, h, band, spec, liner]);
   const linerGeometry = useMemo(() => (liner ? buildFrameGeometry(w, h, liner + 0.002, CANVAS_OFFSET + 0.008, 0.002) : null), [w, h, liner]);
   const frameMaterial = useMemo(() => spec.material(), [spec]);
   const linerMaterial = useMemo(() => gold(), []);
@@ -114,7 +121,18 @@ export function Painting({ placed, theme }: PaintingProps) {
         )}
         <mesh position-z={CANVAS_OFFSET} userData={{ paintingId: painting.id, bake: 'occluder' }}>
           <planeGeometry args={[w, h]} />
-          <meshStandardMaterial map={texture} roughness={0.62} metalness={0} userData={{ envScale: 0.35 }} />
+          {/* Varnished canvas: a thin clear coat over the paint, with relief from the strokes on high quality. */}
+          <meshPhysicalMaterial
+            key={relief ? relief.uuid : 'flat'}
+            map={texture}
+            roughness={0.62}
+            metalness={0}
+            normalMap={relief}
+            normalScale={[reliefStrength, reliefStrength]}
+            clearcoat={0.35}
+            clearcoatRoughness={0.38}
+            userData={{ envScale: 0.35 }}
+          />
         </mesh>
         {/* Stretcher depth: dark sides so the canvas reads as an object, not a decal. */}
         <mesh position-z={(CANVAS_OFFSET - 0.004) / 2} userData={OCCLUDER}>

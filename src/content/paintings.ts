@@ -10,6 +10,7 @@ import type { Painting } from './types';
 export const PAINTINGS = [
   {
     id: 'starry-night',
+    impasto: 1,
     title: { zh: '星夜', en: 'The Starry Night' },
     artist: { zh: '文森・梵谷', en: 'Vincent van Gogh' },
     year: '1889',
@@ -24,6 +25,7 @@ export const PAINTINGS = [
   },
   {
     id: 'starry-night-rhone',
+    impasto: 0.9,
     title: { zh: '隆河上的星夜', en: 'Starry Night Over the Rhône' },
     artist: { zh: '文森・梵谷', en: 'Vincent van Gogh' },
     year: '1888',
@@ -38,6 +40,7 @@ export const PAINTINGS = [
   },
   {
     id: 'cafe-terrace',
+    impasto: 0.9,
     title: { zh: '夜間露天咖啡座', en: 'Café Terrace at Night' },
     artist: { zh: '文森・梵谷', en: 'Vincent van Gogh' },
     year: '1888',
@@ -55,6 +58,7 @@ export const PAINTINGS = [
   },
   {
     id: 'falling-rocket',
+    impasto: 0.15,
     title: { zh: '黑與金的夜曲：墜落的煙火', en: 'Nocturne in Black and Gold – The Falling Rocket' },
     artist: { zh: '詹姆斯・惠斯勒', en: 'James McNeill Whistler' },
     year: '約 1875',
@@ -69,6 +73,7 @@ export const PAINTINGS = [
   },
   {
     id: 'two-men-moon',
+    impasto: 0.1,
     title: { zh: '兩人望月', en: 'Two Men Contemplating the Moon' },
     artist: { zh: '卡斯帕・大衛・弗里德里希', en: 'Caspar David Friedrich' },
     year: '約 1825–30',

@@ -40,6 +40,8 @@ export interface Painting {
   description: string;
   /** Colours used for the placeholder until the real image is downloaded. */
   palette: readonly string[];
+  /** How thick the paint stands, 0 (smooth glaze) to 1 (heavy impasto). Drives the surface relief. Default 0.25. */
+  impasto?: number;
 }
 
 export interface Doorway {
