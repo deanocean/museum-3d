@@ -24,8 +24,8 @@ from mathutils import Vector
 
 args = sys.argv[sys.argv.index("--") + 1:]
 ROOM = args[0]
-RES = int(args[1]) if len(args) > 1 else 2048
-SAMPLES = int(args[2]) if len(args) > 2 else 256
+RES = int(args[1]) if len(args) > 1 else 1024
+SAMPLES = int(args[2]) if len(args) > 2 else 128
 SRC = os.path.join("bake", "input")
 OUT = os.path.join("public", "bake")
 os.makedirs(OUT, exist_ok=True)
@@ -102,7 +102,7 @@ for spec in json.load(open(os.path.join(SRC, f"{ROOM}.lights.json"))):
         direction = to_blender(spec["target"]) - obj.location
         obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
     lights.append(data)
-print(f"{ROOM}: {len(receivers)} receivers, {len(emitters)} emitters, {len(lights)} lights")
+print(f"{ROOM}: {len(receivers)} receivers, {len(emitters)} emitters, {len(lights)} lights", flush=True)
 
 # ---- lightmap UVs ------------------------------------------------------------
 bpy.ops.object.select_all(action="DESELECT")
@@ -134,6 +134,7 @@ scene.render.bake.margin = 8
 
 
 def bake(pass_filter):
+    print(f"baking {sorted(pass_filter)}", flush=True)
     bpy.ops.object.bake(type="DIFFUSE", pass_filter=pass_filter, use_clear=True, margin=8)
     return np.array(image.pixels[:], dtype=np.float32).reshape(RES, RES, 4)
 

@@ -45,7 +45,7 @@ jobs:
         run: |
           for id in ${{ steps.rooms.outputs.ids }}; do
             echo "::group::bake $id"
-            blender -b --factory-startup -P scripts/blender/bake_room.py -- "$id" 2048 256
+            blender -b --factory-startup -P scripts/blender/bake_room.py -- "$id" 1024 128
             node scripts/bake-manifest.mjs record "$id"
             echo "::endgroup::"
           done
