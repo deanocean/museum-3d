@@ -9,8 +9,10 @@ import type { ThemeProps } from '../types';
 import { Kitchen } from './Kitchen';
 import { BeamedCeiling, CrossWindow, Curtain, PaintingBehind, WindowGlow, faceOf, Footprint, PictureFrameDoor, Reveal, WallFace, WallGroup, type Opening } from './parts';
 import { Chandelier } from './Chandelier';
+import { Sunbeams, type WindowRect } from './Sunbeams';
 import { HallFurniture } from './HallFurniture';
-import { MARBLE_SQUARE, marbleChecker, marbleRoughness } from './textures';
+import { Decor } from './Decor';
+import { MARBLE_SQUARE, marbleChecker, marbleRoughness, outsideView } from './textures';
 
 /** Height of the front hall and of the kitchen, metres. */
 export const HALL_HEIGHT = 4.2;
@@ -32,6 +34,17 @@ const HALL_WINDOWS: Opening[] = [
   { offset: 2.7, width: 1.05, bottom: 1.45, top: 3.75 },
 ];
 
+/**
+ * The windows the sun comes through, in the room's local frame: the two
+ * street windows (wall 2, z = 9; offset +2.7 is x −2.7) and the Milkmaid's
+ * (wall 4, z = 6.4, x −6.5…−5.5). Keep in step with HALL_WINDOWS and Kitchen's WINDOW.
+ */
+const SUNLIT_WINDOWS: WindowRect[] = [
+  { x0: -3.22, x1: -2.18, y0: 1.5, y1: 3.7, z: 9 },
+  { x0: 2.18, x1: 3.22, y0: 1.5, y1: 3.7, z: 9 },
+  { x0: -6.45, x1: -5.55, y0: 1.25, y1: 2.7, z: 6.4 },
+];
+
 export interface DelftMaterials {
   plaster: THREE.MeshStandardMaterial;
   kitchenPlaster: THREE.MeshStandardMaterial;
@@ -41,11 +54,35 @@ export interface DelftMaterials {
   ebonyRipple: THREE.MeshStandardMaterial;
   gilt: THREE.MeshStandardMaterial;
   brass: THREE.MeshStandardMaterial;
+  wornBrass: THREE.MeshStandardMaterial;
   blackMarble: THREE.MeshStandardMaterial;
 }
 
 function useDelftMaterials(): DelftMaterials {
   return useMemo(() => {
+    const m = build();
+    // Daylight falls from the windows low in the walls: plaster darkens toward the ceiling.
+    shadeTowardCeiling(m.plaster, 1.6, 4.2, 0.62);
+    shadeTowardCeiling(m.kitchenPlaster, 1.4, 3.2, 0.7);
+    return m;
+  }, []);
+}
+
+/** Darkens a material with height (local y between y0 and y1, down to `floor` of its colour). */
+function shadeTowardCeiling(mat: THREE.Material, y0: number, y1: number, floor: number) {
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vShadeY;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvShadeY = (modelMatrix * vec4(transformed, 1.0)).y;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vShadeY;')
+      .replace('#include <map_fragment>', `#include <map_fragment>\ndiffuseColor.rgb *= mix(1.0, ${floor.toFixed(3)}, smoothstep(${y0.toFixed(3)}, ${y1.toFixed(3)}, vShadeY));`);
+  };
+  mat.customProgramCacheKey = () => `shade-${y0}-${y1}-${floor}`;
+}
+
+function build(): DelftMaterials {
+  {
     const gilt = new THREE.MeshStandardMaterial({ color: '#c9a259', metalness: 0.9, roughness: 0.35 });
     const ebony = scannedMaterial('dark_wood', { uvTile: 1, color: '#2b2522', roughness: 0.42, normalScale: 0.5 }, { color: '#16120f' });
     return {
@@ -61,9 +98,10 @@ function useDelftMaterials(): DelftMaterials {
         return m;
       })(),
       brass: new THREE.MeshStandardMaterial({ color: '#d8b060', metalness: 1, roughness: 0.22 }),
+      wornBrass: new THREE.MeshStandardMaterial({ color: '#7d6338', metalness: 0.8, roughness: 0.55 }),
       blackMarble: new THREE.MeshStandardMaterial({ color: '#16130f', roughness: 0.3 }),
     };
-  }, []);
+  }
 }
 
 /**
@@ -173,12 +211,14 @@ export function DelftHouse({ room }: ThemeProps) {
       <Chandelier position={[0, HALL_HEIGHT, 5]} brass={m.brass} />
 
       {Object.entries(FOOTPRINTS).map(([id, f]) => (
-        <Footprint key={id} at={f.at} yaw={f.yaw} brass={m.brass} />
+        <Footprint key={id} at={f.at} yaw={f.yaw} brass={m.wornBrass} />
       ))}
 
       <HallFurniture oak={m.oak} brass={m.brass} />
+      <Decor oak={m.oak} ebony={m.ebony} brass={m.brass} />
       <Kitchen room={room} materials={m} />
       <Sun />
+      <Sunbeams windows={SUNLIT_WINDOWS} sunDir={SUN_DIR} density={0.065} />
     </group>
   );
 }
@@ -245,25 +285,10 @@ function Sun() {
  */
 function DaylightBeyond({ o, roomId }: { o: Opening; roomId: string }) {
   const shown = useMuseum((s) => s.isolatedShown === roomId);
-  const mat = useMemo(() => {
-    const c = document.createElement('canvas');
-    c.width = 8;
-    c.height = 256;
-    const g = c.getContext('2d')!;
-    const grad = g.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, '#fffaf0');
-    grad.addColorStop(0.55, '#fff1d8');
-    grad.addColorStop(1, '#d8c7a6');
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 8, 256);
-    const map = new THREE.CanvasTexture(c);
-    map.colorSpace = THREE.SRGBColorSpace;
-    return new THREE.MeshBasicMaterial({ map, color: new THREE.Color(1.9, 1.85, 1.75) });
-  }, []);
-  const h = o.top - o.bottom;
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ map: outsideView('door'), color: new THREE.Color(1.45, 1.42, 1.35) }), []);
   return (
-    <mesh visible={shown} position={[o.offset, o.bottom + h / 2, -0.45]} material={mat}>
-      <planeGeometry args={[o.width + 0.2, h + 0.2]} />
+    <mesh visible={shown} position={[o.offset, 3.2, -3.4]} material={mat}>
+      <planeGeometry args={[12, 9]} />
     </mesh>
   );
 }

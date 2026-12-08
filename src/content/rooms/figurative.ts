@@ -37,6 +37,21 @@ export const KITCHEN_TABLE = { center: [-4.95, 5.72] as Vec2, width: 1.1, depth:
 /** The carpet-covered table against the hall's north wall, left of the courtyard frame. */
 export const HALL_TABLE = { center: [-2.65, 1.52] as Vec2, width: 1.4, depth: 0.75, height: 0.76, yaw: 0 } as const;
 
+/** The rest of the furnishings (see src/scene/themes/delft/Decor.tsx), local plan positions. */
+export const DECOR = {
+  /** Oak cupboard against the east wall, north of the street frame. */
+  kast: { at: [3.7, 2.2] as Vec2, width: 1.5, depth: 0.6, height: 2.35 },
+  /** Wall map over a bench on the west wall, south of the Milkmaid original. */
+  map: { at: [-4, 8.25] as Vec2, y: 2.05, w: 1.3, h: 0.95 },
+  bench: { at: [-3.8, 8.25] as Vec2, length: 1.4 },
+  mirror: { at: [-4, 1.5] as Vec2, y: 1.7 },
+  /** Peg rail with a hat and a cloak, beside the mirror. */
+  pegs: { at: [-4, 2.45] as Vec2, y: 1.75 },
+  slippers: { at: [-3.35, 6.55] as Vec2 },
+  plates: { at: [-5.7, 3] as Vec2, y: 1.75 },
+  pail: { at: [-4.75, 3.35] as Vec2 },
+} as const;
+
 function rotatedRect(c: Vec2, w: number, d: number, yaw: number, pad: number): Vec2[] {
   const cos = Math.cos(yaw);
   const sin = Math.sin(yaw);
@@ -89,6 +104,9 @@ export const figurative: RoomDef = {
     // The Spanish chair beside it, and the kitchen stool.
     { kind: 'furniture', outline: rotatedRect([-2.4, 2.47], 0.55, 0.5, 2.7, 0.05) },
     { kind: 'furniture', outline: rotatedRect([-5.85, 6.05], 0.3, 0.25, 0, 0.05) },
+    { kind: 'furniture', outline: [[3.4, 1.4], [4, 1.4], [4, 3.0], [3.4, 3.0]] },
+    { kind: 'furniture', outline: [[-4, 7.5], [-3.6, 7.5], [-3.6, 9.0], [-4, 9.0]] },
+    { kind: 'furniture', outline: rotatedRect([-4.75, 3.35], 0.4, 0.4, 0, 0.02) },
     // The foot warmer by the back wall.
     { kind: 'furniture', outline: [[-6.8, 4.0], [-6.3, 4.0], [-6.3, 4.55], [-6.8, 4.55]] },
   ],

@@ -10,7 +10,7 @@ import sprites from '../content/generated/sound-sprites.json';
  */
 
 /** A room theme picks its bed and floor sound in scene/themes/index.ts. */
-export type AmbienceBed = 'lobby' | 'night' | 'quiet';
+export type AmbienceBed = 'lobby' | 'night' | 'quiet' | 'delft';
 export type FootstepSurface = 'stone' | 'water';
 type BedId = AmbienceBed;
 
@@ -49,6 +49,7 @@ class Ambience {
     this.beds.set('lobby', this.lobbyBed());
     this.beds.set('night', this.nightBed());
     this.beds.set('quiet', this.quietBed());
+    this.beds.set('delft', this.delftBed());
     this.loadWading();
   }
 
@@ -230,6 +231,95 @@ class Ambience {
   /** True when a bed is audible, so generators can rest while it is faded out. */
   private audible(id: BedId) {
     return this.current === id;
+  }
+
+  /**
+   * A house in Delft at noon: the soft air of the street through the open
+   * door, sparrows now and then, a clock ticking in the hall, and every so
+   * often the carillon of the Nieuwe Kerk far off.
+   */
+  private delftBed(): Bed {
+    const ctx = this.ctx!;
+    const gain = this.bedGain();
+    // Street air: low, band-passed noise, barely there.
+    const air = ctx.createBufferSource();
+    air.buffer = this.noise;
+    air.loop = true;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 500;
+    bp.Q.value = 0.6;
+    const airGain = ctx.createGain();
+    airGain.gain.value = 0.05;
+    air.connect(bp).connect(airGain).connect(gain);
+    air.start();
+    // One pending timer per voice, kept by slot so the list never grows.
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const every = (fn: () => void, min: number, max: number) => {
+      const slot = timers.length;
+      const loop = () => {
+        if (this.audible('delft')) fn();
+        timers[slot] = setTimeout(loop, min + Math.random() * (max - min));
+      };
+      timers[slot] = setTimeout(loop, min * Math.random());
+    };
+    // The clock: a soft wooden tick-tock.
+    let tock = false;
+    every(() => {
+      const t = ctx.currentTime;
+      const o = ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.value = tock ? 1650 : 1900;
+      tock = !tock;
+      const e = ctx.createGain();
+      e.gain.setValueAtTime(0.012, t);
+      e.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
+      o.connect(e).connect(gain);
+      e.connect(this.reverb!);
+      o.start(t);
+      o.stop(t + 0.05);
+    }, 1000, 1000);
+    // Sparrows: short bursts of quick falling chirps, from outside.
+    every(() => {
+      const n = 2 + Math.floor(Math.random() * 4);
+      for (let k = 0; k < n; k++) {
+        const t = ctx.currentTime + k * (0.09 + Math.random() * 0.08);
+        const o = ctx.createOscillator();
+        o.type = 'sine';
+        const f = 3800 + Math.random() * 1400;
+        o.frequency.setValueAtTime(f, t);
+        o.frequency.exponentialRampToValueAtTime(f * 0.7, t + 0.06);
+        const e = ctx.createGain();
+        e.gain.setValueAtTime(0.0001, t);
+        e.gain.exponentialRampToValueAtTime(0.012, t + 0.01);
+        e.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+        o.connect(e).connect(gain);
+        o.start(t);
+        o.stop(t + 0.08);
+      }
+    }, 3500, 9000);
+    // The carillon: a short falling phrase of bells, far away.
+    every(() => {
+      const notes = [784, 698, 659, 587, 523];
+      notes.forEach((f, k) => {
+        const t = ctx.currentTime + k * 0.55;
+        for (const [ratio, amp] of [[0.5, 0.5], [1, 1], [1.19, 0.5], [1.5, 0.35], [2, 0.3], [2.52, 0.15]] as const) {
+          const o = ctx.createOscillator();
+          o.type = 'sine';
+          o.frequency.value = f * ratio;
+          const e = ctx.createGain();
+          e.gain.setValueAtTime(0.0001, t);
+          e.gain.exponentialRampToValueAtTime(0.006 * amp, t + 0.01);
+          e.gain.exponentialRampToValueAtTime(0.0001, t + 3.2 / ratio);
+          o.connect(e);
+          e.connect(this.reverb!);
+          e.connect(gain);
+          o.start(t);
+          o.stop(t + 3.3 / ratio);
+        }
+      });
+    }, 45000, 70000);
+    return { gain, stop: () => (air.stop(), timers.forEach(clearTimeout)) };
   }
 
   private quietBed(): Bed {

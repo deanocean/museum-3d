@@ -64,7 +64,7 @@ export function Kitchen({ room, materials: m }: { room: PlacedRoom; materials: D
 
       <WallGroup wall={walls[4]}>
         <Reveal o={WINDOW} depth={WALL_DEPTH} material={m.kitchenPlaster} />
-        <CrossWindow o={WINDOW} depth={WALL_DEPTH} oak={m.oak} broken brightness={2.9} />
+        <CrossWindow o={WINDOW} depth={WALL_DEPTH} oak={m.oak} broken brightness={2.9} view="courtyard" />
         <WindowGlow o={WINDOW} intensity={11} color="#e9eef2" />
       </WallGroup>
 
