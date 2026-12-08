@@ -144,7 +144,7 @@ function Sky({ swirlPaintingId }: { swirlPaintingId?: string }) {
  * of the frame darkens into the starred dark of the passage veil beyond, so
  * stepping through is one continuous fall into night.
  */
-function LightDoor({ roomId, wall, offset, width, height }: { roomId: string; wall: Wall; offset: number; width: number; height: number }) {
+export function LightDoor({ roomId, wall, offset, width, height }: { roomId: string; wall: Wall; offset: number; width: number; height: number }) {
   const materials = useMemo(
     () => ({
       line: new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe2b8').multiplyScalar(1.4), toneMapped: false }),

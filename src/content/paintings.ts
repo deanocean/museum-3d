@@ -170,6 +170,52 @@ export const PAINTINGS = [
       '雷斯達爾從河岸低處仰望一座石砌風車，讓它高過遠處的教堂塔，頂著厚重的雲。河上帆船停泊，岸邊三個女人走過，一天就要結束。',
     palette: ['#4f5560', '#b9b2a0', '#2c2a24', '#7d8a96'],
   },
+  // ---- Gallery VII, the sublime: a summit above the sea of fog ----
+  {
+    id: 'fighting-temeraire',
+    impasto: 0.45,
+    title: { zh: '戰艦無畏號', en: 'The Fighting Temeraire' },
+    artist: { zh: '約瑟夫・瑪羅德・威廉・透納', en: 'J. M. W. Turner' },
+    year: '1839',
+    medium: '油彩、畫布',
+    sizeCm: { w: 121.6, h: 90.7 },
+    collection: { zh: '倫敦國家美術館', en: 'The National Gallery, London', url: 'https://www.nationalgallery.org.uk/paintings/joseph-mallord-william-turner-the-fighting-temeraire' },
+    license: 'PD-Art',
+    source: { kind: 'commons', file: 'The_Fighting_Temeraire,_JMW_Turner,_National_Gallery.jpg', search: 'Fighting Temeraire Turner National Gallery' },
+    description:
+      '曾在特拉法加海戰立功的老戰艦，被一艘冒著黑煙的小蒸汽拖船拖往船塢拆解。透納把它畫得像幽靈一樣蒼白，讓整片落日燒紅了天空與河面：一個時代正在沉下去。',
+    palette: ['#d9a441', '#c8562c', '#8fa3b0', '#e8dcc0'],
+  },
+  {
+    id: 'raft-of-medusa',
+    impasto: 0.3,
+    title: { zh: '梅杜莎之筏', en: 'The Raft of the Medusa' },
+    artist: { zh: '泰奧多爾・傑利柯', en: 'Théodore Géricault' },
+    year: '1818–19',
+    medium: '油彩、畫布',
+    sizeCm: { w: 716, h: 491 },
+    collection: { zh: '巴黎羅浮宮', en: 'Musée du Louvre, Paris', url: 'https://collections.louvre.fr/en/ark:/53355/cl010059199' },
+    license: 'PD-Art',
+    source: { kind: 'commons', file: 'JEAN_LOUIS_THÉODORE_GÉRICAULT_-_La_Balsa_de_la_Medusa_(Museo_del_Louvre,_1818-19).jpg', search: 'Géricault Raft of the Medusa Louvre' },
+    description:
+      '1816 年法國軍艦梅杜莎號擱淺，一百五十人擠上木筏，在海上漂了十三天，只有十五人生還。傑利柯訪問倖存者、做了木筏模型，把他們望見遠方船影、拚命揮手的那一刻，畫成比真人還大的畫面。',
+    palette: ['#3b3324', '#7a6440', '#c2a46a', '#1d1a14'],
+  },
+  {
+    id: 'wanderer-fog',
+    impasto: 0.15,
+    title: { zh: '霧海上的旅人', en: 'Wanderer above the Sea of Fog' },
+    artist: { zh: '卡斯帕・大衛・弗里德里希', en: 'Caspar David Friedrich' },
+    year: '約 1818',
+    medium: '油彩、畫布',
+    sizeCm: { w: 74.8, h: 94.8 },
+    collection: { zh: '漢堡美術館', en: 'Hamburger Kunsthalle', url: 'https://online-sammlung.hamburger-kunsthalle.de/en/objekt/HK-5161' },
+    license: 'PD-Art',
+    source: { kind: 'commons', file: 'Caspar_David_Friedrich_-_Wanderer_above_the_sea_of_fog.jpeg', search: 'Caspar David Friedrich Wanderer above the sea of fog' },
+    description:
+      '一個人背對我們站在岩頂，腳下是一整片翻湧的雲霧，遠處的山脊從霧裡浮出。我們看不到他的臉，只能站在他身後，和他一起面對那片看不到盡頭的風景。',
+    palette: ['#8c98a4', '#c9ced2', '#3a3630', '#6d7a86'],
+  },
 ] as const satisfies readonly Painting[];
 
 export type PaintingId = (typeof PAINTINGS)[number]['id'];

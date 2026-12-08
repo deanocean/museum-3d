@@ -66,6 +66,18 @@
       "res": "1k",
       "sizeM": 2.0,
       "use": "figurative: ebony frame doors"
+    },
+    {
+      "id": "rock_face",
+      "res": "2k",
+      "sizeM": 2.38,
+      "use": "sublime: the ridge's rock"
+    },
+    {
+      "id": "rock_boulder_dry",
+      "res": "1k",
+      "sizeM": 1.8,
+      "use": "sublime: boulders on the brink"
     }
   ],
   "models": [

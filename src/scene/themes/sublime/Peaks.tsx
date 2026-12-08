@@ -1,0 +1,83 @@
+import { useEffect, useMemo } from 'react';
+import * as THREE from 'three';
+import { SEA_LEVEL } from './CloudSea';
+import { fbm2, noise2 } from './terrain';
+
+/** Ring of mountains round the ridge, local plan: centre, inner and outer radius, metres. */
+const CENTER: [number, number] = [1, -18];
+const INNER = 24;
+const OUTER = 56;
+
+/** Sharp crests: folded noise, so ridgelines run as lines instead of blobs. */
+function ridged(x: number, z: number) {
+  let s = 0;
+  let a = 0.5;
+  let norm = 0;
+  for (let i = 0; i < 5; i++) {
+    const n = 1 - Math.abs(noise2(x, z) * 2 - 1);
+    s += a * n * n;
+    norm += a;
+    x = x * 2.1 + 5.3;
+    z = z * 2.1 - 3.1;
+    a *= 0.5;
+  }
+  return s / norm;
+}
+
+/** How high the range stands in each direction (local azimuth, 0 = −z, toward +x). */
+function amplitude(az: number) {
+  const north = Math.max(0, Math.cos(az)); // behind the Wanderer: kept low, so the fog lies open as in the painting
+  const east = Math.max(0, Math.sin(az)); // behind the raft: low, drowned
+  const west = Math.max(0, -Math.sin(az)); // into the sunset
+  return 15 + 1.5 * north - 3 * east + 4 * west + 7 * (fbm2(az * 1.3, 4.2, 2) - 0.5);
+}
+
+/**
+ * Far mountains: one ring of rock around the summit, mostly drowned in the
+ * cloud, so only crests and ridgelines stand out of it, greyer and fainter
+ * with distance in the scene fog.
+ */
+export function Peaks() {
+  const geometry = useMemo(() => {
+    const SEG_A = 360;
+    const SEG_R = 56;
+    const positions = new Float32Array((SEG_A + 1) * (SEG_R + 1) * 3);
+    const colors = new Float32Array(positions.length);
+    const rock = new THREE.Color('#58606a');
+    const pale = new THREE.Color('#8d949c');
+    const c = new THREE.Color();
+    for (let i = 0; i <= SEG_A; i++) {
+      const az = (i / SEG_A) * Math.PI * 2;
+      const amp = amplitude(az);
+      for (let j = 0; j <= SEG_R; j++) {
+        const r = INNER + (OUTER - INNER) * (j / SEG_R);
+        const x = CENTER[0] + Math.sin(az) * r;
+        const z = CENTER[1] - Math.cos(az) * r;
+        const rise = THREE.MathUtils.smoothstep(r, INNER, INNER + 16);
+        const h = ridged(x * 0.04 + 7, z * 0.04 - 2);
+        const y = SEA_LEVEL - 10 + amp * rise * (0.25 + h);
+        const k = i * (SEG_R + 1) + j;
+        positions.set([x, y, z], k * 3);
+        c.copy(rock).lerp(pale, THREE.MathUtils.smoothstep(h, 0.55, 0.85) * 0.6);
+        colors.set([c.r, c.g, c.b], k * 3);
+      }
+    }
+    const index: number[] = [];
+    for (let i = 0; i < SEG_A; i++) {
+      for (let j = 0; j < SEG_R; j++) {
+        const a = i * (SEG_R + 1) + j;
+        const b = a + SEG_R + 1;
+        index.push(a, a + 1, b, b, a + 1, b + 1);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    g.setIndex(index);
+    g.computeVertexNormals();
+    return g;
+  }, []);
+  const material = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), []);
+  useEffect(() => () => (material.dispose(), geometry.dispose()), [material, geometry]);
+  return <mesh geometry={geometry} material={material} userData={{ bake: 'skip' }} />;
+}

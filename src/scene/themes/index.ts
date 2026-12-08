@@ -7,6 +7,8 @@ import { DelftHouse } from './delft/DelftHouse';
 import { DelftGang } from './delft/Gang';
 import { LobbyTheme } from './LobbyTheme';
 import { NightTheme } from './NightTheme';
+import { SublimeTheme } from './sublime/SublimeTheme';
+import { SUBLIME_FOG } from './sublime/weather';
 import type { ThemeProps } from './types';
 
 /** How a theme lights the paintings hung in it. */
@@ -87,5 +89,19 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     footsteps: 'stone',
     isolated: true,
     passage: { wall: '#d9d0bf', floor: '#2a2622', light: '#fff0d8' },
+  },
+  sublime: {
+    Component: SublimeTheme,
+    // Open daylight (or storm-dark): a soft, warm key keeps each work readable against the sky.
+    spot: { color: '#fff0dc', intensity: 26, distance: 3.4, belowCeiling: 7.5, fixture: false },
+    label: 'dark',
+    labels: false,
+    environment: { zenith: '#a9b6c8', horizon: '#d8c7ad', ground: '#4a4540', intensity: 0.6 },
+    ambience: 'sublime',
+    footsteps: 'stone',
+    // Mutated every frame by the theme: the haze follows the weather.
+    fog: SUBLIME_FOG,
+    isolated: true,
+    passage: { wall: '#3d3a36', floor: '#26241f', light: '#ffd9a8' },
   },
 };
