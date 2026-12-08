@@ -53,7 +53,26 @@ async function getJson(url) {
   return (await politeFetch(url)).json();
 }
 
-async function resolveCommons(file) {
+/** Finds a file by search words when its exact name is not on Commons (renamed or mistyped). */
+async function searchCommons(words) {
+  const api = new URL('https://commons.wikimedia.org/w/api.php');
+  api.search = new URLSearchParams({ action: 'query', format: 'json', list: 'search', srsearch: `${words} filetype:bitmap`, srnamespace: '6', srlimit: '1' }).toString();
+  const hit = (await getJson(api)).query?.search?.[0];
+  if (!hit) throw new Error(`Commons search found nothing for "${words}"`);
+  console.log(`      found by search: ${hit.title}`);
+  return hit.title.replace(/^File:/, '');
+}
+
+async function resolveCommons(file, search) {
+  try {
+    return await resolveCommonsFile(file);
+  } catch (err) {
+    if (!search) throw err;
+    return resolveCommonsFile(await searchCommons(search));
+  }
+}
+
+async function resolveCommonsFile(file) {
   const api = new URL('https://commons.wikimedia.org/w/api.php');
   api.search = new URLSearchParams({
     action: 'query',
@@ -106,7 +125,7 @@ async function main() {
     }
     try {
       const resolved =
-        source.kind === 'commons' ? await resolveCommons(source.file) : await resolveMet(source.objectId);
+        source.kind === 'commons' ? await resolveCommons(source.file, source.search) : await resolveMet(source.objectId);
       const res = await politeFetch(resolved.url);
       const original = Buffer.from(await res.arrayBuffer());
       const meta = await sharp(original, { limitInputPixels: false }).metadata();

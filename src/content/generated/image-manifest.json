@@ -12,6 +12,19 @@
     "licence": "Public domain",
     "fetchedAt": "2026-12-07"
   },
+  "delft-courtyard": {
+    "file": "paintings/delft-courtyard.jpg",
+    "fullFile": "paintings/delft-courtyard@full.jpg",
+    "width": 1717,
+    "height": 2048,
+    "originalWidth": 3465,
+    "originalHeight": 4134,
+    "trimmed": false,
+    "sha256": "999c50884161295f55f02e5dde7d1bbdec6496df71b85a964ec6aacad887bffc",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Pieter_de_Hooch_-_The_Courtyard_of_a_House_in_Delft.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-08"
+  },
   "falling-rocket": {
     "file": "paintings/falling-rocket.jpg",
     "fullFile": "paintings/falling-rocket@full.jpg",
@@ -24,6 +37,32 @@
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Whistler-Nocturne_in_black_and_gold.jpg",
     "licence": "Public domain",
     "fetchedAt": "2026-12-07"
+  },
+  "little-street": {
+    "file": "paintings/little-street.jpg",
+    "fullFile": "paintings/little-street@full.jpg",
+    "width": 1654,
+    "height": 2048,
+    "originalWidth": 4000,
+    "originalHeight": 4954,
+    "trimmed": false,
+    "sha256": "5862bc1b7a69d51feab03f76d3923d594451af93e8373c2a0f697091ff26e2a7",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Johannes_Vermeer_-_Gezicht_op_huizen_in_Delft,_bekend_als_%27Het_straatje%27_-_Google_Art_Project.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-08"
+  },
+  "milkmaid": {
+    "file": "paintings/milkmaid.jpg",
+    "fullFile": "paintings/milkmaid@full.jpg",
+    "width": 1827,
+    "height": 2048,
+    "originalWidth": 4000,
+    "originalHeight": 4485,
+    "trimmed": false,
+    "sha256": "b06955fc319ceb09221849dff518cbc9a64072626149a193ce078eece0ea4b3f",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Johannes_Vermeer_-_Het_melkmeisje_-_Google_Art_Project.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-08"
   },
   "starry-night": {
     "file": "paintings/starry-night.jpg",
@@ -63,5 +102,31 @@
     "sourceUrl": "https://www.metmuseum.org/art/collection/search/438417",
     "licence": "CC0 (Met Open Access)",
     "fetchedAt": "2026-12-07"
+  },
+  "view-of-delft": {
+    "file": "paintings/view-of-delft.jpg",
+    "fullFile": "paintings/view-of-delft@full.jpg",
+    "width": 2048,
+    "height": 1701,
+    "originalWidth": 3000,
+    "originalHeight": 2491,
+    "trimmed": false,
+    "sha256": "3b4356d2208df4910579c7fed8c778ca69f1c3c58d2db99a2631eb74a5b52ae2",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Vermeer-view-of-delft.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-08"
+  },
+  "windmill-wijk": {
+    "file": "paintings/windmill-wijk.jpg",
+    "fullFile": "paintings/windmill-wijk@full.jpg",
+    "width": 2024,
+    "height": 1654,
+    "originalWidth": 2024,
+    "originalHeight": 1654,
+    "trimmed": false,
+    "sha256": "c31d97e641e3c79e49b78ed8fa2dd154412498432d981c55b614c3c7043eb67e",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Jacob_Isaaksz._van_Ruisdael_014.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-08"
   }
 }

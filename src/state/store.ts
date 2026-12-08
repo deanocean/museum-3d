@@ -25,6 +25,8 @@ interface MuseumState {
   isolatedShown: string | null;
   /** A soft fade to dark covering the moment the visible world changes. */
   veil: boolean;
+  /** The painted world the visitor has walked into (src/content/worlds), or null. */
+  paintingWorld: string | null;
   quality: Quality;
   muted: boolean;
   /** 'lock' = pointer lock (mouse look); 'drag' = fallback where the page may not lock the pointer. */
@@ -55,6 +57,7 @@ export const useMuseum = create<MuseumState>((set) => ({
   insideRoom: true,
   isolatedShown: null,
   veil: false,
+  paintingWorld: null,
   quality: 'high',
   muted: false,
   lookMode: 'lock',

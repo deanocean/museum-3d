@@ -16,7 +16,12 @@ export interface Localized {
 
 /** Where scripts/fetch-paintings.mjs downloads the canonical image from. */
 export type ImageSource = (
-  | { kind: 'commons'; file: string }
+  | {
+      kind: 'commons';
+      file: string;
+      /** Commons search words to fall back on if the file name ever changes. */
+      search?: string;
+    }
   | { kind: 'met'; objectId: number }
 ) & {
   /** Trim a dark photographic margin around the canvas when downloading. */
@@ -84,7 +89,7 @@ export interface PaintingPlacement {
   featured?: boolean;
 }
 
-export type ThemeId = 'lobby' | 'night';
+export type ThemeId = 'lobby' | 'night' | 'figurative';
 
 export interface RoomDef {
   id: string;

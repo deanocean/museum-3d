@@ -1,9 +1,10 @@
 import type { RoomDef } from '../types';
+import { figurative } from './figurative';
 import { lobby } from './lobby';
 import { night } from './night';
 
 /** Every built room. Add a new gallery here and place it in src/world/layout.ts. */
-export const ROOMS: readonly RoomDef[] = [lobby, night];
+export const ROOMS: readonly RoomDef[] = [lobby, night, figurative];
 
 const byId = new Map(ROOMS.map((r) => [r.id, r]));
 
