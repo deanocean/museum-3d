@@ -2,6 +2,7 @@
   "textures": {
     "marble_01": {
       "res": "2k",
+      "process": 2,
       "maps": [
         "diff",
         "nor_gl",
@@ -13,6 +14,7 @@
     },
     "white_plaster_02": {
       "res": "2k",
+      "process": 2,
       "maps": [
         "diff",
         "nor_gl",
@@ -24,6 +26,7 @@
     },
     "slate_floor": {
       "res": "2k",
+      "process": 2,
       "maps": [
         "diff",
         "nor_gl",
@@ -35,6 +38,7 @@
     },
     "oak_veneer_01": {
       "res": "2k",
+      "process": 2,
       "maps": [
         "diff",
         "nor_gl",
@@ -46,6 +50,7 @@
     },
     "european_walnut_veneer_04": {
       "res": "2k",
+      "process": 2,
       "maps": [
         "diff",
         "nor_gl",
@@ -57,6 +62,7 @@
     },
     "velour_velvet": {
       "res": "1k",
+      "process": 2,
       "maps": [
         "diff",
         "nor_gl",
