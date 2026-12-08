@@ -57,7 +57,7 @@ const threadFragment = /* glsl */ `
   varying float vH;
   void main() {
     // Brightest where it holds the frame, vanishing up into the sky.
-    float a = pow(1.0 - vH, 2.2) * smoothstep(0.0, 0.004, vH);
+    float a = pow(clamp(1.0 - vH, 0.0, 1.0), 2.2) * smoothstep(0.0, 0.004, vH);
     gl_FragColor = vec4(uColor * a, 1.0);
   }
 `;

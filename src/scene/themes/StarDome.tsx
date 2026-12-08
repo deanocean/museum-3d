@@ -110,7 +110,8 @@ const fragmentShader = /* glsl */ `
     vec3 col = mix(horizon, zenith, pow(alt, 0.35));
 
     // Milky band across the dome.
-    float band = exp(-pow(dot(sdir, normalize(vec3(0.35, 0.25, 1.0))) * 3.2, 2.0));
+    float bd = dot(sdir, normalize(vec3(0.35, 0.25, 1.0))) * 3.2;
+    float band = exp(-bd * bd);
     float dust = fbm(sdir * 6.0);
     col += vec3(0.05, 0.065, 0.11) * band * (0.4 + dust);
     // Colour in the band: faint violet and teal clouds of gas.
