@@ -5,7 +5,7 @@ import type { Placement } from '../lib/geometry';
  * short passage. Doorways joined by a passage must face each other exactly;
  * buildWorld() throws if they do not.
  *
- *            ┌─────── night ───────┐     octagon, apothem 6, z = -27 … -15
+ *            ┌─────── night ───────┐     octagon, apothem 6, z = -23 … -11
  *            └────────┬──┬───────────┘
  *                     │  │ passage, 3 m
  *              ┌──────┴──┴──────┐
@@ -25,7 +25,7 @@ export interface PassageLink {
 
 export const ROOM_PLACEMENTS: readonly RoomPlacement[] = [
   { roomId: 'lobby', position: [0, 0], rotation: 0 },
-  { roomId: 'night', position: [0, -21], rotation: 0 },
+  { roomId: 'night', position: [0, -17], rotation: 0 },
   // South-east of the lobby, its gate (wall 5) turned to face the lobby's wall 3: 8 + 3 + 9 m out at 135°.
   { roomId: 'figurative', position: [20 * Math.SQRT1_2, 20 * Math.SQRT1_2], rotation: (-3 * Math.PI) / 4 },
 ];

@@ -6,6 +6,7 @@ import { useMuseum } from '../../state/store';
 import { WORLD } from '../../world/world';
 import { constellationObjects } from './constellations';
 import { PaintingSupports, supportStyle } from './PaintingSupports';
+import { veilFragment, veilVertex } from '../ThresholdVeil';
 import { StarDome } from './StarDome';
 import type { ThemeProps } from './types';
 import { WaterMirror } from './WaterMirror';
@@ -137,21 +138,53 @@ function Sky({ swirlPaintingId }: { swirlPaintingId?: string }) {
 }
 
 /**
- * The way back: no wall, only the outline of a doorway drawn in thin light,
- * opening onto a deep darkness rather than onto the sky behind it.
+ * The way back: no wall, only the outline of a doorway drawn in thin light.
+ * From afar the sky shows straight through it; walking up to it, the inside
+ * of the frame darkens into the starred dark of the passage veil beyond, so
+ * stepping through is one continuous fall into night.
  */
 function LightDoor({ wall, offset, width, height }: { wall: Wall; offset: number; width: number; height: number }) {
   const materials = useMemo(
     () => ({
       line: new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe2b8').multiplyScalar(1.4), toneMapped: false }),
+      dark: new THREE.ShaderMaterial({
+        vertexShader: veilVertex,
+        fragmentShader: veilFragment,
+        uniforms: {
+          uTime: { value: 0 },
+          uAlpha: { value: 0 },
+          uSeed: { value: 3.3 },
+          uSize: { value: new THREE.Vector2(width, height) },
+          uBack: { value: 1 },
+        },
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
     }),
-    [],
+    [width, height],
   );
+  const pane = useRef<THREE.Mesh>(null);
+  const centre = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera }, delta) => {
+    const u = materials.dark.uniforms;
+    u.uTime.value += delta;
+    if (!pane.current) return;
+    pane.current.getWorldPosition(centre);
+    const d = Math.hypot(camera.position.x - centre.x, camera.position.z - centre.z);
+    // Clear from 5 m away, fully dark from 0.8 m.
+    const k = THREE.MathUtils.clamp((5 - d) / 4.2, 0, 1);
+    u.uAlpha.value = k * k * (3 - 2 * k);
+    pane.current.visible = u.uAlpha.value > 0.002;
+  });
   useEffect(() => () => Object.values(materials).forEach((m) => m.dispose()), [materials]);
   const [x, z] = pointOnWall(wall, offset, 0.01);
   const t = 0.018;
   return (
     <group position={[x, 0, z]} rotation-y={wall.facingAngle} userData={{ bake: 'skip' }}>
+      <mesh ref={pane} position={[0, height / 2, 0]} material={materials.dark} renderOrder={5}>
+        <planeGeometry args={[width, height]} />
+      </mesh>
       <mesh position={[-width / 2, height / 2, 0]} material={materials.line}>
         <boxGeometry args={[t, height, t]} />
       </mesh>

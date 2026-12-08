@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 
-const vertex = /* glsl */ `
+export const veilVertex = /* glsl */ `
   varying vec2 vUv;
   varying float vDist;
   void main() {
@@ -20,7 +20,7 @@ const vertex = /* glsl */ `
  * ceiling step by step, so the passage seems to sink into depthless night
  * rather than stop at a surface.
  */
-const fragment = /* glsl */ `
+export const veilFragment = /* glsl */ `
   uniform float uTime;
   uniform float uAlpha;
   uniform float uSeed;
@@ -85,11 +85,11 @@ export function ThresholdVeil({ width, height, depth = 2.2 }: { width: number; h
         // i = 0 is the far end; opacity eases off toward the visitor.
         const t = i / (SLICES - 1);
         return new THREE.ShaderMaterial({
-          vertexShader: vertex,
-          fragmentShader: fragment,
+          vertexShader: veilVertex,
+          fragmentShader: veilFragment,
           uniforms: {
             uTime: { value: 0 },
-            uAlpha: { value: i === 0 ? 1 : 0.55 * Math.pow(1 - t, 1.1) + 0.06 },
+            uAlpha: { value: i === 0 ? 1 : 0.8 * Math.pow(1 - t, 1.6) + 0.05 },
             uSeed: { value: i * 1.731 },
             uSize: { value: new THREE.Vector2(width, height) },
             uBack: { value: i === 0 ? 1 : 0.3 },
