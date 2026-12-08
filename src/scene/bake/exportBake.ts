@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { WORLD } from '../../world/world';
 import { spotFor } from '../PaintingLights';
 import { bakeKey, bakeRole } from './bakeKey';
@@ -48,11 +49,13 @@ export async function exportBake(scene: THREE.Scene, bakeId: string): Promise<{ 
       const key = bakeKey(mesh);
       if (seen.has(key)) return;
       seen.add(key);
+      // Keep triangles joined (shared vertices), so a flat wall unwraps as one lightmap island, not two triangles with a seam.
       const geometry = new THREE.BufferGeometry();
-      const src = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
+      const src = mesh.geometry.index ? mesh.geometry : mergeVertices(mesh.geometry);
       geometry.setAttribute('position', src.getAttribute('position').clone());
       if (src.getAttribute('normal')) geometry.setAttribute('normal', src.getAttribute('normal').clone());
       if (src.getAttribute('uv')) geometry.setAttribute('uv', src.getAttribute('uv').clone());
+      if (src.index) geometry.setIndex(src.index.clone());
       geometry.applyMatrix4(mesh.matrixWorld);
       const material = new THREE.MeshStandardMaterial({ name: role });
       const copy = new THREE.Mesh(geometry, material);

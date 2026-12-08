@@ -129,7 +129,7 @@ interface StarDomeProps {
 }
 
 /** For the light bake: the painted sky glows faintly, a soft blue fill for the whole room. */
-const DOME_GLOW = { bakeEmit: { color: '#22345f', strength: 0.5 } };
+const DOME_GLOW = { bakeEmit: { color: '#22345f', strength: 1.4 } };
 
 /** Hemisphere, with the sky looked up by direction from its centre. */
 function domeGeometry(radius: number): THREE.BufferGeometry {

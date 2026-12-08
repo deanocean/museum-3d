@@ -68,7 +68,7 @@ function load(id: string): Promise<Baked> {
  * Applies a group's bake to the meshes under `root`. Returns how many meshes
  * took it; meshes whose shape changed since the bake keep live lighting.
  */
-export async function applyBake(id: string, root: THREE.Object3D, envScale: number): Promise<number> {
+export async function applyBake(id: string, root: THREE.Object3D, envScale: number, gain = 1): Promise<number> {
   if (!hasBake(id)) return 0;
   const baked = await load(id);
   root.updateMatrixWorld(true);
@@ -84,7 +84,7 @@ export async function applyBake(id: string, root: THREE.Object3D, envScale: numb
     const mat = mesh.material as THREE.MeshStandardMaterial;
     if (mat.lightMap !== baked.lightMap) {
       mat.lightMap = baked.lightMap;
-      mat.lightMapIntensity = baked.scale;
+      mat.lightMapIntensity = baked.scale * gain;
       // The lightmap now carries the diffuse fill; keep the environment for reflections only.
       mat.userData.envScale = (mat.userData.envScale ?? 1) * envScale;
       if (mat.envMap) mat.envMapIntensity *= envScale;

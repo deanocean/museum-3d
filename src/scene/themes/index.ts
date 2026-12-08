@@ -29,6 +29,8 @@ export interface ThemeEntry {
   backing?: string;
   /** Soft fill light for this room only (image-based, so it never leaks into other rooms). */
   environment: EnvironmentSpec;
+  /** Brightens or dims this theme's baked light (1 = as baked): an art-direction knob, no re-bake needed. */
+  bakeGain?: number;
   ambience: AmbienceBed;
   footsteps: FootstepSurface;
   /** Exponential fog while the visitor is in the room. */
@@ -54,6 +56,7 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     label: 'dark',
     backing: '#26325e',
     environment: { zenith: '#5a74c9', horizon: '#26355f', ground: '#05070d', intensity: 1.25 },
+    bakeGain: 1.6,
     ambience: 'night',
     footsteps: 'stone',
     fog: { color: '#05080f', density: 0.03 },
