@@ -12,6 +12,9 @@ import { solidSpans } from '../../world/world';
 import { Fireflies } from './Fireflies';
 import { SITE } from '../../content/site';
 import { BAND, Doorway } from '../lobby/Doorway';
+import { Column, useColumnGeometry } from '../lobby/Column';
+import { FloorMedallion } from '../lobby/FloorMedallion';
+import { Niche, NICHE_WIDTH } from '../lobby/Niche';
 import { CofferedDome, oculusHeight, type DomeSpec } from '../lobby/CofferedDome';
 import type { ThemeProps } from './types';
 
@@ -22,6 +25,8 @@ const DOME: DomeSpec = { radius: 7.3, rise: 4.4, oculus: SKYLIGHT_RADIUS, column
 const DUST_AREA = circle(0.4, 0.6, 1.6, 12);
 const DUST_HEIGHTS: [number, number] = [0.4, 9];
 const WELL_HEIGHT = 0.9;
+/** The one wall with no doorway (south-west) holds a niche with a bust. */
+const NICHE_WALL = 5;
 /** Daylight transom over the front doors. */
 const ENTRANCE_TRANSOM = 0.7;
 const SERIF = '"Noto Serif TC", "Songti TC", "PMingLiU", serif';
@@ -35,6 +40,7 @@ export function LobbyTheme({ room }: ThemeProps) {
   const { def } = room;
   const H = def.wallHeight;
   const oculusY = H + oculusHeight(DOME);
+  const column = useColumnGeometry(H);
 
   const mats = useMemo(() => {
     const wall = plaster('#ece6da', 3, 0.05);
@@ -79,7 +85,9 @@ export function LobbyTheme({ room }: ThemeProps) {
         ...def.doorways,
         ...(def.futureDoors ?? []).map((fd) => ({ wall: fd.wall, offset: fd.offset, width: fd.width ?? 2.6, height: fd.height ?? 3.8 })),
         ...(def.entrance ? [{ ...def.entrance }] : []),
-      ].map((d) => ({ ...d, width: d.width + 2 * BAND + 0.04 })),
+      ]
+        .map((d) => ({ ...d, width: d.width + 2 * BAND + 0.04 }))
+        .concat([{ wall: NICHE_WALL, offset: 0, width: NICHE_WIDTH + 0.04, height: 3 }]),
     [def],
   );
 
@@ -91,6 +99,8 @@ export function LobbyTheme({ room }: ThemeProps) {
       skirting={{ material: mats.darkStone, height: 0.2, depth: 0.03, profile: 'plinth' }}
     >
       <mesh geometry={floor} material={mats.floor} receiveShadow />
+      <FloorMedallion radius={3.4} />
+      <Niche wall={room.walls[NICHE_WALL]} offset={0} stone={mats.limestone} />
 
       {/* Flat spandrels from the octagon to the dome, the coffered dome, and the oculus well */}
       <mesh geometry={ceiling} position-y={H} material={mats.ceiling} receiveShadow />
@@ -121,7 +131,7 @@ export function LobbyTheme({ room }: ThemeProps) {
       ))}
 
       {room.walls.map((wall) => (
-        <Pilaster key={`p${wall.index}`} at={wall.start} height={H} material={mats.limestone} />
+        <Column key={`p${wall.index}`} at={wall.start} material={mats.limestone} geos={column.geos} dims={column.dims} />
       ))}
 
       {def.doorways.map((door, i) => {
@@ -301,23 +311,6 @@ function SkylightMuntins({ y }: { y: number }) {
   );
 }
 
-/** Half-round pilaster with base and capital, set into a corner. */
-function Pilaster({ at, height, material }: { at: Vec2; height: number; material: THREE.Material }) {
-  return (
-    <group position={[at[0], 0, at[1]]}>
-      <mesh position-y={height / 2} material={material} castShadow receiveShadow>
-        <cylinderGeometry args={[0.3, 0.3, height - 0.9, 32]} />
-      </mesh>
-      <mesh position-y={0.25} material={material} castShadow receiveShadow>
-        <cylinderGeometry args={[0.4, 0.42, 0.5, 32]} />
-      </mesh>
-      <mesh position-y={height - 0.6} material={material} castShadow>
-        <cylinderGeometry args={[0.42, 0.32, 0.4, 32]} />
-      </mesh>
-    </group>
-  );
-}
-
 const canvasTexture = textTexture;
 
 const COMING_SOON: Localized = { zh: '籌備中', en: 'Coming soon' };
@@ -336,80 +329,82 @@ function FutureDoorway({ wall, door }: { wall: Wall; door: FutureDoor }) {
   );
 }
 
-/** Two brass posts and a red rope across a closed doorway. */
+/** Turned brass posts with a weighted foot, and a velvet rope hooked between them. */
 function Stanchions({ wall, offset, width, brass }: { wall: Wall; offset: number; width: number; brass: THREE.Material }) {
-  const rope = useMemo(() => new THREE.MeshStandardMaterial({ color: '#7a1f24', roughness: 0.8 }), []);
-  const [ax, az] = pointOnWall(wall, offset - width / 2, 0.55);
-  const [bx, bz] = pointOnWall(wall, offset + width / 2, 0.55);
+  const rope = useMemo(() => new THREE.MeshStandardMaterial({ color: '#5e1a22', roughness: 0.95 }), []);
+  const post = useMemo(() => {
+    // Profile from the floor up: domed foot, collar, slim shaft, ring, urn finial.
+    const p: [number, number][] = [
+      [0, 0], [0.17, 0], [0.17, 0.015], [0.15, 0.03], [0.1, 0.05], [0.05, 0.07], [0.035, 0.09], [0.03, 0.1],
+      [0.018, 0.12], [0.018, 0.84], [0.028, 0.85], [0.028, 0.87], [0.018, 0.88], [0.022, 0.9], [0.04, 0.93],
+      [0.042, 0.95], [0.03, 0.98], [0.012, 0.995], [0, 1.0],
+    ];
+    return new THREE.LatheGeometry(p.map(([r, y]) => new THREE.Vector2(r, y)), 32);
+  }, []);
+  const [ax, az] = pointOnWall(wall, offset - width / 2, 0.75);
+  const [bx, bz] = pointOnWall(wall, offset + width / 2, 0.75);
   const curve = useMemo(
     () =>
-      new THREE.QuadraticBezierCurve3(
-        new THREE.Vector3(ax, 0.92, az),
-        new THREE.Vector3((ax + bx) / 2, 0.62, (az + bz) / 2),
-        new THREE.Vector3(bx, 0.92, bz),
-      ),
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(ax, 0.86, az),
+        new THREE.Vector3(ax + (bx - ax) * 0.25, 0.7, az + (bz - az) * 0.25),
+        new THREE.Vector3((ax + bx) / 2, 0.66, (az + bz) / 2),
+        new THREE.Vector3(ax + (bx - ax) * 0.75, 0.7, az + (bz - az) * 0.75),
+        new THREE.Vector3(bx, 0.86, bz),
+      ]),
     [ax, az, bx, bz],
   );
-  useEffect(() => () => rope.dispose(), [rope]);
+  useEffect(() => () => (rope.dispose(), post.dispose()), [rope, post]);
   return (
     <group>
       {[
         [ax, az],
         [bx, bz],
       ].map(([x, z]) => (
-        <group key={x} position={[x, 0, z]}>
-          <mesh position-y={0.47} material={brass} castShadow>
-            <cylinderGeometry args={[0.025, 0.025, 0.94, 16]} />
-          </mesh>
-          <mesh position-y={0.02} material={brass}>
-            <cylinderGeometry args={[0.16, 0.18, 0.04, 24]} />
-          </mesh>
-          <mesh position-y={0.96} material={brass}>
-            <sphereGeometry args={[0.04, 16, 12]} />
-          </mesh>
-        </group>
+        <mesh key={x} geometry={post} position={[x, 0, z]} material={brass} castShadow />
       ))}
-      <mesh material={rope}>
-        <tubeGeometry args={[curve, 32, 0.022, 8, false]} />
+      <mesh material={rope} castShadow>
+        <tubeGeometry args={[curve, 48, 0.026, 10, false]} />
       </mesh>
     </group>
   );
 }
 
-/** A pale stone lectern, its top sloped 15° toward the entrance, with the plan inlaid in brass. */
+/** A lectern of honed dark stone with a bronze-framed top sloped 15° toward the entrance, the plan inlaid. */
 function PlanLectern({ outline }: { outline: readonly Vec2[] }) {
   const { cx, cz } = bounds(outline);
   const tex = useMemo(() => planTexture(), []);
   const mats = useMemo(
     () => ({
-      stone: new THREE.MeshStandardMaterial({
-        color: '#e4dccd',
-        roughness: 0.55,
-      }),
-      top: new THREE.MeshStandardMaterial({
-        map: tex,
-        roughness: 0.35,
-        metalness: 0.25,
-      }),
+      stone: new THREE.MeshStandardMaterial({ color: '#4a4440', roughness: 0.4 }),
+      bronze: new THREE.MeshStandardMaterial({ color: '#8a6a3e', metalness: 1, roughness: 0.38 }),
+      top: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35, metalness: 0.25 }),
     }),
     [tex],
   );
-  useEffect(() => () => (tex.dispose(), mats.stone.dispose(), mats.top.dispose()), [tex, mats]);
+  useEffect(() => () => (tex.dispose(), Object.values(mats).forEach((m) => m.dispose())), [tex, mats]);
   const tilt = THREE.MathUtils.degToRad(15);
   return (
     <group position={[cx, 0, cz]}>
-      <mesh position-y={0.45} material={mats.stone} castShadow receiveShadow>
-        <boxGeometry args={[0.7, 0.9, 0.5]} />
+      {/* Plinth, a slim tapering pier, and a capping slab */}
+      <mesh position-y={0.04} material={mats.stone} receiveShadow castShadow>
+        <boxGeometry args={[0.8, 0.08, 0.6]} />
       </mesh>
-      <mesh position-y={0.03} material={mats.stone} receiveShadow>
-        <boxGeometry args={[0.9, 0.06, 0.7]} />
+      <mesh position-y={0.1} material={mats.stone} castShadow receiveShadow>
+        <boxGeometry args={[0.7, 0.04, 0.5]} />
+      </mesh>
+      <mesh position-y={0.52} rotation-y={Math.PI / 4} scale={[1, 1, 0.72]} material={mats.stone} castShadow receiveShadow>
+        <cylinderGeometry args={[0.36, 0.42, 0.8, 4, 1]} />
+      </mesh>
+      <mesh position-y={0.94} material={mats.stone} castShadow receiveShadow>
+        <boxGeometry args={[0.7, 0.04, 0.5]} />
       </mesh>
       {/* Sloped top, facing south so a visitor coming in reads it upright. */}
-      <group position-y={0.98} rotation-x={tilt}>
-        <mesh material={mats.stone} castShadow receiveShadow>
-          <boxGeometry args={[1.15, 0.08, 0.85]} />
+      <group position-y={1.0} rotation-x={tilt}>
+        <mesh material={mats.bronze} castShadow receiveShadow>
+          <boxGeometry args={[1.1, 0.06, 0.8]} />
         </mesh>
-        <mesh position-y={0.041} rotation-x={-Math.PI / 2} material={mats.top}>
+        <mesh position-y={0.031} rotation-x={-Math.PI / 2} material={mats.top}>
           <planeGeometry args={[1.0, 0.72]} />
         </mesh>
       </group>

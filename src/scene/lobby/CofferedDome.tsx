@@ -5,7 +5,7 @@ import * as THREE from 'three';
  * The rotunda's coffered dome: a shallow elliptical vault springing from a
  * moulded ring above the cornice and rising to the oculus, its surface cut
  * into rings of stepped coffers that shrink toward the top (as in the
- * Pantheon), each with a small gilt rosette, and a plain band at the oculus.
+ * Pantheon), and a plain band at the oculus.
  *
  * Positions are local to the room; y = 0 is the springing line.
  */
@@ -74,15 +74,11 @@ interface Rect {
   d: number;
 }
 
-/**
- * Builds the coffered part of the dome as flat-shaded quads, and the poses of
- * the rosettes at the back of every coffer.
- */
-function buildCoffers(spec: DomeSpec): { geometry: THREE.BufferGeometry; rosettes: THREE.Matrix4[]; top: number } {
+/** Builds the coffered part of the dome as flat-shaded quads. */
+function buildCoffers(spec: DomeSpec): { geometry: THREE.BufferGeometry; top: number } {
   const { rings, top } = cofferRings(spec);
   const pos: number[] = [];
   const uv: number[] = [];
-  const rosettes: THREE.Matrix4[] = [];
   const dt = (2 * Math.PI) / spec.columns;
   const tmp = new THREE.Vector3();
 
@@ -145,19 +141,13 @@ function buildCoffers(spec: DomeSpec): { geometry: THREE.BufferGeometry; rosette
       const P = (t: number, p: number) => domePoint(spec, t, p, s2.d);
       quad(P(s2.t0, s2.p0), P(s2.t1, s2.p0), P(s2.t1, s2.p1), P(s2.t0, s2.p1), inward);
 
-      const tm = (s2.t0 + s2.t1) / 2;
-      const pc = (s2.p0 + s2.p1) / 2;
-      const at = new THREE.Vector3(...domePoint(spec, tm, pc, s2.d - 0.005));
-      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), inwardNormal(spec, tm, pc));
-      const size = cellW * 0.26;
-      rosettes.push(new THREE.Matrix4().compose(at, q, new THREE.Vector3(size, size, size)));
     }
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geometry.computeVertexNormals();
-  return { geometry, rosettes, top };
+  return { geometry, top };
 }
 
 /** Smooth bands of the dome between two elevations (below and above the coffers). */
@@ -168,22 +158,6 @@ function plainBand(spec: DomeSpec, from: number, to: number, steps: number): THR
     pts.push(new THREE.Vector2(spec.radius * Math.cos(phi), spec.rise * Math.sin(phi)));
   }
   return new THREE.LatheGeometry(pts, spec.columns * 4);
-}
-
-/** A unit rosette: a domed boss inside a raised ring of petals, facing +y, about 1 across. */
-function rosetteGeometry(): THREE.BufferGeometry {
-  const prof: THREE.Vector2[] = [];
-  const add = (r: number, y: number) => prof.push(new THREE.Vector2(r, y));
-  add(0.5, 0);
-  add(0.5, 0.06);
-  add(0.42, 0.14);
-  add(0.34, 0.1);
-  add(0.3, 0.12);
-  for (let i = 0; i <= 6; i++) {
-    const a = (i / 6) * (Math.PI / 2);
-    add(0.24 * Math.cos(a), 0.12 + 0.2 * Math.sin(a));
-  }
-  return new THREE.LatheGeometry(prof.reverse(), 24);
 }
 
 /** A moulded ring at the springing line: a fillet, a torus and a small cove up into the dome. */
@@ -231,7 +205,6 @@ export function CofferedDome({ spec, y }: { spec: DomeSpec; y: number }) {
       upper: plainBand(spec, coffers.top, phiTop, 16),
       spring: springRing(spec.radius),
       lip: oculusLip(spec.oculus),
-      rosette: rosetteGeometry(),
     };
   }, [spec]);
   const mats = useMemo(
@@ -240,13 +213,12 @@ export function CofferedDome({ spec, y }: { spec: DomeSpec; y: number }) {
       plaster: Object.assign(new THREE.MeshStandardMaterial({ color: '#e2d6c2', roughness: 0.92 }), { userData: { envScale: 0.45 } }),
       plasterBack: Object.assign(new THREE.MeshStandardMaterial({ color: '#e2d6c2', roughness: 0.92, side: THREE.DoubleSide }), { userData: { envScale: 0.45 } }),
       stone: new THREE.MeshStandardMaterial({ color: '#d9cfbc', roughness: 0.7, side: THREE.DoubleSide }),
-      gilt: new THREE.MeshStandardMaterial({ color: '#b8924f', metalness: 0.85, roughness: 0.55, side: THREE.DoubleSide }),
     }),
     [],
   );
   useEffect(
     () => () => {
-      for (const g of [parts.geometry, parts.lower, parts.upper, parts.spring, parts.lip, parts.rosette]) g.dispose();
+      for (const g of [parts.geometry, parts.lower, parts.upper, parts.spring, parts.lip]) g.dispose();
       Object.values(mats).forEach((m) => m.dispose());
     },
     [parts, mats],
