@@ -388,9 +388,9 @@ function LightBeam({ w }: { w: WindowSpot }) {
         float n(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
         void main() {
           // Strongest at the window, thinning toward the floor; soft at its edges; slow drifting haze.
-          float along = pow(1.0 - vUv.y, 1.3) * 0.85 + 0.15;
+          float along = pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.3) * 0.85 + 0.15;
           float side = fract(vUv.x * 4.0);
-          float edge = smoothstep(0.0, 0.18, side) * smoothstep(1.0, 0.82, side);
+          float edge = smoothstep(0.0, 0.18, side) * (1.0 - smoothstep(0.82, 1.0, side));
           float haze = 0.75 + 0.25 * n(vWorld.xz * 1.6 + vec2(uTime * 0.05, -uTime * 0.03) + vWorld.y);
           gl_FragColor = vec4(uColor * 0.06 * along * (0.45 + 0.55 * edge) * haze, 1.0);
         }
@@ -495,7 +495,7 @@ function Dust({ windows }: { windows: WindowSpot[] }) {
           gl_Position = projectionMatrix * mv;
           gl_PointSize = 2.4 * uDpr * (3.0 / max(1.0, -mv.z));
           vColor = aColor;
-          vTwinkle = 0.4 + 0.6 * pow(0.5 + 0.5 * sin(uTime * (0.6 + fract(aSeed) * 1.2) + aSeed * 3.0), 3.0);
+          vTwinkle = 0.4 + 0.6 * pow(max(0.0, 0.5 + 0.5 * sin(uTime * (0.6 + fract(aSeed) * 1.2) + aSeed * 3.0)), 3.0);
         }
       `,
       fragmentShader: /* glsl */ `
@@ -503,7 +503,7 @@ function Dust({ windows }: { windows: WindowSpot[] }) {
         varying float vTwinkle;
         void main() {
           float d = length(gl_PointCoord - 0.5) * 2.0;
-          float a = smoothstep(1.0, 0.0, d);
+          float a = 1.0 - smoothstep(0.0, 1.0, d);
           gl_FragColor = vec4(vColor * a * vTwinkle * 0.5, 1.0);
         }
       `,
