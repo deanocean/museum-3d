@@ -199,6 +199,11 @@
       "id": "rock_moss_set_02",
       "res": "1k",
       "use": "garden: stones at the bridge feet"
+    },
+    {
+      "id": "folding_wooden_stool",
+      "res": "1k",
+      "use": "garden: the painter's stool by the easel"
     }
   ]
 }
