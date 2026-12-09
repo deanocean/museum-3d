@@ -7,13 +7,13 @@ import { scannedMaterial } from '../../../lib/scannedMaterial';
 import { outlineGeometry } from '../../../lib/uvPlane';
 import type { PlacedRoom } from '../../../world/world';
 import type { DelftMaterials } from './DelftHouse';
-import { BeamedCeiling, CrossWindow, WindowGlow, faceOf, Prop, Reveal, WallFace, WallGroup, type Opening } from './parts';
+import { BeamedCeiling, CrossWindow, faceOf, Prop, Reveal, WallFace, WallGroup, type Opening } from './parts';
 import { DELFT_TILE, delftTiles } from './textures';
 
 const HEIGHT = 3.2;
 const WALL_DEPTH = 0.32;
 /** The Milkmaid's window: wall 4, near the back corner. */
-const WINDOW: Opening = { offset: 0.6, width: 1.0, bottom: 1.2, top: 2.75 };
+export const KITCHEN_WINDOW: Opening = { offset: 0.6, width: 1.0, bottom: 1.2, top: 2.75 };
 
 /**
  * The kitchen of Vermeer's *Milkmaid*, about 1660, a moment after she has
@@ -45,7 +45,7 @@ export function Kitchen({ room, materials: m }: { room: PlacedRoom; materials: D
   return (
     <group>
       <mesh geometry={floor.geo} material={floor.mat} receiveShadow />
-      <WallFace wall={walls[4]} height={HEIGHT} material={m.kitchenPlaster} openings={[WINDOW]} />
+      <WallFace wall={walls[4]} height={HEIGHT} material={m.kitchenPlaster} openings={[KITCHEN_WINDOW]} />
       <WallFace wall={walls[5]} height={HEIGHT} material={m.kitchenPlaster} />
       <WallFace wall={walls[6]} height={HEIGHT} material={m.kitchenPlaster} />
       <WallFace wall={kitchenFace} height={HEIGHT} material={m.kitchenPlaster} openings={[door]} />
@@ -63,9 +63,8 @@ export function Kitchen({ room, materials: m }: { room: PlacedRoom; materials: D
       </WallGroup>
 
       <WallGroup wall={walls[4]}>
-        <Reveal o={WINDOW} depth={WALL_DEPTH} material={m.kitchenPlaster} />
-        <CrossWindow o={WINDOW} depth={WALL_DEPTH} oak={m.oak} broken brightness={2.9} view="courtyard" />
-        <WindowGlow o={WINDOW} intensity={11} color="#e9eef2" />
+        <Reveal o={KITCHEN_WINDOW} depth={WALL_DEPTH} material={m.kitchenPlaster} />
+        <CrossWindow o={KITCHEN_WINDOW} depth={WALL_DEPTH} oak={m.oak} broken brightness={2.9} view="courtyard" />
       </WallGroup>
 
       <TileSkirting wall={walls[5]} />

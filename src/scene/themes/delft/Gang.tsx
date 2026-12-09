@@ -290,19 +290,20 @@ function Transom({ z, width, bottom, top, oak }: { z: number; width: number; bot
       <mesh material={glass} renderOrder={2}>
         <planeGeometry args={[width, h]} />
       </mesh>
-      <mesh position-z={0.002} material={cames}>
+      <mesh position-z={0.012} material={cames}>
         <planeGeometry args={[width, h]} />
       </mesh>
       {/* Frame: a sill and head, and the posts either side, deep enough to read from both rooms. */}
+      {/* Inset a few millimetres from the opening, so no face lies in the plane of a reveal (which would flicker). */}
       {[
-        [0, -h / 2 + t / 2, width, t],
-        [0, h / 2 - t / 2, width, t],
-        [-width / 2 + t / 2, 0, t, h],
-        [width / 2 - t / 2, 0, t, h],
-        [0, 0, t * 0.6, h],
+        [0, -h / 2 + t / 2 + 0.004, width - 0.008, t],
+        [0, h / 2 - t / 2 - 0.004, width - 0.008, t],
+        [-width / 2 + t / 2 + 0.004, 0, t, h - 0.008],
+        [width / 2 - t / 2 - 0.004, 0, t, h - 0.008],
+        [0, 0, t * 0.6, h - 0.008],
       ].map(([x, y, sw, sh], i) => (
         <mesh key={i} position={[x, y, 0]} material={oak} castShadow receiveShadow>
-          <boxGeometry args={[sw, sh, 0.16]} />
+          <boxGeometry args={[sw, sh, 0.1]} />
         </mesh>
       ))}
     </group>
@@ -344,7 +345,8 @@ export function FrontDoor({ o, oak, beam, iron }: { o: { offset: number; width: 
     if (!g) return;
     g.getWorldPosition(world);
     const d = Math.hypot(state.camera.position.x - world.x, state.camera.position.z - world.z);
-    const open = d < 2.4;
+    // Opens within 2.4 m and closes beyond 2.9: a gap, so a visitor standing near the line does not set it flapping.
+    const open = wasOpen.current ? d < 2.9 : d < 2.4;
     if (open && !wasOpen.current) ambience.doorLatch();
     wasOpen.current = open;
     const target = open ? 1.5 : 0;

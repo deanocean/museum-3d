@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { createPortal, useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMuseum } from '../../../state/store';
 import * as THREE from 'three';
 import { FOOTPRINTS, FRONT_DOOR_SIZE, KITCHEN_DOOR } from '../../../content/rooms/figurative';
@@ -6,7 +7,7 @@ import type { Vec2 } from '../../../content/types';
 import { scannedMaterial } from '../../../lib/scannedMaterial';
 import { outlineGeometry } from '../../../lib/uvPlane';
 import type { ThemeProps } from '../types';
-import { Kitchen } from './Kitchen';
+import { Kitchen, KITCHEN_WINDOW } from './Kitchen';
 import { BeamedCeiling, CrossWindow, Curtain, PaintingBehind, WindowGlow, faceOf, Footprint, PictureFrameDoor, Reveal, WallFace, WallGroup, type Opening } from './parts';
 import { Chandelier } from './Chandelier';
 import { Sunbeams, type WindowRect } from './Sunbeams';
@@ -117,19 +118,108 @@ function build(): DelftMaterials {
  * src/content/rooms/figurative.ts for the plan.
  */
 export function DelftHouse({ room }: ThemeProps) {
-  // Nothing of the house is built or loaded until the visitor sets foot in its passage (or is inside).
+  // The house is built quietly a few seconds after the visit starts (or at once when the visitor heads its way), and
+  // warmed up while hidden, so nothing has to be prepared on the walk in.
   const id = room.def.id;
   const wanted = useMuseum((s) => s.approachOf === id || s.isolatedShown === id || (s.insideRoom && s.currentRoomId === id));
+  const started = useMuseum((s) => s.started);
   const [ready, setReady] = useState(false);
   useEffect(() => {
     if (wanted) setReady(true);
   }, [wanted]);
-  return ready ? <House room={room} /> : null;
+  useEffect(() => {
+    if (!started) return;
+    const t = setTimeout(() => setReady(true), 3000);
+    return () => clearTimeout(t);
+  }, [started]);
+  return (
+    <>
+      <HouseLights room={room} />
+      {ready && <House room={room} />}
+    </>
+  );
+}
+
+/**
+ * The house's lights: the sun and the glow of its windows. They live at the
+ * top of the scene, always there and merely dimmed to nothing while the house
+ * is hidden, so the number of lights never changes as the house comes and
+ * goes: a change would make every material in view recompile, a visible stall.
+ */
+function HouseLights({ room }: ThemeProps) {
+  const scene = useThree((s) => s.scene);
+  const { placement, walls } = room;
+  const id = room.def.id;
+  const group = useRef<THREE.Group>(null);
+  const lights = useRef<{ light: THREE.Light; on: number }[] | null>(null);
+  useFrame(() => {
+    const g = group.current;
+    if (!g) return;
+    if (!lights.current) {
+      const found: { light: THREE.Light; on: number }[] = [];
+      g.traverse((o) => {
+        if ((o as THREE.Light).isLight) found.push({ light: o as THREE.Light, on: (o as THREE.Light).intensity });
+      });
+      lights.current = found;
+    }
+    const shown = useMuseum.getState().isolatedShown === id;
+    for (const { light, on } of lights.current) {
+      light.intensity = shown ? on : 0;
+      const shadow = (light as THREE.SpotLight).shadow;
+      if (shadow) shadow.autoUpdate = shown;
+    }
+  });
+  return createPortal(
+    <group ref={group} position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
+      <WallGroup wall={walls[2]}>
+        {HALL_WINDOWS.map((o, i) => (
+          <WindowGlow key={i} o={o} intensity={9} />
+        ))}
+      </WallGroup>
+      <WallGroup wall={walls[4]}>
+        <WindowGlow o={KITCHEN_WINDOW} intensity={11} color="#e9eef2" />
+      </WallGroup>
+      <Sun />
+    </group>,
+    scene,
+  );
+}
+
+/**
+ * Prepares the hidden house for its first appearance: uploads its textures
+ * and compiles its materials in the background, a few times over as models
+ * and textures finish loading.
+ */
+function useWarmUp(group: React.RefObject<THREE.Group | null>, id: string) {
+  const gl = useThree((s) => s.gl);
+  const camera = useThree((s) => s.camera);
+  const scene = useThree((s) => s.scene);
+  useEffect(() => {
+    const timers = [600, 3000, 7000, 14000].map((t) =>
+      setTimeout(() => {
+        const g = group.current;
+        if (!g || useMuseum.getState().isolatedShown === id) return;
+        const seen = new Set<THREE.Texture>();
+        g.traverse((o) => {
+          const mats = (o as THREE.Mesh).material;
+          if (!mats) return;
+          for (const mat of Array.isArray(mats) ? mats : [mats]) {
+            for (const v of Object.values(mat)) if (v instanceof THREE.Texture && !seen.has(v)) seen.add(v);
+          }
+        });
+        seen.forEach((t) => gl.initTexture(t));
+        gl.compileAsync(g, camera, scene).catch(() => {});
+      }, t),
+    );
+    return () => timers.forEach(clearTimeout);
+  }, [gl, camera, scene, group, id]);
 }
 
 function House({ room }: ThemeProps) {
   const { placement, walls } = room;
   const m = useDelftMaterials();
+  const root = useRef<THREE.Group>(null);
+  useWarmUp(root, room.def.id);
   const floor = useMemo(() => {
     const map = marbleChecker().clone();
     map.center.set(0.5, 0.5);
@@ -157,7 +247,7 @@ function House({ room }: ThemeProps) {
   }, []);
 
   return (
-    <group position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
+    <group ref={root} position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
       <mesh geometry={floor.geo} material={floor.mat} receiveShadow />
 
       {/* Hall walls. */}
@@ -182,7 +272,6 @@ function House({ room }: ThemeProps) {
           <group key={i}>
             <Reveal o={o} depth={WALL_DEPTH} material={m.plaster} />
             <CrossWindow o={o} depth={WALL_DEPTH} oak={m.oak} brightness={2.6} outside={{ distance: 0.7, size: 2.4 }} />
-            <WindowGlow o={o} intensity={9} />
             {/* Plain oak sill board inside. */}
             <mesh position={[o.offset, o.bottom - 0.02, 0.04]} material={m.oak} castShadow receiveShadow>
               <boxGeometry args={[o.width + 0.16, 0.04, 0.12]} />
@@ -222,7 +311,6 @@ function House({ room }: ThemeProps) {
       <HallFurniture oak={m.oak} brass={m.brass} />
       <Decor oak={m.oak} ebony={m.ebony} brass={m.brass} />
       <Kitchen room={room} materials={m} />
-      <Sun />
       <Sunbeams windows={SUNLIT_WINDOWS} sunDir={SUN_DIR} density={0.065} />
     </group>
   );
