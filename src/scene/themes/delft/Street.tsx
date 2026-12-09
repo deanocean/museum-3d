@@ -41,32 +41,32 @@ function buildMats() {
   const planks = weatheredPlanks();
   return {
     // Vermeer's brick is a warm orange-brown, not crimson: the red texture warmed and softened.
-    brick: std({ map: tiled(brickWall('red'), WALL_BRICK_TILE), color: '#f7caa0' }),
-    brickDark: std({ map: tiled(brickWall('red'), WALL_BRICK_TILE), color: '#d0a888' }),
-    water: new THREE.MeshStandardMaterial({ color: '#4a5a58', roughness: 0.08, metalness: 0.55 }),
+    brick: std({ map: tiled(brickWall('vermeer'), WALL_BRICK_TILE), color: '#f4d6c0' }),
+    brickDark: std({ map: tiled(brickWall('vermeer'), WALL_BRICK_TILE), color: '#d4b8a4' }),
+    water: new THREE.MeshStandardMaterial({ color: '#3a4636', roughness: 0.1, metalness: 0.5 }),
     oak: std({ map: tiled(planks, 1.2), color: '#8a6a4a', roughness: 0.7 }),
     yellowBrick: std({ map: tiled(brickWall('yellow'), WALL_BRICK_TILE), color: '#e8dccb' }),
     limewash: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#efebe0', useColorMap: false, normalScale: 1.4 }, { color: '#efebe0' }),
     stone: std({ map: whiteStone(), color: '#b3ab9c', roughness: 0.8 }),
     blueStone: std({ map: whiteStone(), color: '#8a8f94', roughness: 0.7 }),
-    cobbles: std({ map: tiled(cobbles(), 1.2), color: '#f2dcb8', roughness: 0.95 }),
+    cobbles: std({ map: tiled(cobbles(), 1.2), color: '#e4dccd', roughness: 0.95 }),
     gutter: std({ map: tiled(yellowPavers(), 0.5), color: '#b3a68d', roughness: 0.9 }),
     sidewalk: std({ map: tiled(whiteStone(), 0.6), color: '#a9a294', roughness: 0.85 }),
-    green: std({ map: tiled(planks, 1.2), color: '#c4d4b6', roughness: 0.7 }),
+    green: std({ color: '#8d9a84', roughness: 0.8 }),
     pale: std({ map: tiled(planks, 1.2), color: '#d8cfae', roughness: 0.75 }),
-    red: std({ map: tiled(planks, 1.2), color: '#c8563c', roughness: 0.6 }),
+    red: std({ color: '#b5422a', roughness: 0.7 }),
     greyWood: std({ map: tiled(planks, 1.2), color: '#a9a59c' }),
     darkWood: std({ map: tiled(planks, 1.2), color: '#5c5248' }),
     frameWood: std({ color: '#d9d3c4', roughness: 0.8 }),
-    glass: std({ map: glassTint(), color: '#5d686c', roughness: 0.12, metalness: 0.35 }),
-    cames: new THREE.MeshBasicMaterial({ map: leadCames(), color: '#2a2622', alphaTest: 0.5 }),
+    glass: std({ map: glassTint(), color: '#6c7678', roughness: 0.12, metalness: 0.35 }),
+    cames: new THREE.MeshBasicMaterial({ map: leadCames(), color: '#a9a69e', alphaTest: 0.5 }),
     interior: std({ color: '#2b2520', roughness: 1, side: THREE.BackSide }),
     roof: std({ map: tiled(brickWall('red'), 0.45, Math.PI / 2), color: '#9a6a58', roughness: 0.85 }),
     tile: std({ color: '#b0533a', roughness: 0.8 }),
     iron: std({ color: '#1e1b18', metalness: 0.6, roughness: 0.55 }),
     // Vermeer's ivy is blue-green and dark (its yellow glaze has faded): the leaf texture cooled and deepened.
     ivy: new THREE.MeshStandardMaterial({ map: vineLeaves(), color: '#4f7fa8', alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 }),
-    hazeBrick: std({ map: tiled(brickWall('red'), WALL_BRICK_TILE), color: '#f8e8e0', emissive: '#3a2a26' }),
+    hazeBrick: std({ map: tiled(brickWall('vermeer'), WALL_BRICK_TILE), color: '#d9bfb2', emissive: '#2a1f1b' }),
     hazeRoof: std({ map: tiled(brickWall('red'), 0.45, Math.PI / 2), color: '#dcbcae', emissive: '#2e2420', roughness: 0.85, side: THREE.DoubleSide }),
   };
 }
@@ -672,7 +672,7 @@ function Gang({ mats }: { mats: Mats }) {
       {[g.z0, g.z1].map((z, i) => (
         <MPlane key={z} w={len} h={h} position={[F + len / 2, G + h / 2, z]} rotation-y={i === 0 ? 0 : Math.PI} material={mats.limewash} receiveShadow castShadow />
       ))}
-      <MPlane w={w + 2} h={h + 0.6} position={[F + len, G + (h + 0.6) / 2, (g.z0 + g.z1) / 2 + 0.6]} rotation-y={-Math.PI / 2} material={mats.limewash} receiveShadow />
+      <MPlane w={w + 2} h={h - 0.1} position={[F + len, G + (h - 0.1) / 2, (g.z0 + g.z1) / 2 + 0.6]} rotation-y={-Math.PI / 2} material={mats.limewash} receiveShadow />
       <MPlane w={len} h={w} rotation-x={-Math.PI / 2} position={[F + len / 2, G + 0.003, (g.z0 + g.z1) / 2]} material={mats.sidewalk} receiveShadow />
       {/* The door, open inward against the left wall. */}
       <group position={[F + 0.12, G, g.z0 + 0.02]} rotation-y={-0.12}>
@@ -790,16 +790,8 @@ function LeftHouse({ mats }: { mats: Mats }) {
 
 /** Far off between the roofs, as in the painting: a step-gabled house and another roof with its chimneys. */
 function Beyond({ mats }: { mats: Mats }) {
-  const x = F + 12;
-  const z0 = 2.4;
-  const z1 = 4.6;
-  const geo = useMemo(() => {
-    const pts: [number, number][] = [[z0, G], [z1, G], [z1, G + 5.4], [z1 - 0.3, G + 5.4], [z1 - 0.3, G + 6.2], [z1 - 0.65, G + 6.2], [z1 - 0.65, G + 7.0], [z0 + 0.65, G + 7.0], [z0 + 0.65, G + 6.2], [z0 + 0.3, G + 6.2], [z0 + 0.3, G + 5.4], [z0, G + 5.4]];
-    return shapeGeo(pts);
-  }, []);
   return (
     <>
-      <mesh geometry={geo} material={mats.hazeBrick} position-x={x} rotation-y={-Math.PI / 2} />
       <GabledHouse x={F + 7} z0={0.6} z1={2.6} eave={G + 3.6} ridge={G + 5.4} depth={5} mats={mats} haze />
     </>
   );

@@ -633,10 +633,10 @@ export const WALL_BRICK_TILE = 0.8;
  * crumbling garden wall; `lime` washes the lower courses white and lets the
  * brick show through where it has flaked.
  */
-export function brickWall(kind: 'yellow' | 'red', lime = 0): THREE.CanvasTexture {
+export function brickWall(kind: 'yellow' | 'red' | 'vermeer', lime = 0): THREE.CanvasTexture {
   return canvasTexture(`brick-wall-${kind}-${lime}`, 1024, 1024, (ctx) => {
     const random = rng(kind === 'yellow' ? 71 : 73);
-    ctx.fillStyle = kind === 'yellow' ? '#b9a27c' : '#b7a58e';
+    ctx.fillStyle = kind === 'yellow' ? '#b9a27c' : kind === 'vermeer' ? '#c4b8a6' : '#b7a58e';
     ctx.fillRect(0, 0, 1024, 1024);
     const course = 1024 / 13;
     const len = course * 3.2;
@@ -651,6 +651,11 @@ export function brickWall(kind: 'yellow' | 'red', lime = 0): THREE.CanvasTexture
           h = red ? 14 + random() * 8 : 36 + random() * 8;
           sat = red ? 40 + random() * 15 : 38 + random() * 18;
           l = red ? 42 + random() * 10 : 58 + random() * 12;
+        } else if (kind === 'vermeer') {
+          // Vermeer's brick: a dull brown-red, some bricks paler or burnt darker.
+          h = 8 + random() * 12;
+          sat = 26 + random() * 16;
+          l = 36 + random() * 14 - (random() < 0.08 ? 10 : 0);
         } else {
           h = 6 + random() * 10;
           sat = 45 + random() * 18;
