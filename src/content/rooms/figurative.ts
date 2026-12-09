@@ -22,6 +22,9 @@ import type { RoomDef, Vec2 } from '../types';
  */
 
 /** The kitchen's picture-frame door in the shared wall at x = −4.2…−4 (z range, height). */
+/** The front door (wall 2, centred) and the leaded transom over it, room-local metres. */
+export const FRONT_DOOR_SIZE = { width: 1.3, height: 2.6, transom: { bottom: 2.75, top: 3.25 } } as const;
+
 export const KITCHEN_DOOR = { z0: 4.0, z1: 5.8, height: 2.0 } as const;
 
 /** Where each painter stood, local [x, z], and which way they looked (yaw, 0 = −z). */
@@ -88,9 +91,10 @@ export const figurative: RoomDef = {
     [-4, 3],
   ],
   wallHeight: 4.2,
-  // The front door: a Dutch house door, reached from the lobby down a narrow side passage (gang).
-  doorways: [{ wall: 2, offset: 0, width: 1.2, height: 2.4 }],
-  approach: { width: 1.7, height: 3.0 },
+  // The front door: a Dutch house door under a leaded transom, reached from the lobby down a side passage (gang)
+  // as wide and tall as the lobby's doorway.
+  doorways: [{ wall: 2, offset: 0, width: FRONT_DOOR_SIZE.width, height: FRONT_DOOR_SIZE.height }],
+  approach: { width: 2.6, height: 3.8 },
   intro:
     '1660 年前後，台夫特一戶人家的前廳。三面牆上各有一個畫框，大得像門：框是畫的邊，框後就是畫裡的房間。原畫掛在旁邊，地上的銅腳印是畫家當年站的地方。',
   paintings: [

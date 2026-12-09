@@ -6,11 +6,16 @@ import { scannedMaterial } from '../../../lib/scannedMaterial';
 import { useMuseum } from '../../../state/store';
 import type { Passage } from '../../../world/world';
 import { introTexture } from '../../Passage';
-import { CrossWindow, Prop, WindowGlow } from './parts';
-import { BRICK_TILE, brickHerringbone, DELFT_TILE, delftTiles } from './textures';
+import { FRONT_DOOR_SIZE } from '../../../content/rooms/figurative';
+import { CrossWindow, Prop, Reveal, WindowGlow } from './parts';
+import { BRICK_TILE, brickHerringbone, DELFT_TILE, delftTiles, glassTint, leadCames } from './textures';
 
-/** Metres before the front door where the house is put on screen (behind the still-closed door). */
-export const AT_DOOR = 3;
+/**
+ * How far along the gang the visitor is, 0 at the lobby to 1 at the front
+ * door (0 outside it). Read each frame by the painterly filter, which comes
+ * on gradually down the gang instead of at a threshold.
+ */
+export const gangProgress = { value: 0 };
 
 /**
  * The approach to the Delft house: a gang, the narrow side passage of a
@@ -19,9 +24,10 @@ export const AT_DOOR = 3;
  * high window onto a courtyard, a lantern by the front door at the end.
  *
  * Local frame: +z runs from the lobby (a) to the house's front door (b).
- * While the visitor walks it the house loads; in the last stretch before the
- * door the house's world goes on screen behind the closed door, which then
- * swings open as they reach it (see FrontDoor in DelftHouse).
+ * As the visitor steps in, the house loads and goes on screen behind the
+ * closed door while the lobby stays drawn behind them, so nothing in view
+ * ever changes at once: the house's own lights reach only into the house,
+ * and the painterly look deepens step by step down the gang.
  */
 export function DelftGang({ passage }: { passage: Passage }) {
   const { a, b, width: w, height: h, length: L, rotationY, leadsTo, doorWidths } = passage;
@@ -44,15 +50,12 @@ export function DelftGang({ passage }: { passage: Passage }) {
       stone: new THREE.MeshStandardMaterial({ color: '#cfc6b2', roughness: 0.8 }),
       board: new THREE.MeshStandardMaterial({ color: '#3a2c20', roughness: 0.55 }),
       blueStone: new THREE.MeshStandardMaterial({ color: '#59606a', roughness: 0.6 }),
-      lobbyStone: new THREE.MeshStandardMaterial({ color: '#e6ddca', roughness: 0.7 }),
       iron: new THREE.MeshStandardMaterial({ color: '#1e1b18', metalness: 0.6, roughness: 0.55 }),
       flame: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.2, 1.1) }),
       glass: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.25, 0.8), transparent: true, opacity: 0.35, depthWrite: false }),
-      glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.62, 0.56, 0.48) }),
     };
   }, [w, L]);
   const intro = useMemo(() => introTexture(leadsTo.def.name.zh, leadsTo.def.subtitle.zh, leadsTo.def.intro), [leadsTo]);
-  const showHouse = useMuseum((s) => s.isolatedShown === id);
 
   // Where the visitor is along the passage: sets approachOf / atDoorOf.
   const origin = useMemo(() => new THREE.Vector2(a[0], a[1]), [a]);
@@ -65,8 +68,12 @@ export function DelftGang({ passage }: { passage: Passage }) {
     const s = dx * along.x + dz * along.y;
     const across = Math.abs(dx * along.y - dz * along.x);
     const inside = across < w / 2 + 0.2 && s > -0.1 && s < L + 0.1;
-    const approach = inside ? id : null;
-    const atDoor = inside && s > L - AT_DOOR ? id : null;
+    gangProgress.value = inside ? THREE.MathUtils.clamp(s / L, 0, 1) : 0;
+    // The house starts building a few steps out in the lobby, so its models and textures are ready by the time it shows.
+    const nearMouth = s > -5 && s <= 0 && across < w / 2 + 2;
+    const approach = inside || nearMouth ? id : null;
+    // The whole gang counts as "at the door": the house is on screen from the first step in.
+    const atDoor = inside ? id : null;
     if (approach !== last.current.approach || atDoor !== last.current.door) {
       last.current = { approach, door: atDoor };
       useMuseum.setState({ approachOf: approach, atDoorOf: atDoor });
@@ -75,6 +82,7 @@ export function DelftGang({ passage }: { passage: Passage }) {
 
   const mid: [number, number, number] = [(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2];
   const lobbyDoor = { w: doorWidths[0], h: 3.8 };
+  const transom = { bottom: FRONT_DOOR_SIZE.transom.bottom, top: FRONT_DOOR_SIZE.transom.top };
   const beams = Math.round(L / 0.9);
   const win = { z: 0.6, y0: 1.9, y1: 2.75, w: 0.62 };
   return (
@@ -91,8 +99,9 @@ export function DelftGang({ passage }: { passage: Passage }) {
         </mesh>
       ))}
       {/* Ceiling and beams. */}
-      <mesh position-y={h} rotation-x={Math.PI / 2} material={mats.plaster}>
-        <planeGeometry args={[w, L]} />
+      {/* A solid ceiling: it also keeps the house's sun (which shines in over the gang) off the passage. */}
+      <mesh position-y={h + 0.06} material={mats.plaster} castShadow>
+        <boxGeometry args={[w + 0.2, 0.12, L]} />
       </mesh>
       {Array.from({ length: beams - 1 }, (_, k) => (
         <mesh key={k} position={[0, h - 0.09, -L / 2 + (L / beams) * (k + 1)]} material={mats.beam} castShadow>
@@ -100,20 +109,27 @@ export function DelftGang({ passage }: { passage: Passage }) {
         </mesh>
       ))}
 
-      {/* The lobby end: the lobby's tall doorway closed down to the passage's size. */}
-      <EndWall z={-L / 2} faceZ={-1} outerW={lobbyDoor.w} outerH={lobbyDoor.h} holeW={w} holeH={h} material={mats.lobbyFace} />
-      {/* The house end: the front of the house, with its door (the door itself belongs to the house). */}
-      <EndWall z={L / 2} faceZ={1} outerW={w} outerH={h} holeW={door.width} holeH={door.height} material={mats.plaster} />
-      {/* At the lobby end, a plain stone surround in the lobby's manner frames the passage's mouth. */}
-      {[
-        [-(w / 2 + 0.09), h / 2, 0.18, h],
-        [w / 2 + 0.09, h / 2, 0.18, h],
-        [0, h + 0.09, w + 0.36, 0.18],
-      ].map(([x, y, sw, sh], i) => (
-        <mesh key={i} position={[x, y, -L / 2 - 0.04]} material={mats.lobbyStone} castShadow receiveShadow>
-          <boxGeometry args={[sw, sh, 0.08]} />
-        </mesh>
-      ))}
+      {/* The lobby end: where the lobby's doorway is taller or wider than the gang, a plain wall closes the gap. */}
+      {(lobbyDoor.w > w + 1e-3 || lobbyDoor.h > h + 1e-3) && (
+        <EndWall z={-L / 2} faceZ={-1} outerW={lobbyDoor.w} outerH={lobbyDoor.h} holeW={w} holeH={h} material={mats.lobbyFace} />
+      )}
+      {/* The house end: the front of the house, with its door and the leaded light over it (both belong to the house). */}
+      <EndWall z={L / 2} faceZ={1} outerW={w} outerH={h} holeW={door.width} holeH={door.height} transom={transom} material={mats.plaster} />
+      <Transom z={L / 2} width={door.width} bottom={transom.bottom} top={transom.top} oak={mats.oak} />
+      {/* A blue-stone doorcase round door and light, with a small cornice, as on Delft house fronts. */}
+      <group position-z={L / 2 - 0.04}>
+        {[
+          [-(door.width / 2 + 0.08), transom.top / 2, 0.16, transom.top, 0.08],
+          [door.width / 2 + 0.08, transom.top / 2, 0.16, transom.top, 0.08],
+          [0, (door.height + transom.bottom) / 2, door.width, transom.bottom - door.height, 0.06],
+          [0, transom.top + 0.06, door.width + 0.42, 0.12, 0.14],
+          [0, transom.top + 0.14, door.width + 0.5, 0.04, 0.18],
+        ].map(([x, y, sw, sh, d], i) => (
+          <mesh key={i} position={[x, y, -d / 2 + 0.04]} material={mats.blueStone} castShadow receiveShadow>
+            <boxGeometry args={[sw, sh, d]} />
+          </mesh>
+        ))}
+      </group>
       {/* Blue-stone sills at both ends, where brick meets the lobby's stone and the house's marble. */}
       <mesh position={[0, 0.015, -L / 2 + 0.12]} material={mats.blueStone} receiveShadow>
         <boxGeometry args={[w, 0.03, 0.24]} />
@@ -128,7 +144,7 @@ export function DelftGang({ passage }: { passage: Passage }) {
         </group>
       </group>
       {/* Over the door, a stone tablet with the year, as over the gate in de Hooch's courtyard. */}
-      <group position={[0, door.height + 0.32, L / 2 - 0.03]}>
+      <group position={[0, transom.top + 0.36, L / 2 - 0.03]}>
         <mesh material={mats.stone} castShadow receiveShadow>
           <boxGeometry args={[0.9, 0.34, 0.05]} />
         </mesh>
@@ -160,6 +176,7 @@ export function DelftGang({ passage }: { passage: Passage }) {
       </group>
       {/* The small high window onto a courtyard, with its light. */}
       <group position={[w / 2, 0, win.z]} rotation-y={-Math.PI / 2}>
+        <Reveal o={{ offset: 0, width: win.w, bottom: win.y0, top: win.y1 }} depth={0.3} material={mats.plaster} />
         <CrossWindow o={{ offset: 0, width: win.w, bottom: win.y0, top: win.y1 }} depth={0.3} oak={mats.oak} brightness={2.6} view="courtyard" outside={{ distance: 2, size: 5 }} />
         <WindowGlow o={{ offset: 0, width: win.w, bottom: win.y0, top: win.y1 }} intensity={8} />
       </group>
@@ -175,10 +192,6 @@ export function DelftGang({ passage }: { passage: Passage }) {
       </group>
       {/* A broom left leaning by the door. */}
       <Prop id="wooden_broom" position={[w / 2 - 0.12, 0, L / 2 - 0.35]} rotation={[0.14, 1.2, 0.05]} />
-      {/* Looking back from the house's world, the lobby is not drawn: light fills that end instead. */}
-      <mesh visible={showHouse} position={[0, lobbyDoor.h / 2, -L / 2 - 0.4]} material={mats.glow}>
-        <planeGeometry args={[lobbyDoor.w + 0.4, lobbyDoor.h + 0.4]} />
-      </mesh>
     </group>
   );
 }
@@ -205,7 +218,26 @@ function SideWall({ x, L, h, material, hole }: { x: number; L: number; h: number
 }
 
 /** A wall across the passage at z, facing `faceZ`, filling outerW × outerH except a centred hole holeW × holeH on the floor. */
-function EndWall({ z, faceZ, outerW, outerH, holeW, holeH, material }: { z: number; faceZ: 1 | -1; outerW: number; outerH: number; holeW: number; holeH: number; material: THREE.Material }) {
+function EndWall({
+  z,
+  faceZ,
+  outerW,
+  outerH,
+  holeW,
+  holeH,
+  transom,
+  material,
+}: {
+  z: number;
+  faceZ: 1 | -1;
+  outerW: number;
+  outerH: number;
+  holeW: number;
+  holeH: number;
+  /** A second hole, holeW wide, over the first. */
+  transom?: { bottom: number; top: number };
+  material: THREE.Material;
+}) {
   const geo = useMemo(() => {
     const ow = outerW / 2;
     const hw = holeW / 2;
@@ -219,10 +251,62 @@ function EndWall({ z, faceZ, outerW, outerH, holeW, holeH, material }: { z: numb
       new THREE.Vector2(ow, outerH),
       new THREE.Vector2(-ow, outerH),
     ]);
+    if (transom)
+      shape.holes.push(
+        new THREE.Path([
+          new THREE.Vector2(-hw, transom.bottom),
+          new THREE.Vector2(hw, transom.bottom),
+          new THREE.Vector2(hw, transom.top),
+          new THREE.Vector2(-hw, transom.top),
+        ]),
+      );
     return new THREE.ShapeGeometry(shape);
-  }, [outerW, outerH, holeW, holeH]);
+  }, [outerW, outerH, holeW, holeH, transom]);
   // A plane faces +z by default; the house end faces back into the passage (−z), the lobby end faces the lobby (−z too).
   return <mesh geometry={geo} material={material} position={[0, 0, z]} rotation-y={faceZ === 1 ? Math.PI : Math.PI} receiveShadow castShadow />;
+}
+
+/**
+ * The leaded light over the front door: small diamond panes in an oak frame,
+ * set in the wall at z and seen from both the gang and the hall.
+ */
+function Transom({ z, width, bottom, top, oak }: { z: number; width: number; bottom: number; top: number; oak: THREE.Material }) {
+  const h = top - bottom;
+  const { glass, cames } = useMemo(() => {
+    const rep = (t: THREE.Texture) => {
+      const c = t.clone();
+      c.repeat.set(width / 0.45, h / 0.45);
+      c.needsUpdate = true;
+      return c;
+    };
+    return {
+      glass: new THREE.MeshBasicMaterial({ map: rep(glassTint()), color: new THREE.Color(1.15, 1.1, 0.98), transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }),
+      cames: new THREE.MeshBasicMaterial({ map: rep(leadCames()), color: '#2a2622', alphaTest: 0.5, side: THREE.DoubleSide }),
+    };
+  }, [width, h]);
+  const t = 0.06;
+  return (
+    <group position={[0, bottom + h / 2, z + 0.06]}>
+      <mesh material={glass} renderOrder={2}>
+        <planeGeometry args={[width, h]} />
+      </mesh>
+      <mesh position-z={0.002} material={cames}>
+        <planeGeometry args={[width, h]} />
+      </mesh>
+      {/* Frame: a sill and head, and the posts either side, deep enough to read from both rooms. */}
+      {[
+        [0, -h / 2 + t / 2, width, t],
+        [0, h / 2 - t / 2, width, t],
+        [-width / 2 + t / 2, 0, t, h],
+        [width / 2 - t / 2, 0, t, h],
+        [0, 0, t * 0.6, h],
+      ].map(([x, y, sw, sh], i) => (
+        <mesh key={i} position={[x, y, 0]} material={oak} castShadow receiveShadow>
+          <boxGeometry args={[sw, sh, 0.16]} />
+        </mesh>
+      ))}
+    </group>
+  );
 }
 
 let tablet: THREE.CanvasTexture | null = null;
@@ -243,15 +327,18 @@ function tabletText(): THREE.CanvasTexture {
 }
 
 /**
- * The house's front door: oak planks with iron straps and a ring, hung on
- * its left post and swinging into the hall. It opens as the visitor comes
- * near from either side, and closes behind them.
+ * The house's front door: a Dutch door of panelled oak, split across the
+ * middle into an upper and a lower leaf (here hung together), with raised
+ * panels on both faces and a brass knob. Hung on its left post, it swings
+ * into the hall as the visitor comes near from either side, and closes
+ * behind them.
  */
 export function FrontDoor({ o, oak, beam, iron }: { o: { offset: number; width: number; bottom: number; top: number }; oak: THREE.Material; beam: THREE.Material; iron: THREE.Material }) {
   const hinge = useRef<THREE.Group>(null);
   const angle = useRef(0);
   const wasOpen = useRef(false);
   const world = useMemo(() => new THREE.Vector3(), []);
+  const brass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#c9a259', metalness: 1, roughness: 0.3 }), []);
   useFrame((state, dt) => {
     const g = hinge.current;
     if (!g) return;
@@ -266,25 +353,55 @@ export function FrontDoor({ o, oak, beam, iron }: { o: { offset: number; width: 
   });
   const w = o.width;
   const h = o.top - o.bottom;
+  const split = 1.15;
+  const stile = 0.13;
+  // Raised panels: two across, in the lower leaf one tall pair, in the upper leaf a short pair under a tall pair.
+  const rows: [number, number][] = [
+    [stile, split - 0.07],
+    [split + 0.07, split + 0.55],
+    [split + 0.67, h - stile],
+  ];
+  const pw = (w - 3 * stile) / 2;
   return (
     <group ref={hinge} position={[o.offset + w / 2, o.bottom, 0.04]}>
       <mesh position={[-w / 2, h / 2, 0]} material={oak} castShadow receiveShadow>
         <boxGeometry args={[w - 0.01, h - 0.01, 0.06]} />
       </mesh>
-      {/* Battens on the hall side, iron straps on both, a ring to pull. */}
-      {[0.35, h / 2, h - 0.35].map((y) => (
-        <group key={y}>
-          <mesh position={[-w / 2, y, 0.04]} material={beam} castShadow>
-            <boxGeometry args={[w - 0.1, 0.1, 0.025]} />
+      {rows.flatMap(([y0, y1]) =>
+        [0, 1].flatMap((col) =>
+          [1, -1].map((face) => (
+            <mesh
+              key={`${y0}-${col}-${face}`}
+              position={[-w + stile + pw / 2 + col * (pw + stile), (y0 + y1) / 2, face * 0.034]}
+              material={beam}
+              castShadow
+              receiveShadow
+            >
+              <boxGeometry args={[pw - 0.04, y1 - y0 - 0.04, 0.012]} />
+            </mesh>
+          )),
+        ),
+      )}
+      {/* The split between the leaves: a weathered ledge on the gang side. */}
+      <mesh position={[-w / 2, split, -0.045]} material={oak} castShadow>
+        <boxGeometry args={[w - 0.02, 0.06, 0.05]} />
+      </mesh>
+      {/* Brass knob and keyhole plate, on the gang side and the hall side; iron hinges. */}
+      {[-1, 1].map((face) => (
+        <group key={face} position={[-w + 0.13, split - 0.12, face * 0.045]}>
+          <mesh material={brass}>
+            <sphereGeometry args={[0.032, 14, 10]} />
           </mesh>
-          <mesh position={[-w * 0.35, y, -0.035]} material={iron} castShadow>
-            <boxGeometry args={[w * 0.68, 0.04, 0.008]} />
+          <mesh position={[0, -0.14, 0]} material={brass}>
+            <boxGeometry args={[0.05, 0.1, 0.006]} />
           </mesh>
         </group>
       ))}
-      <mesh position={[-w + 0.16, h * 0.48, -0.05]} material={iron} castShadow>
-        <torusGeometry args={[0.05, 0.007, 8, 20]} />
-      </mesh>
+      {[0.3, h - 0.3].map((y) => (
+        <mesh key={y} position={[-0.12, y, -0.035]} material={iron}>
+          <boxGeometry args={[0.24, 0.035, 0.008]} />
+        </mesh>
+      ))}
     </group>
   );
 }

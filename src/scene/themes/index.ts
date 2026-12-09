@@ -50,6 +50,12 @@ export interface ThemeEntry {
    * hidden, so the room may be open to the sky with nothing behind it.
    */
   isolated?: boolean;
+  /**
+   * With `isolated`: the rooms its passages join it to (the lobby) stay on
+   * screen while it is shown, because its corridor and open door look back
+   * into them. Its own lights must then reach no further than the room.
+   */
+  seesBack?: boolean;
   /** The theme draws the room's works itself (as windows of light, say) instead of framed paintings. */
   drawsPaintings?: boolean;
   /** What the veil at the threshold of an isolated gallery is made of (default: the night's starry dark). */
@@ -91,6 +97,7 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     ambience: 'delft',
     footsteps: 'stone',
     isolated: true,
+    seesBack: true,
     passage: { wall: '#d9d0bf', floor: '#2a2622', light: '#fff0d8' },
   },
   sublime: {

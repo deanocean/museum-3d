@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { useMuseum } from '../state/store';
+import { PASSAGES } from '../world/layout';
 import { WORLD } from '../world/world';
 import { Atmosphere } from './Atmosphere';
 import { Painting } from './Painting';
@@ -34,7 +35,7 @@ export function Museum() {
         // A passage takes the look of the gallery it leads into (the room that is not the lobby).
         const theme = THEMES[p.leadsTo.def.theme];
         return (
-          <RoomVisibility key={i} roomId={null} alsoWith={theme.Passage ? p.leadsTo.def.id : undefined}>
+          <RoomVisibility key={i} roomId={null} alsoWith={theme.Passage ? p.leadsTo.def.id : undefined} joins={[PASSAGES[i].from.roomId, PASSAGES[i].to.roomId]}>
             <RoomEnvironment spec={theme.environment} bakeId={p.leadsTo.def.id} bakeGain={theme.bakeGain}>
               <Passage passage={p} />
             </RoomEnvironment>
@@ -54,15 +55,32 @@ export function Museum() {
  * inside an isolated room (see ThemeEntry.isolated). Once they step into a
  * passage everything shows again, so the way back is there.
  */
-function RoomVisibility({ roomId, alsoWith, children }: { roomId: string | null; alsoWith?: string; children: ReactNode }) {
+function RoomVisibility({ roomId, alsoWith, joins, children }: { roomId: string | null; alsoWith?: string; joins?: [string, string]; children: ReactNode }) {
   // An isolated room shows only while the visitor is in it; from outside, a veil stands in for it.
   const isolated = roomId !== null && !!THEMES[WORLD.rooms.find((r) => r.def.id === roomId)!.def.theme].isolated;
   // A passage drawn by its gallery's theme (an approach corridor) stays on screen with that gallery.
   const visible = useMuseum((s) =>
-    isolated ? s.isolatedShown === roomId : s.isolatedShown === null || s.isolatedShown === roomId || (!!alsoWith && s.isolatedShown === alsoWith),
+    isolated
+      ? s.isolatedShown === roomId
+      : s.isolatedShown === null ||
+        s.isolatedShown === roomId ||
+        (!!alsoWith && s.isolatedShown === alsoWith) ||
+        // Seen back through an open door: that room, and the passages leading on from it, as they look from inside it.
+        (roomId !== null && !!SEEN_BACK.get(s.isolatedShown)?.has(roomId)) ||
+        (!!joins && joins.some((j) => SEEN_BACK.get(s.isolatedShown!)?.has(j))),
   );
   return <group visible={visible}>{children}</group>;
 }
+
+/** For each isolated room that looks back through its door (ThemeEntry.seesBack), the rooms its passages join it to. */
+const SEEN_BACK = new Map<string, Set<string>>(
+  WORLD.rooms
+    .filter((r) => THEMES[r.def.theme].isolated && THEMES[r.def.theme].seesBack)
+    .map((r) => [
+      r.def.id,
+      new Set(PASSAGES.flatMap((l) => (l.to.roomId === r.def.id ? [l.from.roomId] : l.from.roomId === r.def.id ? [l.to.roomId] : []))),
+    ]),
+);
 
 /** How long the fade to dark takes before the world changes behind it, and the fade back, ms. */
 const VEIL_IN = 380;
