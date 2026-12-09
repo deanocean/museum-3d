@@ -228,7 +228,7 @@ export const PAINTINGS = [
     license: 'PD-Art',
     source: {
       kind: 'commons',
-      file: 'Claude_Monet_-_Bridge_over_a_Pond_of_Water_Lilies_-_Google_Art_Project.jpg',
+      file: 'The_Water-Lily_Pond_1899_Claude_Monet_Metropolitan.jpg',
       search: 'Claude Monet Bridge over a Pond of Water Lilies 1899 Metropolitan',
     },
     description:

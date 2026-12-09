@@ -139,7 +139,11 @@ export function Painting({ placed, theme }: PaintingProps) {
         {/* Stretcher depth: dark sides so the canvas reads as an object, not a decal. */}
         <mesh position-z={(CANVAS_OFFSET - 0.004) / 2} userData={OCCLUDER}>
           <boxGeometry args={[w, h, CANVAS_OFFSET - 0.004]} />
-          <meshStandardMaterial color="#1a1410" roughness={0.9} />
+          {[0, 1, 2, 3, 4].map((i) => (
+            <meshStandardMaterial key={i} attach={`material-${i}`} color="#1a1410" roughness={0.9} />
+          ))}
+          {/* The back, seen where a work floats free: raw linen, as on any canvas. */}
+          <meshStandardMaterial attach="material-5" color="#a89a7c" roughness={1} />
         </mesh>
         <mesh geometry={frameGeometry} material={frameMaterial} castShadow receiveShadow userData={OCCLUDER} />
         {linerGeometry && <mesh geometry={linerGeometry} material={linerMaterial} userData={OCCLUDER} />}

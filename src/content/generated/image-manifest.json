@@ -1,17 +1,4 @@
 {
-  "bridge-water-lilies": {
-    "file": "paintings/bridge-water-lilies.jpg",
-    "fullFile": "paintings/bridge-water-lilies@full.jpg",
-    "width": 1639,
-    "height": 2048,
-    "originalWidth": 2500,
-    "originalHeight": 3123,
-    "trimmed": false,
-    "sha256": "f76e5f095ac7e7daa4b0d24ef14e172a7f2acc5a490a24038f5c40aa2070c8af",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Bridge_Over_a_Pond_of_Water_Lilies,_Claude_Monet_1899.jpg",
-    "licence": "Public domain",
-    "fetchedAt": "2026-12-09"
-  },
   "cafe-terrace": {
     "file": "paintings/cafe-terrace.jpg",
     "fullFile": "paintings/cafe-terrace@full.jpg",
