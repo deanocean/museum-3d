@@ -1,5 +1,5 @@
 import { createPortal, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useMuseum } from '../../../state/store';
 import * as THREE from 'three';
 import { COURTYARD, FOOTPRINTS, FRONT_DOOR_SIZE, KITCHEN_DOOR } from '../../../content/rooms/figurative';
@@ -119,24 +119,12 @@ function build(): DelftMaterials {
  * src/content/rooms/figurative.ts for the plan.
  */
 export function DelftHouse({ room }: ThemeProps) {
-  // The house is built quietly a few seconds after the visit starts (or at once when the visitor heads its way), and
-  // warmed up while hidden, so nothing has to be prepared on the walk in.
-  const id = room.def.id;
-  const wanted = useMuseum((s) => s.approachOf === id || s.isolatedShown === id || (s.insideRoom && s.currentRoomId === id));
-  const started = useMuseum((s) => s.started);
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    if (wanted) setReady(true);
-  }, [wanted]);
-  useEffect(() => {
-    if (!started) return;
-    const t = setTimeout(() => setReady(true), 3000);
-    return () => clearTimeout(t);
-  }, [started]);
+  // Built as soon as the page loads, hidden; the loading screen after Start then draws it once from a few
+  // standpoints (ThemeEntry.warmViews, scene/Prewarm), so nothing has to be prepared on the walk in.
   return (
     <>
       <HouseLights room={room} />
-      {ready && <House room={room} />}
+      <House room={room} />
     </>
   );
 }
@@ -187,41 +175,10 @@ function HouseLights({ room }: ThemeProps) {
   );
 }
 
-/**
- * Prepares the hidden house for its first appearance: uploads its textures
- * and compiles its materials in the background, a few times over as models
- * and textures finish loading.
- */
-function useWarmUp(group: React.RefObject<THREE.Group | null>, id: string) {
-  const gl = useThree((s) => s.gl);
-  const camera = useThree((s) => s.camera);
-  const scene = useThree((s) => s.scene);
-  useEffect(() => {
-    const timers = [600, 3000, 7000, 14000].map((t) =>
-      setTimeout(() => {
-        const g = group.current;
-        if (!g || useMuseum.getState().isolatedShown === id) return;
-        const seen = new Set<THREE.Texture>();
-        g.traverse((o) => {
-          const mats = (o as THREE.Mesh).material;
-          if (!mats) return;
-          for (const mat of Array.isArray(mats) ? mats : [mats]) {
-            for (const v of Object.values(mat)) if (v instanceof THREE.Texture && !seen.has(v)) seen.add(v);
-          }
-        });
-        seen.forEach((t) => gl.initTexture(t));
-        gl.compileAsync(g, camera, scene).catch(() => {});
-      }, t),
-    );
-    return () => timers.forEach(clearTimeout);
-  }, [gl, camera, scene, group, id]);
-}
-
 function House({ room }: ThemeProps) {
   const { placement, walls } = room;
   const m = useDelftMaterials();
   const root = useRef<THREE.Group>(null);
-  useWarmUp(root, room.def.id);
   const floor = useMemo(() => {
     const map = marbleChecker().clone();
     map.center.set(0.5, 0.5);
@@ -334,7 +291,8 @@ function Skirting({ wall, material, gaps }: { wall: ReturnType<typeof faceOf>; m
   return (
     <WallGroup wall={wall}>
       {spans.map(([a, b]) => (
-        <mesh key={a} position={[(a + b) / 2, 0.07, 0.012]} material={material} receiveShadow castShadow>
+        // Its back stands 3 mm off the wall plane: flush, it would fight the far side of the wall (the gang's end wall) and flicker black there.
+        <mesh key={a} position={[(a + b) / 2, 0.07, 0.015]} material={material} receiveShadow castShadow>
           <boxGeometry args={[b - a, 0.14, 0.024]} />
         </mesh>
       ))}

@@ -13,21 +13,58 @@ export function Overlay() {
   const focused = useMuseum((s) => s.focusedPaintingId);
   const resuming = useMuseum((s) => s.resuming);
   const veil = useMuseum((s) => s.veil);
+  const prepared = useMuseum((s) => s.prepared);
+  const shotAt = useMuseum((s) => s.shotAt);
 
   return (
     <div className="overlay">
       <div className={veil ? 'world-veil on' : 'world-veil'} />
       <div id="screen-dim" className="screen-dim" />
       {!started && <StartScreen />}
-      {started && !walking && !focused && (resuming ? <ResumeHint /> : <PauseScreen />)}
-      {started && walking && !focused && <WalkingHud />}
-      {started && <RoomToast />}
-      {started && !focused && <RoomCorner />}
+      {started && prepared && !walking && !focused && (resuming ? <ResumeHint /> : <PauseScreen />)}
+      {started && prepared && walking && !focused && <WalkingHud />}
+      {started && prepared && <RoomToast />}
+      {started && prepared && !focused && <RoomCorner />}
+      {started && <LoadingScreen />}
+      {shotAt > 0 && <ShotToast key={shotAt} />}
       {focused && <div className="focus-dim" />}
       {started && <SoundToggle />}
       {focused && <InfoCard paintingId={focused} />}
     </div>
   );
+}
+
+/** Over everything after Start, until the galleries are built and drawn once; then it fades away. */
+function LoadingScreen() {
+  const prepared = useMuseum((s) => s.prepared);
+  const progress = useMuseum((s) => s.prepareProgress);
+  const [gone, setGone] = useState(false);
+  useEffect(() => {
+    if (!prepared) return;
+    const t = setTimeout(() => setGone(true), 1200);
+    return () => clearTimeout(t);
+  }, [prepared]);
+  if (gone) return null;
+  return (
+    <div className={`screen loading ${prepared ? 'done' : ''}`} role="status">
+      <div className="loading-inner">
+        <p className="loading-text">正在佈置展廳⋯</p>
+        <div className="loading-bar">
+          <span style={{ transform: `scaleX(${Math.max(0.04, progress)})` }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A quiet line after a screenshot was saved (P). */
+function ShotToast() {
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setOn(false), 1800);
+    return () => clearTimeout(t);
+  }, []);
+  return <div className={`shot-toast ${on ? 'show' : ''}`}>已存下截圖</div>;
 }
 
 const requestLook = () => window.dispatchEvent(new Event('museum:request-look'));
@@ -38,6 +75,7 @@ const CONTROLS: [string, string][] = [
   ['Shift', '加快腳步'],
   ['E 或點擊', '細看畫作'],
   ['Esc', '暫停／返回'],
+  ['P', '存下截圖'],
 ];
 
 function Controls({ lookMode }: { lookMode: 'lock' | 'drag' }) {

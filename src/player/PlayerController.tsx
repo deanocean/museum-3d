@@ -19,6 +19,15 @@ const DRAG_SENSITIVITY = 0.0042;
 const STRIDE = 0.72;
 const MAX_PITCH = 1.25;
 
+/**
+ * Moves the visitor from outside the controller (the warm-up behind the
+ * loading screen): set while the controller is mounted.
+ */
+export const playerRig: {
+  teleport?: (x: number, z: number, yaw: number, pitch: number) => void;
+  pose?: () => [number, number, number, number];
+} = {};
+
 const paintingById = new Map(WORLD.paintings.map((p) => [p.painting.id, p]));
 
 /**
@@ -58,6 +67,20 @@ export function PlayerController() {
 
   // Review hook for scripts/screenshots.mjs: only with ?debug in the URL.
   useEffect(() => {
+    playerRig.teleport = (x, z, yawRad, pitchRad) => {
+      pos.current = [x, z];
+      yaw.current = yawRad;
+      pitch.current = pitchRad;
+      vel.current.set(0, 0);
+    };
+    playerRig.pose = () => [pos.current[0], pos.current[1], yaw.current, pitch.current];
+    return () => {
+      playerRig.teleport = undefined;
+      playerRig.pose = undefined;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!new URLSearchParams(location.search).has('debug')) return;
     const api = {
       teleport(x: number, z: number, yawRad = 0, pitchRad = 0) {
@@ -67,6 +90,8 @@ export function PlayerController() {
         vel.current.set(0, 0);
         const s = useMuseum.getState();
         s.start();
+        // Scripts skip the loading screen's warm-up (it would move the camera under them).
+        useMuseum.setState({ prepared: true });
         s.unfocus();
         s.setWalking(true);
       },
@@ -86,6 +111,44 @@ export function PlayerController() {
         const room = WORLD.rooms.find((r) => r.def.id === roomId)!;
         const [wx, wz] = toWorld([x, z], room.placement);
         api.teleport(wx, wz, yawRad + room.placement.rotation, pitchRad);
+      },
+      /**
+       * Renders the raw scene (no post) to a float buffer and counts pixels
+       * that are NaN, infinite or past half-float range: any of those turns
+       * into black blocks once the post filters average over it.
+       */
+      probeHdr() {
+        const w = 480;
+        const h = 300;
+        const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType });
+        gl.setRenderTarget(rt);
+        gl.render(scene, camera);
+        gl.setRenderTarget(null);
+        const px = new Float32Array(w * h * 4);
+        gl.readRenderTargetPixels(rt, 0, 0, w, h, px);
+        rt.dispose();
+        let nan = 0;
+        let inf = 0;
+        let huge = 0;
+        let max = 0;
+        const where: [number, number, number][] = [];
+        for (let i = 0; i < w * h; i++) {
+          for (let c = 0; c < 3; c++) {
+            const v = px[i * 4 + c];
+            if (Number.isNaN(v)) nan++;
+            else if (!Number.isFinite(v)) inf++;
+            else {
+              if (v > 60000) huge++;
+              if (v > max) max = v;
+            }
+            if ((!Number.isFinite(v) || v > 60000) && where.length < 20) where.push([i % w, h - 1 - Math.floor(i / w), v]);
+          }
+        }
+        return { nan, inf, huge, max, where };
+      },
+      /** Shader programs and GPU textures so far: a new one mid-walk is a stall. */
+      info() {
+        return { programs: gl.info.programs?.length ?? 0, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries };
       },
       /** The scene graph, for inspection from scripts. */
       scene() {
@@ -300,7 +363,8 @@ export function PlayerController() {
     const focused = s.focusedPaintingId ? paintingById.get(s.focusedPaintingId) : undefined;
 
     // Walking (only when not focused).
-    if (!focused && s.walking) {
+    // No walking until the galleries are ready (the loading screen is up).
+    if (!focused && s.walking && s.prepared) {
       const k = keys.current;
       const fwd = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
       const strafe = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);

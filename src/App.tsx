@@ -7,6 +7,8 @@ import { getRoom } from './content/rooms';
 import { PlayerController } from './player/PlayerController';
 import { Museum } from './scene/Museum';
 import { Painterly } from './scene/post/Painterly';
+import { Prewarm } from './scene/Prewarm';
+import { ScreenshotKey } from './scene/ScreenshotKey';
 import { THEMES } from './scene/themes';
 import { useMuseum } from './state/store';
 import { Overlay } from './ui/Overlay';
@@ -29,6 +31,8 @@ export function App() {
         <Suspense fallback={null}>
           <Museum />
           <PlayerController />
+          <Prewarm />
+          <ScreenshotKey />
         </Suspense>
         <EffectComposer multisampling={quality === 'high' ? 4 : 0}>
           {/* Contact shadow where live objects (frames, benches, stanchions) meet walls and floors; kept light, as the bake already darkens the architecture. */}
