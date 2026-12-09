@@ -76,6 +76,9 @@ function useDelftMaterials(): DelftMaterials {
     m.plaster.map = tiled(plasterStains(0.7), PLASTER_STAIN_TILE);
     m.kitchenPlaster.map = tiled(plasterStains(0.85), PLASTER_STAIN_TILE * 0.75);
     m.plaster.needsUpdate = m.kitchenPlaster.needsUpdate = true;
+    // Old oak takes little of the sky's reflection.
+    m.beam.envMapIntensity = 0.25;
+    m.beam.roughness = 0.95;
     // Daylight falls from the windows low in the walls: plaster darkens toward the ceiling.
     shadeTowardCeiling(m.plaster, 1.6, 4.2, 0.62);
     shadeTowardCeiling(m.kitchenPlaster, 1.4, 3.2, 0.7);
@@ -210,7 +213,7 @@ function House({ room }: ThemeProps) {
     rough.center.set(0.5, 0.5);
     rough.rotation = Math.PI / 4;
     rough.needsUpdate = true;
-    const mat = new THREE.MeshStandardMaterial({ map, roughnessMap: rough, roughness: 1, color: '#e9e2d2' });
+    const mat = new THREE.MeshStandardMaterial({ map, roughnessMap: rough, roughness: 1, color: '#e9e2d2', envMapIntensity: 0.55 });
     const hall: Vec2[] = [
       [-4, 1],
       [4, 1],

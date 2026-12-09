@@ -341,9 +341,6 @@ export function Footprint({ at, yaw, brass }: { at: Vec2; yaw: number; brass: TH
   }, []);
   return (
     <group position={[at[0], 0.003, at[1]]} rotation-y={yaw}>
-      <mesh rotation-x={-Math.PI / 2} material={brass} receiveShadow>
-        <ringGeometry args={[0.3, 0.315, 64]} />
-      </mesh>
       {/* Toes point the way the painter looked (−z in this frame). */}
       <mesh geometry={shoe} material={brass} position={[-0.075, 0, 0]} rotation-y={0.08} receiveShadow />
       <mesh geometry={shoe} material={brass} position={[0.075, 0, 0.03]} rotation-y={-0.12} receiveShadow />

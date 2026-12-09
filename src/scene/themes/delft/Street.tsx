@@ -36,19 +36,22 @@ const Y = (v: number) => P(0, v)[1];
  */
 export const STREET_SHADOW_LAYER = 7;
 
+/** Delft's small hand-made bricks: one texture repeat (13 courses) to this many metres. */
+const STREET_BRICK_TILE = 0.62;
+
 function buildMats() {
   const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.9, ...o });
   const planks = weatheredPlanks();
   return {
     // Vermeer's brick is a warm orange-brown, not crimson: the red texture warmed and softened.
-    brick: std({ map: tiled(brickWall('vermeer'), WALL_BRICK_TILE), color: '#f4d6c0' }),
-    brickDark: std({ map: tiled(brickWall('vermeer'), WALL_BRICK_TILE), color: '#d4b8a4' }),
+    brick: std({ map: tiled(brickWall('vermeer'), STREET_BRICK_TILE), color: '#f4d6c0' }),
+    brickDark: std({ map: tiled(brickWall('vermeer'), STREET_BRICK_TILE), color: '#d4b8a4' }),
     water: new THREE.MeshStandardMaterial({ color: '#3a4636', roughness: 0.1, metalness: 0.5 }),
     oak: std({ map: tiled(planks, 1.2), color: '#8a6a4a', roughness: 0.7 }),
     yellowBrick: std({ map: tiled(brickWall('yellow'), WALL_BRICK_TILE), color: '#e8dccb' }),
     limewash: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#efebe0', useColorMap: false, normalScale: 1.4 }, { color: '#efebe0' }),
     stone: std({ map: whiteStone(), color: '#b3ab9c', roughness: 0.8 }),
-    blueStone: std({ map: whiteStone(), color: '#8a8f94', roughness: 0.7 }),
+    blueStone: std({ map: whiteStone(), color: '#686d72', roughness: 0.7 }),
     cobbles: std({ map: tiled(cobbles(), 1.2), color: '#e4dccd', roughness: 0.95 }),
     gutter: std({ map: tiled(yellowPavers(), 0.5), color: '#b3a68d', roughness: 0.9 }),
     sidewalk: std({ map: tiled(whiteStone(), 0.6), color: '#a9a294', roughness: 0.85 }),
@@ -65,8 +68,8 @@ function buildMats() {
     tile: std({ color: '#b0533a', roughness: 0.8 }),
     iron: std({ color: '#1e1b18', metalness: 0.6, roughness: 0.55 }),
     // Vermeer's ivy is blue-green and dark (its yellow glaze has faded): the leaf texture cooled and deepened.
-    ivy: new THREE.MeshStandardMaterial({ map: vineLeaves(), color: '#86b0d4', alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 }),
-    hazeBrick: std({ map: tiled(brickWall('vermeer'), WALL_BRICK_TILE), color: '#d9bfb2', emissive: '#2a1f1b' }),
+    ivy: new THREE.MeshStandardMaterial({ map: vineLeaves(), color: '#93c0e6', alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 }),
+    hazeBrick: std({ map: tiled(brickWall('vermeer'), STREET_BRICK_TILE), color: '#d9bfb2', emissive: '#2a1f1b' }),
     hazeRoof: std({ map: tiled(brickWall('red'), 0.45, Math.PI / 2), color: '#dcbcae', emissive: '#2e2420', roughness: 0.85, side: THREE.DoubleSide }),
   };
 }
@@ -575,6 +578,10 @@ function Benches({ mats }: { mats: Mats }) {
           </mesh>
         ))}
       </group>
+      {/* The broom the maid in the gang leant by its door, and a stool and a tub left by the right-hand bench. */}
+      <Prop id="wooden_broom" position={[F - 0.12, G, YARD.gang.z0 - 0.12]} rotation={[0, 0.4, 0.16]} />
+      <Prop id="wooden_stool_02" position={[F - 0.65, G, Z(0.97)]} rotation-y={0.8} />
+      <Prop id="wooden_bucket_02" position={[F - 0.9, G, Z(1.05)]} rotation-y={1.6} scale={0.9} />
       {/* A pail left at the gang's door. */}
       <Prop id="wooden_bucket_01" position={[F - 0.45, G, YARD.gang.z0 - 0.35]} rotation-y={0.7} scale={0.85} />
       {/* The little box by the left bench. */}
@@ -851,11 +858,25 @@ function GabledHouse({
       {openings.map((o, i) =>
         o.y0 <= G + 0.01 ? (
           // A door: plank leaf set back in the opening.
-          <mesh key={i} position={[x + 0.08, (o.y0 + o.y1) / 2, (o.z0 + o.z1) / 2]} material={i % 2 ? mats.darkWood : mats.green} castShadow receiveShadow>
-            <boxGeometry args={[0.05, o.y1 - o.y0, o.z1 - o.z0]} />
-          </mesh>
+          <group key={i}>
+            <mesh position={[x + 0.08, (o.y0 + o.y1) / 2, (o.z0 + o.z1) / 2]} material={i % 2 ? mats.oak : mats.green} castShadow receiveShadow>
+              <boxGeometry args={[0.05, o.y1 - o.y0, o.z1 - o.z0]} />
+            </mesh>
+            {/* Its stone surround and a threshold step. */}
+            {[o.z0 - 0.07, o.z1 + 0.07].map((z) => (
+              <mesh key={z} position={[x - 0.03, (o.y0 + o.y1 + 0.1) / 2, z]} material={mats.stone} castShadow receiveShadow>
+                <boxGeometry args={[0.08, o.y1 - o.y0 + 0.1, 0.14]} />
+              </mesh>
+            ))}
+            <mesh position={[x - 0.03, o.y1 + 0.1, (o.z0 + o.z1) / 2]} material={mats.stone} castShadow receiveShadow>
+              <boxGeometry args={[0.1, 0.16, o.z1 - o.z0 + 0.32]} />
+            </mesh>
+            <mesh position={[x - 0.15, G + 0.06, (o.z0 + o.z1) / 2]} material={mats.blueStone} castShadow receiveShadow>
+              <boxGeometry args={[0.32, 0.12, o.z1 - o.z0 + 0.2]} />
+            </mesh>
+          </group>
         ) : (
-          <Window key={i} o={o} x={x} m={mats} split={(o.y0 + o.y1) / 2} shutter={[mats.green, mats.pale, mats.greyWood, mats.green, mats.red][(i + Math.round(z0)) % 5]} />
+          <Window key={i} o={o} x={x} m={mats} split={(o.y0 + o.y1) / 2} shutter={[mats.green, mats.greyWood, mats.green, mats.red, mats.darkWood][(i + Math.round(z0)) % 5]} />
         ),
       )}
       {/* A limewashed foot, as on every house in the painting, broken at doors. */}
@@ -962,6 +983,8 @@ function HallFront({ mats, m }: { mats: Mats; m: DelftMaterials }) {
       {wins.map((o, i) => (
         <Window key={i} o={o} x={X} facing={1} m={mats} split={o.y0 < 0 ? (o.y0 + o.y1) / 2 : undefined} shutter={i % 2 ? mats.green : mats.red} />
       ))}
+      {/* A limewashed foot along the house, as on every house in the street. */}
+      <MPlane w={24.5} h={0.8} position={[X + 0.012, G + 0.4, 4.75]} rotation-y={Math.PI / 2} material={mats.limewash} receiveShadow />
       {/* The frame's opening through the wall's thickness. */}
       {[fz0, fz1].map((z, i) => (
         <mesh key={z} position={[(4 + X) / 2, S.frame.height / 2, z]} rotation-y={i === 0 ? 0 : Math.PI} material={m.plaster}>

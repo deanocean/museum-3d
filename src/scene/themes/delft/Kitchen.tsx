@@ -160,8 +160,9 @@ function useBread() {
       roll: make(1, 0.06, 0.045, 0.055, false),
       piece: make(2, 0.05, 0.04, 0.045, true),
       piece2: make(3, 0.04, 0.032, 0.05, true),
-      cloth: make(4, 0.13, 0.07, 0.1, false),
-      crust: new THREE.MeshStandardMaterial({ color: '#94622f', roughness: 0.5 }),
+      cloth: make(4, 0.17, 0.022, 0.12, false),
+      loaf: make(5, 0.1, 0.065, 0.085, false),
+      crust: new THREE.MeshStandardMaterial({ color: '#a8743a', roughness: 0.45 }),
       crumb: new THREE.MeshStandardMaterial({ color: '#c9a46a', roughness: 0.9 }),
     };
   }, []);
@@ -230,8 +231,10 @@ function Table({ oak }: { oak: THREE.Material }) {
       <mesh geometry={bread.piece2} material={bread.crust} position={[0.33, top + 0.03, 0.02]} rotation={[0.1, 2.6, 0]} castShadow receiveShadow />
       <mesh geometry={bread.piece2} material={bread.crumb} position={[0.27, top + 0.028, 0.2]} rotation={[0, 0.8, 0.15]} scale={0.6} castShadow receiveShadow />
       <RhenishJug position={[-0.1, top, -0.28]} />
+      {/* A whole round loaf beside the basket. */}
+      <mesh geometry={bread.loaf} material={bread.crust} position={[0.3, top + 0.05, -0.12]} rotation-y={0.7} castShadow receiveShadow />
       {/* The blue cloth, bunched at the front corner. */}
-      <mesh geometry={bread.cloth} material={blueCloth} position={[0.4, top + 0.035, 0.2]} rotation-y={0.4} castShadow receiveShadow />
+      <mesh geometry={bread.cloth} material={blueCloth} position={[0.4, top + 0.015, 0.2]} rotation-y={0.4} castShadow receiveShadow />
     </group>
   );
 }
