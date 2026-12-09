@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMuseum } from '../../../state/store';
 import * as THREE from 'three';
-import { FOOTPRINTS, KITCHEN_DOOR } from '../../../content/rooms/figurative';
+import { FOOTPRINTS, FRONT_DOOR_SIZE, KITCHEN_DOOR } from '../../../content/rooms/figurative';
 import type { Vec2 } from '../../../content/types';
 import { scannedMaterial } from '../../../lib/scannedMaterial';
 import { outlineGeometry } from '../../../lib/uvPlane';
@@ -29,7 +29,9 @@ const FRAMES = {
   street: { wall: 1, o: { offset: 0, width: 1.8, bottom: 0, top: 2.22 } as Opening },
 };
 /** The front door (wall 2), onto the side passage from the lobby; keep in step with the room's doorway. */
-const FRONT_DOOR: Opening = { offset: 0, width: 1.2, bottom: 0, top: 2.4 };
+const FRONT_DOOR: Opening = { offset: 0, width: FRONT_DOOR_SIZE.width, bottom: 0, top: FRONT_DOOR_SIZE.height };
+/** The leaded light over the front door (its glass is drawn with the gang, which is always there with the hall). */
+const FRONT_TRANSOM: Opening = { offset: 0, width: FRONT_DOOR_SIZE.width, bottom: FRONT_DOOR_SIZE.transom.bottom, top: FRONT_DOOR_SIZE.transom.top };
 
 /** The two street windows either side of the front door (wall 2). */
 const HALL_WINDOWS: Opening[] = [
@@ -161,7 +163,7 @@ function House({ room }: ThemeProps) {
       {/* Hall walls. */}
       <WallFace wall={walls[0]} height={HALL_HEIGHT} material={m.plaster} />
       <WallFace wall={walls[1]} height={HALL_HEIGHT} material={m.plaster} />
-      <WallFace wall={walls[2]} height={HALL_HEIGHT} material={m.plaster} openings={[FRONT_DOOR, ...HALL_WINDOWS]} />
+      <WallFace wall={walls[2]} height={HALL_HEIGHT} material={m.plaster} openings={[FRONT_DOOR, FRONT_TRANSOM, ...HALL_WINDOWS]} />
       <WallFace wall={walls[3]} height={HALL_HEIGHT} material={m.plaster} />
       <WallFace wall={walls[7]} height={HALL_HEIGHT} material={m.plaster} />
       <WallFace wall={hallFace} height={HALL_HEIGHT} material={m.plaster} openings={[kitchenDoor]} />
@@ -179,7 +181,7 @@ function House({ room }: ThemeProps) {
         {HALL_WINDOWS.map((o, i) => (
           <group key={i}>
             <Reveal o={o} depth={WALL_DEPTH} material={m.plaster} />
-            <CrossWindow o={o} depth={WALL_DEPTH} oak={m.oak} brightness={2.6} outside={{ distance: 0.7, size: 3 }} />
+            <CrossWindow o={o} depth={WALL_DEPTH} oak={m.oak} brightness={2.6} outside={{ distance: 0.7, size: 2.4 }} />
             <WindowGlow o={o} intensity={9} />
             {/* Plain oak sill board inside. */}
             <mesh position={[o.offset, o.bottom - 0.02, 0.04]} material={m.oak} castShadow receiveShadow>
@@ -207,6 +209,7 @@ function House({ room }: ThemeProps) {
 
       <WallGroup wall={walls[2]}>
         <Reveal o={FRONT_DOOR} depth={0.12} material={m.plaster} />
+        <Reveal o={FRONT_TRANSOM} depth={0.12} material={m.plaster} />
       </WallGroup>
 
       <BeamedCeiling x0={-4} x1={4} z0={1} z1={9} y={HALL_HEIGHT} spacing={0.95} beam={m.beam} plaster={m.plaster} />
@@ -249,32 +252,35 @@ function Skirting({ wall, material, gaps }: { wall: ReturnType<typeof faceOf>; m
   );
 }
 
-/** Noon sun over the whole house, its shadow box fitted to hall and kitchen. */
+/**
+ * Noon sun over the whole house. A spotlight from far off rather than a
+ * directional light: its cone takes in hall and kitchen only, so the lobby
+ * and the gang (which stay on screen with the house) are never sunlit.
+ */
 function Sun() {
   const target = useMemo(() => {
     const t = new THREE.Object3D();
     t.position.set(-1.9, 0, 5);
     return t;
   }, []);
-  const pos = useMemo(() => SUN_DIR.clone().multiplyScalar(16).add(target.position), [target]);
+  const pos = useMemo(() => SUN_DIR.clone().multiplyScalar(30).add(target.position), [target]);
   return (
     <>
       <primitive object={target} />
-      <directionalLight
+      <spotLight
         position={pos}
         target={target}
         color="#fff1d8"
         intensity={2.6}
+        decay={0}
+        angle={0.27}
+        penumbra={0.25}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.02}
-        shadow-camera-left={-7}
-        shadow-camera-right={7}
-        shadow-camera-top={7}
-        shadow-camera-bottom={-7}
-        shadow-camera-near={1}
-        shadow-camera-far={34}
+        shadow-camera-near={18}
+        shadow-camera-far={42}
       />
     </>
   );

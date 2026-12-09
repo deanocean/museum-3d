@@ -6,6 +6,7 @@ import { FOOTPRINTS } from '../../content/rooms/figurative';
 import { toWorld } from '../../lib/geometry';
 import { useMuseum } from '../../state/store';
 import { WORLD } from '../../world/world';
+import { gangProgress } from '../themes/delft/Gang';
 
 /**
  * Turns the rendered image toward an oil painting, for the hall of forms
@@ -138,16 +139,19 @@ export const Painterly = forwardRef<PainterlyEffect>(function Painterly(_, ref) 
   useImperativeHandle(ref, () => effect, [effect]);
   const size = useThree((s) => s.size);
   useFrame((state, dt) => {
-    const inside = useMuseum.getState().isolatedShown === 'figurative';
+    const s = useMuseum.getState();
+    const inside = s.isolatedShown === 'figurative' && s.insideRoom && s.currentRoomId === 'figurative';
     let near = 0;
     if (inside) {
       const p = state.camera.position;
       for (const [x, z] of SPOTS) near = Math.max(near, 1 - Math.min(1, Math.hypot(p.x - x, p.z - z) / 1.6));
     }
-    const target = inside ? 0.85 + 0.15 * near * near : 0;
+    // Down the gang the look deepens step by step, so stepping through the door changes nothing at once.
+    const gang = THREE.MathUtils.smoothstep(gangProgress.value, 0.15, 1);
+    const target = inside ? 0.85 + 0.15 * near * near : 0.85 * gang;
     const u = effect.uniforms.get('uStrength')!;
     u.value += (target - u.value) * Math.min(1, dt * 3);
-    if (!inside && u.value < 0.002) u.value = 0;
+    if (target === 0 && u.value < 0.002) u.value = 0;
     // Brush size follows the screen's height, about 3 px at 900.
     effect.uniforms.get('uRadius')!.value = 7 * Math.max(0.6, size.height / 900);
     effect.uniforms.get('uTime')!.value = state.clock.elapsedTime;

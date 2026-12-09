@@ -25,9 +25,9 @@ interface MuseumState {
   isolatedShown: string | null;
   /**
    * The gallery whose approach corridor the visitor is walking (null
-   * elsewhere): the gallery starts loading then. `atDoorOf` is set in the
-   * last stretch, before its door, where the gallery's world is put on screen
-   * behind the still-closed door.
+   * elsewhere): the gallery starts loading then. `atDoorOf` marks where the
+   * gallery's world is put on screen behind its still-closed door (for the
+   * Delft gang, the whole corridor).
    */
   approachOf: string | null;
   atDoorOf: string | null;
