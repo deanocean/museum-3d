@@ -18,6 +18,8 @@ interface MuseumState {
   prepareProgress: number;
   /** When the last screenshot was saved (ms), for a short notice; 0 for none. */
   shotAt: number;
+  /** Whether it reached the clipboard. */
+  shotOk: boolean;
   /** Pointer lock is active: walking mode. */
   walking: boolean;
   /** Painting in front of the visitor, close enough to show its label. */
@@ -68,6 +70,7 @@ export const useMuseum = create<MuseumState>((set) => ({
   prepared: false,
   prepareProgress: 0,
   shotAt: 0,
+  shotOk: true,
   walking: false,
   nearbyPaintingId: null,
   focusedPaintingId: null,

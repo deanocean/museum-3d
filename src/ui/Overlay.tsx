@@ -57,14 +57,15 @@ function LoadingScreen() {
   );
 }
 
-/** A quiet line after a screenshot was saved (P). */
+/** A quiet line after a screenshot was taken (P). */
 function ShotToast() {
+  const ok = useMuseum((s) => s.shotOk);
   const [on, setOn] = useState(true);
   useEffect(() => {
     const t = setTimeout(() => setOn(false), 1800);
     return () => clearTimeout(t);
   }, []);
-  return <div className={`shot-toast ${on ? 'show' : ''}`}>已存下截圖</div>;
+  return <div className={`shot-toast ${on ? 'show' : ''}`}>{ok ? '截圖已複製到剪貼簿' : '無法寫入剪貼簿，請按 Esc 後用系統截圖'}</div>;
 }
 
 const requestLook = () => window.dispatchEvent(new Event('museum:request-look'));
@@ -75,7 +76,7 @@ const CONTROLS: [string, string][] = [
   ['Shift', '加快腳步'],
   ['E 或點擊', '細看畫作'],
   ['Esc', '暫停／返回'],
-  ['P', '存下截圖'],
+  ['P', '截圖到剪貼簿'],
 ];
 
 function Controls({ lookMode }: { lookMode: 'lock' | 'drag' }) {
