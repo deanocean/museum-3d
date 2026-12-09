@@ -102,6 +102,12 @@
       "res": "2k",
       "sizeM": 2.0,
       "use": "garden: grassy banks"
+    },
+    {
+      "id": "bark_willow",
+      "res": "1k",
+      "sizeM": 1.0,
+      "use": "garden: willow trunks"
     }
   ],
   "models": [
