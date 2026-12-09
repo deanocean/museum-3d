@@ -169,6 +169,24 @@ export function PlayerController() {
       info() {
         return { programs: gl.info.programs?.length ?? 0, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries };
       },
+      /** What lies under a screen point (normalised −1…1), for scripts: the first visible hits and their ancestry. */
+      pick(nx: number, ny: number) {
+        const ray = new THREE.Raycaster();
+        ray.setFromCamera(new THREE.Vector2(nx, ny), camera);
+        return ray
+          .intersectObjects(scene.children, true)
+          .filter((h) => {
+            for (let o: THREE.Object3D | null = h.object; o; o = o.parent) if (!o.visible) return false;
+            return true;
+          })
+          .slice(0, 4)
+          .map((h) => {
+            const path: string[] = [];
+            for (let o: THREE.Object3D | null = h.object; o && path.length < 8; o = o.parent) path.push(`${o.type}${o.name ? ':' + o.name : ''}`);
+            const g = (h.object as THREE.Mesh).geometry;
+            return { d: h.distance.toFixed(2), geo: g?.type, params: JSON.stringify((g as unknown as { parameters?: unknown })?.parameters ?? {}).slice(0, 120), mat: ((h.object as THREE.Mesh).material as THREE.Material)?.name || ((h.object as THREE.Mesh).material as THREE.MeshStandardMaterial)?.color?.getHexString?.(), path: path.join(' < ') };
+          });
+      },
       /** The scene graph, for inspection from scripts. */
       scene() {
         return scene;

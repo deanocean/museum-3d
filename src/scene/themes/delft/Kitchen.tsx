@@ -160,7 +160,7 @@ function useBread() {
       roll: make(1, 0.06, 0.045, 0.055, false),
       piece: make(2, 0.05, 0.04, 0.045, true),
       piece2: make(3, 0.04, 0.032, 0.05, true),
-      cloth: make(4, 0.17, 0.05, 0.13, false),
+      cloth: make(4, 0.13, 0.07, 0.1, false),
       crust: new THREE.MeshStandardMaterial({ color: '#94622f', roughness: 0.5 }),
       crumb: new THREE.MeshStandardMaterial({ color: '#c9a46a', roughness: 0.9 }),
     };

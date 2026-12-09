@@ -169,7 +169,7 @@ function HouseLights({ room }: ThemeProps) {
     <group ref={group} position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
       <WallGroup wall={walls[2]}>
         {HALL_WINDOWS.map((o, i) => (
-          <WindowGlow key={i} o={o} intensity={7} />
+          <WindowGlow key={i} o={o} intensity={10} />
         ))}
       </WallGroup>
       <WallGroup wall={walls[4]}>
@@ -347,7 +347,9 @@ function CourtyardSun() {
     t.position.set(-0.6, 0, -3.0);
     return t;
   }, []);
-  const pos = useMemo(() => new THREE.Vector3(-0.6, 0.66, 0.45).normalize().multiplyScalar(30).add(target.position), [target]);
+  // Close over the courtyard rather than far off: its cone starts just outside the hall's north wall and above its
+  // roof line, so no ray runs through the hall (whose walls cast no shadow in this light) to light its inside walls.
+  const pos = useMemo(() => new THREE.Vector3(-4.8, 7.5, 0.15), []);
   // Only the courtyard's own things cast shadows in this light: the hall's ceiling and walls stand between it and
   // the paving, but the picture has the sun on the stones.
   const light = useRef<THREE.SpotLight>(null);
@@ -364,14 +366,14 @@ function CourtyardSun() {
         color="#ffe2b4"
         intensity={4.6}
         decay={0}
-        angle={0.25}
+        angle={0.5}
         penumbra={0.3}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0008}
-        shadow-normalBias={0.06}
-        shadow-camera-near={20}
-        shadow-camera-far={42}
+        shadow-normalBias={0.04}
+        shadow-camera-near={2}
+        shadow-camera-far={25}
       />
       {/* Skylight: a broad soft panel high over the courtyard facing down, and one facing the house front. */}
       <rectAreaLight position={[-0.6, 7, -1.8]} rotation-x={-Math.PI / 2} width={7} height={5} intensity={1.0} color="#dfe6f0" />
@@ -403,8 +405,8 @@ function Sun() {
         color="#fff1d8"
         intensity={2.6}
         decay={0}
-        angle={0.27}
-        penumbra={0.25}
+        angle={0.36}
+        penumbra={0.15}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0004}
@@ -436,7 +438,7 @@ function StreetSun() {
   const sky = useRef<THREE.RectAreaLight>(null);
   useEffect(() => {
     light.current?.shadow.camera.layers.set(STREET_SHADOW_LAYER);
-    sky.current?.lookAt(9, STREET.groundY, 5);
+    sky.current?.lookAt(20, STREET.groundY + 1.5, 5);
   }, []);
   return (
     <>
@@ -458,8 +460,9 @@ function StreetSun() {
         shadow-camera-near={22}
         shadow-camera-far={60}
       />
-      {/* Open sky over the street, looking down at it and across at the house fronts. */}
-      <rectAreaLight ref={sky} position={[6, 6, 5]} width={16} height={12} intensity={3.0} color="#e6e8ea" />
+      {/* Open sky behind the painter: a panel along the hall's house front, facing across at the house fronts. Standing
+          in that wall's plane, it throws no light into the hall behind it (an area light casts no shadow). */}
+      <rectAreaLight ref={sky} position={[STREET.houseX + 0.25, STREET.groundY + 4, 5]} width={22} height={9} intensity={3.4} color="#e6e8ea" />
     </>
   );
 }

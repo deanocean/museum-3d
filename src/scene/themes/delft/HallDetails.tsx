@@ -155,7 +155,7 @@ function Lute({ position, rotationY, mats }: { position: [number, number, number
     <group position={position} rotation-y={rotationY}>
       {/* Lying on its back, face up: the bowl underneath. */}
       <mesh geometry={back} rotation-x={Math.PI} position={[0, 0.095, 0]} material={mats.luteRibs} castShadow receiveShadow />
-      <mesh position={[0, 0.0965, 0]} scale={[0.17, 1, 0.245]} rotation-x={-Math.PI / 2} material={mats.lute} receiveShadow>
+      <mesh position={[0, 0.0965, 0]} scale={[0.17, 0.245, 1]} rotation-x={-Math.PI / 2} material={mats.lute} receiveShadow>
         <circleGeometry args={[1, 32]} />
       </mesh>
       <mesh position={[0, 0.098, -0.03]} rotation-x={-Math.PI / 2} material={mats.dark}>
