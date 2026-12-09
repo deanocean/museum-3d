@@ -1,0 +1,99 @@
+import { useFrame } from '@react-three/fiber';
+import { useEffect, useMemo } from 'react';
+import * as THREE from 'three';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { GARDEN } from '../../../content/rooms/garden';
+import { waterRipples } from '../waterRipples';
+import { MORNING } from './GardenSky';
+
+/**
+ * Monet's pond: a still mirror of sky, willows and bridge (three's
+ * Reflector), broken by a faint shiver, green-brown and clear when looked
+ * straight down into, silvered at a grazing look, and lost in the morning
+ * haze toward the far shore.
+ */
+const shader = {
+  name: 'GardenWater',
+  uniforms: {
+    ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+    color: { value: new THREE.Color('#ffffff') },
+    deep: { value: new THREE.Color('#2a3524') },
+    tDiffuse: { value: null as THREE.Texture | null },
+    textureMatrix: { value: new THREE.Matrix4() },
+    tRipples: { value: null as THREE.Texture | null },
+    uTime: { value: 0 },
+    uSunDir: { value: MORNING.sunDir },
+    uSunColor: { value: MORNING.sunColor },
+  },
+  vertexShader: /* glsl */ `
+    uniform mat4 textureMatrix;
+    varying vec4 vUv;
+    varying vec3 vWorld;
+    #include <fog_pars_vertex>
+    void main() {
+      vUv = textureMatrix * vec4(position, 1.0);
+      vec4 world = modelMatrix * vec4(position, 1.0);
+      vWorld = world.xyz;
+      vec4 mvPosition = viewMatrix * world;
+      gl_Position = projectionMatrix * mvPosition;
+      #include <fog_vertex>
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform vec3 color;
+    uniform vec3 deep;
+    uniform sampler2D tDiffuse;
+    uniform sampler2D tRipples;
+    uniform float uTime;
+    uniform vec3 uSunDir;
+    uniform vec3 uSunColor;
+    varying vec4 vUv;
+    varying vec3 vWorld;
+    #include <fog_pars_fragment>
+    void main() {
+      vec2 p = vWorld.xz * 0.22;
+      float r1 = texture2D(tRipples, p + vec2(uTime * 0.008, uTime * 0.005)).r;
+      float r2 = texture2D(tRipples, p * 1.9 - vec2(uTime * 0.006, uTime * 0.009)).r;
+      vec2 n = (vec2(r1, r2) - 0.5);
+      vec3 view = normalize(cameraPosition - vWorld);
+      float grazing = 1.0 - clamp(view.y, 0.0, 1.0);
+      vec4 uv = vUv;
+      uv.xy += n * 0.035 * uv.w * (0.4 + grazing);
+      vec3 refl = texture2DProj(tDiffuse, uv).rgb;
+      // Schlick, with water's 0.02 at normal incidence, softened: a pond is never a perfect mirror.
+      float f = 0.04 + 0.86 * pow(grazing, 4.0);
+      vec3 col = mix(deep * (0.85 + 0.3 * r1), refl * color, f);
+      // Sun glitter where the breeze tilts the water toward it.
+      vec2 q = vWorld.xz * 2.7;
+      float g1 = texture2D(tRipples, q + vec2(uTime * 0.05, -uTime * 0.03)).r + texture2D(tRipples, q.yx * 1.31 - vec2(uTime * 0.04, 0.0)).r - 1.0;
+      float g2 = texture2D(tRipples, q.yx * 0.93 - vec2(uTime * 0.03, uTime * 0.045)).r + texture2D(tRipples, q * 1.17 + vec2(0.0, uTime * 0.05)).r - 1.0;
+      vec3 nrm = normalize(vec3(g1 * 0.25, 1.0, g2 * 0.25));
+      vec3 h = normalize(uSunDir + view);
+      col += uSunColor * pow(max(dot(nrm, h), 0.0), 900.0) * 0.9;
+      gl_FragColor = vec4(col, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      #include <fog_fragment>
+    }`,
+};
+
+export function GardenWater() {
+  const water = useMemo(() => {
+    const r = new Reflector(new THREE.PlaneGeometry(170, 170), {
+      textureWidth: 1024,
+      textureHeight: 1024,
+      clipBias: 0.002,
+      shader,
+    });
+    r.rotation.x = -Math.PI / 2;
+    r.position.set(4, GARDEN.waterY, -8);
+    const m = r.material as THREE.ShaderMaterial;
+    m.fog = true;
+    m.uniforms.tRipples.value = waterRipples();
+    return r;
+  }, []);
+  useEffect(() => () => water.dispose(), [water]);
+  useFrame((_, delta) => {
+    (water.material as THREE.ShaderMaterial).uniforms.uTime.value += delta;
+  });
+  return <primitive object={water} />;
+}

@@ -193,11 +193,6 @@
       "id": "rock_moss_set_02",
       "res": "1k",
       "use": "garden: stones at the bridge feet"
-    },
-    {
-      "id": "island_tree_02",
-      "res": "1k",
-      "use": "garden: trees beyond the pond"
     }
   ]
 }

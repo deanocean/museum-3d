@@ -225,8 +225,12 @@ export const PAINTINGS = [
     medium: '油彩、畫布',
     sizeCm: { w: 92.7, h: 73.7 },
     collection: { zh: '紐約大都會藝術博物館', en: 'The Metropolitan Museum of Art, New York', url: 'https://www.metmuseum.org/art/collection/search/437127' },
-    license: 'CC0',
-    source: { kind: 'met', objectId: 437127 },
+    license: 'PD-Art',
+    source: {
+      kind: 'commons',
+      file: 'Claude_Monet_-_Bridge_over_a_Pond_of_Water_Lilies_-_Google_Art_Project.jpg',
+      search: 'Claude Monet Bridge over a Pond of Water Lilies 1899 Metropolitan',
+    },
     description:
       '莫內在吉維尼的家旁挖了一座池塘，種上睡蓮，架起一座日本式的木拱橋。這幅畫幾乎沒有天空，整片畫面被柳葉、水面與浮葉填滿，橋像一道綠色的弧線輕輕擱在上面。',
     palette: ['#4f6b3a', '#8fa35a', '#c9b87a', '#2f4a3a'],

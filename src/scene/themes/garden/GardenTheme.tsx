@@ -1,0 +1,209 @@
+import { useFrame } from '@react-three/fiber';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { GARDEN } from '../../../content/rooms/garden';
+import { LightDoor } from '../NightTheme';
+import type { ThemeProps } from '../types';
+import { loadGarden, loadModelParts, tilingMap, type GardenAssets } from './assets';
+import { GardenSky, MORNING } from './GardenSky';
+import { GardenWater } from './GardenWater';
+import { swaying, WIND } from './wind';
+
+/**
+ * Gallery III, the garden of light: Monet's pond on a summer morning. The
+ * boards, the bridge and the banks are Blender's, lit there by the sun and
+ * sky (a lightmap); willows, reeds, lilies and plants are lit live by the
+ * same sun, so the two agree. The pond's mirror, the sky and the haze that
+ * dissolves the far shore are drawn here.
+ */
+export function GardenTheme({ room }: ThemeProps) {
+  const { def, placement } = room;
+  const [assets, setAssets] = useState<GardenAssets | null>(null);
+  useEffect(() => {
+    let alive = true;
+    loadGarden().then((a) => alive && setAssets(a), (e) => console.warn('[garden]', e));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const sun = useRef<THREE.DirectionalLight>(null);
+  const target = useMemo(() => new THREE.Object3D(), []);
+  useFrame((_, delta) => {
+    WIND.time += Math.min(delta, 0.1);
+  });
+
+  return (
+    <group position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
+      <GardenSky />
+      <GardenWater />
+      {assets && <Built assets={assets} />}
+      <primitive object={target} position={[6, 0, -9]} />
+      <directionalLight
+        ref={sun}
+        target={target}
+        position={[MORNING.sunDir.x * 40 + 6, MORNING.sunDir.y * 40, MORNING.sunDir.z * 40 - 9]}
+        color={MORNING.sunColor}
+        intensity={MORNING.sunStrength * Math.PI * 0.8}
+      />
+      <hemisphereLight args={[MORNING.skyFill, MORNING.groundFill, MORNING.fill]} />
+      {def.doorways.map((door, i) => (
+        <LightDoor key={i} roomId={def.id} wall={room.walls[door.wall]} offset={door.offset} width={door.width} height={door.height} look={MORNING.veil} lineColor="#fff6e6" />
+      ))}
+    </group>
+  );
+}
+
+/** The Blender garden: baked surfaces, willows, and everything scattered from meta.json. */
+function Built({ assets }: { assets: GardenAssets }) {
+  const { scene, lightMap, meta, willowLeaves } = assets;
+  const parts = useMemo(() => {
+    const baked: THREE.Mesh[] = [];
+    const live: THREE.Mesh[] = [];
+    const asset = new Map<string, THREE.Mesh>();
+    const gain = meta.lightmap.range * Math.PI * BAKE_GAIN;
+    const planks = tilingMap('weathered_planks');
+    const ground = tilingMap('forest_ground_04');
+    const bark = new THREE.MeshStandardMaterial({ color: '#2b241d', roughness: 0.95 });
+    const willow = swaying(
+      new THREE.MeshStandardMaterial({ map: willowLeaves, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.75, color: '#d8e0b8' }),
+      'willow',
+    );
+    scene.updateMatrixWorld(true);
+    scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const role = (mesh.userData.mat as string | undefined) ?? '';
+      const name = mesh.name;
+      if (name.includes('lily-pad') || name.includes('lily-flower') || name.includes('reeds')) {
+        asset.set(name.includes('lily-pad') ? `pad${name.slice(-1)}` : name.includes('flower') ? 'flower' : 'reeds', mesh);
+        return;
+      }
+      const m = mesh.clone();
+      m.matrix.copy(mesh.matrixWorld);
+      m.matrixAutoUpdate = false;
+      if (role === 'planks' || role === 'paint' || role === 'ground') {
+        m.material = new THREE.MeshBasicMaterial({
+          map: role === 'ground' ? ground : planks,
+          color: role === 'paint' ? '#a4d08c' : role === 'ground' ? '#d6d0b0' : '#e8dcc6',
+          lightMap,
+          lightMapIntensity: gain,
+        });
+        baked.push(m);
+      } else {
+        m.material = role === 'willow' ? willow : bark;
+        live.push(m);
+      }
+    });
+    return { baked, live, asset, willow, bark };
+  }, [scene, lightMap, meta, willowLeaves]);
+
+  // Far willows round the pond: copies of the third willow.
+  const far = useMemo(() => {
+    const src = parts.live.filter((m) => m.name.endsWith('2'));
+    const g = new THREE.Group();
+    const foot = GARDEN.willows[2].at;
+    for (const [x, z, s, yaw] of meta.farWillows) {
+      const holder = new THREE.Group();
+      holder.position.set(x, 0, z);
+      holder.rotation.y = yaw;
+      holder.scale.setScalar(s);
+      for (const m of src) {
+        const c = new THREE.Mesh(m.geometry, m.material);
+        c.matrixAutoUpdate = true;
+        c.position.set(-foot[0], 0, -foot[1]);
+        holder.add(c);
+      }
+      g.add(holder);
+    }
+    return g;
+  }, [parts, meta]);
+
+  return (
+    <>
+      {parts.baked.map((m) => (
+        <primitive key={m.uuid} object={m} />
+      ))}
+      {parts.live.map((m) => (
+        <primitive key={m.uuid} object={m} />
+      ))}
+      <primitive object={far} />
+      <Lilies assets={assets} pads={parts.asset} />
+      {Object.entries(meta.plants).map(([id, spots]) => (
+        <Plants key={id} id={id} spots={spots} />
+      ))}
+    </>
+  );
+}
+
+/** The lightmap is the only light on baked surfaces: this is its exposure against the live sun. */
+const BAKE_GAIN = 1.55;
+
+function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, matrices: THREE.Matrix4[]) {
+  const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
+  matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.computeBoundingSphere();
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+const _q = new THREE.Quaternion();
+const _up = new THREE.Vector3(0, 1, 0);
+function at(x: number, y: number, z: number, yaw: number, s: number) {
+  return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _q.setFromAxisAngle(_up, yaw), new THREE.Vector3(s, s, s));
+}
+
+/** Lily pads, water lilies and reeds, one instanced mesh each. */
+function Lilies({ assets, pads }: { assets: GardenAssets; pads: Map<string, THREE.Mesh> }) {
+  const { meta } = assets;
+  const group = useMemo(() => {
+    const g = new THREE.Group();
+    const y = GARDEN.waterY + 0.006;
+    const padMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, side: THREE.DoubleSide });
+    for (let v = 0; v < 3; v++) {
+      const src = pads.get(`pad${v}`);
+      if (!src) continue;
+      const list = meta.lilies.filter((l) => l[4] === v).map(([x, z, s, yaw]) => at(x, y, z, yaw, s));
+      g.add(instanced(src.geometry, padMat, list));
+    }
+    const flower = pads.get('flower');
+    if (flower) {
+      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide, emissive: '#3a2a2a', emissiveIntensity: 0.25 });
+      g.add(instanced(flower.geometry, mat, meta.flowers.map(([x, z, s, yaw]) => at(x, y + 0.01, z, yaw, s))));
+    }
+    const reeds = pads.get('reeds');
+    if (reeds) {
+      const mat = swaying(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), 'reeds');
+      g.add(instanced(reeds.geometry, mat, meta.reeds.map(([x, z, s, yaw]) => at(x, GARDEN.waterY + 0.05, z, yaw, s))));
+    }
+    return g;
+  }, [meta, pads]);
+  return <primitive object={group} />;
+}
+
+/** One Poly Haven plant, instanced wherever meta.json puts it. */
+function Plants({ id, spots }: { id: string; spots: readonly (readonly number[])[] }) {
+  const [group, setGroup] = useState<THREE.Group | null>(null);
+  useEffect(() => {
+    let alive = true;
+    loadModelParts(id).then(
+      (parts) => {
+        if (!alive) return;
+        const g = new THREE.Group();
+        const matrices = spots.map(([x, y, z, yaw, s]) => at(x, y, z, yaw, s));
+        for (const p of parts) {
+          const mat = (p.material as THREE.MeshStandardMaterial).clone();
+          mat.side = THREE.DoubleSide;
+          g.add(instanced(p.geometry, mat, matrices));
+        }
+        setGroup(g);
+      },
+      (e) => console.warn(`[garden] ${id}:`, e),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [id, spots]);
+  return group ? <primitive object={group} /> : null;
+}

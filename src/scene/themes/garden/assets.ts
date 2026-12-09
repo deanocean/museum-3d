@@ -1,0 +1,88 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+/**
+ * The garden built in Blender (scripts/blender/garden.py): one glTF with the
+ * baked boards, bridge and banks, the willows and the pieces the page
+ * scatters (lily pads, a water lily, reeds), the lightmap atlas, and
+ * meta.json saying where everything grows. Loaded once, shared.
+ */
+export type Spot = readonly number[];
+
+export interface GardenMeta {
+  lilies: Spot[]; // x, z, scale, yaw, variant
+  flowers: Spot[]; // x, z, scale, yaw
+  reeds: Spot[]; // x, z, scale, yaw
+  farWillows: Spot[]; // x, z, scale, yaw
+  plants: Record<string, Spot[]>; // x, y, z, yaw, scale
+  lightmap: { range: number };
+  sun: { dir: [number, number, number]; strength: number; color: [number, number, number]; sky: number };
+}
+
+export interface GardenAssets {
+  scene: THREE.Group;
+  lightMap: THREE.Texture;
+  willowLeaves: THREE.Texture;
+  meta: GardenMeta;
+}
+
+const BASE = 'models/garden/';
+let loading: Promise<GardenAssets> | null = null;
+
+export function loadGarden(): Promise<GardenAssets> {
+  if (loading) return loading;
+  const tex = new THREE.TextureLoader();
+  loading = Promise.all([
+    new GLTFLoader().loadAsync(`${BASE}garden.gltf.json`),
+    tex.loadAsync(`${BASE}lightmap.png`),
+    tex.loadAsync(`${BASE}willow.png`),
+    fetch(`${BASE}meta.json`).then((r) => r.json() as Promise<GardenMeta>),
+  ]).then(([gltf, lightMap, willowLeaves, meta]) => {
+    lightMap.flipY = false;
+    lightMap.channel = 1;
+    lightMap.colorSpace = THREE.SRGBColorSpace;
+    lightMap.generateMipmaps = true;
+    lightMap.minFilter = THREE.LinearMipmapLinearFilter;
+    lightMap.anisotropy = 4;
+    willowLeaves.colorSpace = THREE.SRGBColorSpace;
+    willowLeaves.wrapT = THREE.RepeatWrapping;
+    willowLeaves.flipY = false;
+    willowLeaves.anisotropy = 4;
+    return { scene: gltf.scene, lightMap, willowLeaves, meta };
+  });
+  return loading;
+}
+
+/** A Poly Haven model (scripts/fetch-assets.mjs) as its meshes, each geometry in the model's own frame. */
+const models = new Map<string, Promise<{ geometry: THREE.BufferGeometry; material: THREE.Material }[]>>();
+export function loadModelParts(id: string) {
+  let p = models.get(id);
+  if (!p) {
+    p = new GLTFLoader().loadAsync(`models/${id}.gltf.json`).then((g) => {
+      g.scene.updateMatrixWorld(true);
+      const parts: { geometry: THREE.BufferGeometry; material: THREE.Material }[] = [];
+      g.scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        parts.push({ geometry: m.geometry.clone().applyMatrix4(m.matrixWorld), material: m.material as THREE.Material });
+      });
+      return parts;
+    });
+    models.set(id, p);
+  }
+  return p;
+}
+
+/** A tiling Poly Haven texture set's colour map. */
+const textures = new Map<string, THREE.Texture>();
+export function tilingMap(id: string): THREE.Texture {
+  let t = textures.get(id);
+  if (!t) {
+    t = new THREE.TextureLoader().load(`textures/${id}/diff.jpg`);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    textures.set(id, t);
+  }
+  return t;
+}
