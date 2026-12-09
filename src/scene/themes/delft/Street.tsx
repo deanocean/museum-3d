@@ -24,16 +24,15 @@ const Y = (v: number) => P(0, v)[1];
  */
 export const STREET_SHADOW_LAYER = 7;
 
-/** Delft's small hand-made bricks: one texture repeat (13 courses) to this many metres. */
-const STREET_BRICK_TILE = 0.62;
 
 function buildMats() {
   const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.9, ...o });
   const planks = weatheredPlanks();
   return {
     // Vermeer's brick is a warm orange-brown, not crimson: the red texture warmed and softened.
-    brick: std({ map: tiled(brickWall('vermeer'), STREET_BRICK_TILE), color: '#f4d6c0' }),
-    brickDark: std({ map: tiled(brickWall('vermeer'), STREET_BRICK_TILE), color: '#b8937e' }),
+    // The other house fronts and the side walls: a seamless tile of brick modelled in Blender (scripts/blender/brick_tile.py).
+    brick: std({ ...brickTile(), color: '#ffffff' }),
+    brickDark: std({ ...brickTile(), color: '#c4ab9c' }),
     water: new THREE.MeshStandardMaterial({ color: '#3a4636', roughness: 0.1, metalness: 0.5 }),
     oak: std({ map: tiled(planks, 1.2), color: '#8a6a4a', roughness: 0.7 }),
     limewash: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#efebe0', useColorMap: false, normalScale: 1.4 }, { color: '#efebe0' }),
@@ -58,11 +57,32 @@ function buildMats() {
     // Vermeer's ivy is blue-green and dark (its yellow glaze has faded): the leaf texture cooled and deepened.
     ivy: new THREE.MeshStandardMaterial({ map: vineLeaves(), color: '#93c0e6', alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 }),
     facade: facadeMaterial(),
-    hazeBrick: std({ map: tiled(brickWall('vermeer'), STREET_BRICK_TILE), color: '#d9bfb2', emissive: '#2a1f1b' }),
+    hazeBrick: std({ ...brickTile(), color: '#e6d6cc', emissive: '#2a1f1b' }),
     hazeRoof: std({ map: tiled(brickWall('red'), 0.45, Math.PI / 2), color: '#dcbcae', emissive: '#2e2420', roughness: 0.85, side: THREE.DoubleSide }),
   };
 }
 type Mats = ReturnType<typeof buildMats>;
+
+/** Size of one repeat of the Blender brick tile, metres (public/models/brick-tile/meta.json). */
+const BRICK_TILE = { w: 2.01, h: 1.76 };
+let brickTileMaps: { map: THREE.Texture; normalMap: THREE.Texture; aoMap: THREE.Texture } | null = null;
+/** The brick tile's maps, scaled for walls whose UVs run in metres (shared by every brick material). */
+function brickTile() {
+  if (!brickTileMaps) {
+    const loader = new THREE.TextureLoader();
+    const load = (file: string, srgb: boolean) => {
+      const t = loader.load(`models/brick-tile/${file}`);
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(1 / BRICK_TILE.w, 1 / BRICK_TILE.h);
+      t.anisotropy = 8;
+      t.channel = 0;
+      return t;
+    };
+    brickTileMaps = { map: load('albedo.jpg', true), normalMap: load('normal.jpg', false), aoMap: load('ao.jpg', false) };
+  }
+  return { ...brickTileMaps, aoMapIntensity: 0.85 };
+}
 
 /**
  * The main house front's textures, baked in Blender from a brick-by-brick model

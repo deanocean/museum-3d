@@ -60,6 +60,8 @@ export function bakeRole(obj: THREE.Object3D): BakeRole {
   const mat = mesh.material as THREE.Material;
   if (Array.isArray(mesh.material)) return 'skip';
   if ((mat as THREE.MeshBasicMaterial).isMeshBasicMaterial) return mat.transparent && (mat as THREE.MeshBasicMaterial).map ? 'skip' : 'emitter';
+  // Cut-out leaves would bake as solid sheets (the bake sees no alpha): in a full bake they stay out and keep live light.
+  if (full && mat.alphaTest > 0) return 'skip';
   if ((mat as THREE.MeshStandardMaterial).isMeshStandardMaterial && !mat.transparent) return full && tooFineToBake(mesh) ? 'occluder' : 'receiver';
   return 'skip';
 }

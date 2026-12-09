@@ -1,5 +1,5 @@
 import { createPortal, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, type RefObject } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useMuseum } from '../../../state/store';
 import * as THREE from 'three';
 import { COURTYARD, FOOTPRINTS, FRONT_DOOR_SIZE, KITCHEN_DOOR, STREET } from '../../../content/rooms/figurative';
@@ -17,7 +17,7 @@ import { HallFurniture } from './HallFurniture';
 import { Decor } from './Decor';
 import { tiled } from './Courtyard';
 import { HallDetails } from './HallDetails';
-import { applyBake, hasBake } from '../../bake/bakedLighting';
+import { useGroupBake } from '../../bake/useGroupBake';
 import type { BakeSettings } from '../../bake/exportBake';
 import { DELFT_TILE, delftTiles, MARBLE_SQUARE, marbleChecker, marbleRoughness, PLASTER_STAIN_TILE, plasterStains, weatheredPlanks } from './textures';
 
@@ -193,7 +193,7 @@ function House({ room }: ThemeProps) {
   const m = useDelftMaterials();
   const root = useRef<THREE.Group>(null);
   const baked = useRef<THREE.Group>(null);
-  useHouseBake(baked);
+  useGroupBake(baked, HOUSE_BAKE, HOUSE_BAKE_GAIN);
   // Everything in the house casts shadows in the street's sun (see STREET_SHADOW_LAYER), again as models arrive.
   useEffect(() => {
     const mark = () => {
@@ -325,7 +325,7 @@ function House({ room }: ThemeProps) {
       <Decor oak={m.oak} ebony={m.ebony} brass={m.brass} />
       <Kitchen room={room} materials={m} />
       </group>
-      <Courtyard m={m} />
+      <Courtyard m={m} bake={courtyardBakeSettings(room)} gain={COURTYARD_BAKE_GAIN} />
       <Street m={m} />
       <Sunbeams windows={SUNLIT_WINDOWS} sunDir={SUN_DIR} density={0.035} />
     </group>
@@ -355,18 +355,20 @@ const BAKE_SUN = 8;
 /** Brightness of the baked light on screen (retunes without a rebake). */
 const HOUSE_BAKE_GAIN = 1.3;
 
-/** Applies the house's bake, again as models arrive (each finds its own baked copy by its shape). */
-function useHouseBake(group: RefObject<THREE.Group | null>) {
-  useEffect(() => {
-    if (!hasBake(HOUSE_BAKE)) return;
-    let total = 0;
-    const apply = () => {
-      if (group.current) applyBake(HOUSE_BAKE, group.current, 0.3, HOUSE_BAKE_GAIN, true).then((n) => n && console.info(`[bake] ${HOUSE_BAKE}: ${(total += n)} meshes`));
-    };
-    const timers = [0, 2000, 6000, 12000, 20000, 30000].map((t) => setTimeout(apply, t));
-    return () => timers.forEach(clearTimeout);
-  }, [group]);
+/** The courtyard (baked on its own, as COURTYARD_BAKE): out of doors under de Hooch's sun, high on the left, and an open sky. */
+/** The courtyard sun's direction, toward the sun, room-local: from the paving up to where CourtyardSun stands. */
+const COURTYARD_SUN_DIR = new THREE.Vector3(-4.2, 7.5, 3.15).normalize();
+function courtyardBakeSettings(room: ThemeProps['room']): BakeSettings {
+  const dir = COURTYARD_SUN_DIR.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), room.placement.rotation);
+  return {
+    mode: 'full',
+    res: 2048,
+    samples: 128,
+    sky: new THREE.Color('#cfdbe8').multiplyScalar(2).toArray(),
+    sun: { dir: dir.toArray(), color: new THREE.Color('#ffe2b4').toArray(), strength: 6, angle: 1.5 },
+  };
 }
+const COURTYARD_BAKE_GAIN = 1.25;
 
 /** A row of Delft tiles along a wall face, set 8 mm proud of it, with gaps at openings (offset, width). */
 function Skirting({ wall, gaps }: { wall: ReturnType<typeof faceOf>; gaps: { offset: number; width: number }[] }) {

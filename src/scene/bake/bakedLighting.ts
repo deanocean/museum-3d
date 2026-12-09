@@ -142,3 +142,36 @@ function bakedDiffuseOnly(mat: THREE.MeshStandardMaterial) {
   mat.customProgramCacheKey = () => 'baked-full';
   mat.needsUpdate = true;
 }
+
+/**
+ * In a fully baked room, the things left out of the bake (small and scanned
+ * models, see tooFineToBake) keep live light; but the room's area lights pass
+ * through walls and cast no shadow, so they would light these brighter than
+ * anything around them. Their area light is cut to a share (the window's
+ * light still reaches the table under it, the bake's walls stay the brighter).
+ */
+export function liveWithDimAreaLights(root: THREE.Object3D): number {
+  let n = 0;
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh || obj.userData.baked || obj.userData.noAreaLights || bakeRole(obj) !== 'occluder') return;
+    const mat = mesh.material as THREE.MeshStandardMaterial;
+    if (Array.isArray(mesh.material) || !mat.isMeshStandardMaterial) return;
+    let copy = noAreaCopies.get(mat);
+    if (!copy) {
+      copy = mat.clone();
+      followMaps(mat, copy);
+      copy.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', LIGHTS_BEGIN_DIM_AREA);
+      };
+      copy.customProgramCacheKey = () => 'dim-area-lights';
+      noAreaCopies.set(mat, copy);
+    }
+    mesh.material = copy;
+    obj.userData.noAreaLights = true;
+    n++;
+  });
+  return n;
+}
+const LIGHTS_BEGIN_DIM_AREA = THREE.ShaderChunk.lights_fragment_begin.replace('rectAreaLight = rectAreaLights[ i ];', 'rectAreaLight = rectAreaLights[ i ];\n\t\trectAreaLight.color *= 0.45;');
+const noAreaCopies = new WeakMap<THREE.Material, THREE.MeshStandardMaterial>();
