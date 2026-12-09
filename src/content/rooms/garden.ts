@@ -61,7 +61,7 @@ export const GARDEN = {
   /** Weeping willows: trunk foot (local x, z), height of the crown, its radius, lean toward the water (radians, yaw). */
   willows: [
     { at: [-3.6, -11.2] as Vec2, height: 7.2, radius: 4.2, lean: 0.12, toward: -0.4 },
-    { at: [16.6, -5.4] as Vec2, height: 6.4, radius: 3.4, lean: 0.1, toward: 2.2 },
+    { at: [-6.4, -14.6] as Vec2, height: 6.2, radius: 3.2, lean: 0.1, toward: 1.2 },
     { at: [-9.5, -12.5] as Vec2, height: 8.0, radius: 4.6, lean: 0.06, toward: 0.8 },
   ],
 } as const;

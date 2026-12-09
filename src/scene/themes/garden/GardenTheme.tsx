@@ -86,7 +86,7 @@ function Built({ assets }: { assets: GardenAssets }) {
       if (role === 'planks' || role === 'paint' || role === 'ground') {
         m.material = new THREE.MeshBasicMaterial({
           map: role === 'ground' ? ground : planks,
-          color: role === 'paint' ? new THREE.Color().setRGB(0.95, 1.55, 0.85) : role === 'ground' ? '#ffffff' : new THREE.Color().setRGB(1.35, 1.25, 1.1),
+          color: role === 'paint' ? new THREE.Color().setRGB(0.95, 1.55, 0.85) : role === 'ground' ? '#ffffff' : new THREE.Color().setRGB(1.75, 1.6, 1.4),
           lightMap,
           lightMapIntensity: gain,
         });
@@ -108,7 +108,9 @@ function Built({ assets }: { assets: GardenAssets }) {
       const holder = new THREE.Group();
       holder.position.set(x, 0, z);
       holder.rotation.y = yaw;
-      holder.scale.setScalar(s);
+      // Each a little different: some taller and narrower, some broad and low.
+      const tall = 0.8 + ((x * 7.13 + z * 3.71) % 1 + 1) % 1 * 0.45;
+      holder.scale.set(s, s * tall, s);
       for (const m of src) {
         const c = new THREE.Mesh(m.geometry, m.material);
         c.matrixAutoUpdate = true;

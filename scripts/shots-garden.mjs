@@ -14,7 +14,8 @@ await mkdir(outDir, { recursive: true });
 // [name, x, z, yaw (0 = −z, +π/2 = −x), pitch]
 const VIEWS = [
   ['00-passage', 0, 2.4, 0, 0.0],
-  ['01-landing', 0, -1, 0, 0.0],
+  ['01-landing', 0, -3.4, 0, 0.0],
+  ['01b-arch-back', 0, -4.5, Math.PI, 0.05],
   ['02-bridge-profile', 0, -5.5, -0.8, 0.0],
   ['03-on-bridge', 4.2, -9.1, -Math.PI / 2, 0.0],
   ['04-bridge-top-back', 6.8, -9.1, Math.PI / 2 + 0.25, -0.05],
