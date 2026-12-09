@@ -191,6 +191,18 @@
       ],
       "source": "https://polyhaven.com/a/brown_mud_02",
       "licence": "CC0"
+    },
+    "leafy_grass": {
+      "res": "2k",
+      "process": 2,
+      "maps": [
+        "diff",
+        "nor_gl",
+        "rough",
+        "ao"
+      ],
+      "source": "https://polyhaven.com/a/leafy_grass",
+      "licence": "CC0"
     }
   },
   "models": {
