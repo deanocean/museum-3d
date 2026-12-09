@@ -45,7 +45,7 @@ function buildMats() {
   return {
     // Vermeer's brick is a warm orange-brown, not crimson: the red texture warmed and softened.
     brick: std({ map: tiled(brickWall('vermeer'), STREET_BRICK_TILE), color: '#f4d6c0' }),
-    brickDark: std({ map: tiled(brickWall('vermeer'), STREET_BRICK_TILE), color: '#d4b8a4' }),
+    brickDark: std({ map: tiled(brickWall('vermeer'), STREET_BRICK_TILE), color: '#b8937e' }),
     water: new THREE.MeshStandardMaterial({ color: '#3a4636', roughness: 0.1, metalness: 0.5 }),
     oak: std({ map: tiled(planks, 1.2), color: '#8a6a4a', roughness: 0.7 }),
     yellowBrick: std({ map: tiled(brickWall('yellow'), WALL_BRICK_TILE), color: '#e8dccb' }),

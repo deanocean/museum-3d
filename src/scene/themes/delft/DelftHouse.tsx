@@ -465,7 +465,7 @@ function StreetSun() {
       />
       {/* Open sky behind the painter: a panel along the hall's house front, facing across at the house fronts. Standing
           in that wall's plane, it throws no light into the hall behind it (an area light casts no shadow). */}
-      <rectAreaLight ref={sky} position={[STREET.houseX + 0.25, STREET.groundY + 4, 5]} width={22} height={9} intensity={3.4} color="#e6e8ea" />
+      <rectAreaLight ref={sky} position={[STREET.houseX + 2.4, STREET.groundY + 4.5, 5]} width={22} height={9} intensity={2.4} color="#e6e8ea" />
     </>
   );
 }
