@@ -7,6 +7,7 @@ import type { DelftMaterials } from './DelftHouse';
 import type { BakeSettings } from '../../bake/exportBake';
 import { useGroupBake } from '../../bake/useGroupBake';
 import { Prop } from './parts';
+import { KitModel } from '../../kit/KitModel';
 import { brickBand, brickWall, dutchSky, PLASTER_STAIN_TILE, plasterStains, treeCrown, vineLeaves, WALL_BRICK_TILE, weatheredPlanks, whiteStone, yellowPavers } from './textures';
 import { scannedMaterial } from '../../../lib/scannedMaterial';
 
@@ -109,11 +110,29 @@ function weather(mats: Mats) {
 /** The layer of everything that casts a shadow in the courtyard's sun (and nothing of the house's hall does). */
 export const COURTYARD_SHADOW_LAYER = 6;
 
+/** ?nokit: the page's own simple parts only (scripts/export-kit.mjs lays the kit out from them). */
+const NO_KIT = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nokit');
+const HIDDEN = { kit: { type: 'hidden' } };
+
 /** The courtyard's light bake (its settings come from DelftHouse, which knows the room's turn). */
 export const COURTYARD_BAKE = 'figurative-courtyard';
 
 export function Courtyard({ m, bake, gain }: { m: DelftMaterials; bake: BakeSettings; gain: number }) {
   const mats = useMemo(() => weather(buildMats()), []);
+  // The Blender kit's material names (scripts/blender/kit.py) → this courtyard's materials.
+  const kitMaterial = useMemo(() => {
+    const flat = (color: string, roughness = 0.8) => new THREE.MeshStandardMaterial({ color, roughness });
+    const map: Record<string, THREE.Material> = {
+      stone: mats.whiteStone,
+      frameWood: flat('#e6e0d2'),
+      glass: mats.darkGlass,
+      iron: new THREE.MeshStandardMaterial({ color: '#1e1b18', metalness: 0.6, roughness: 0.55 }),
+      shutter: flat('#a3301d', 0.55),
+      plankDark: mats.plankDark,
+      darkWood: flat('#5a4636', 0.85),
+    };
+    return (name: string) => map[name];
+  }, [mats]);
   // Mark the courtyard's meshes for its sun's shadows, again as the loaded models arrive.
   const root = useRef<THREE.Group>(null);
   useGroupBake(root, COURTYARD_BAKE, gain);
@@ -190,7 +209,11 @@ export function Courtyard({ m, bake, gain }: { m: DelftMaterials; bake: BakeSett
   const passageLen = f.z - C.passageEnd;
   const shedDepth = C.shed.stepsZ - 0.36 - C.shed.back;
   return (
-    <group ref={root} userData={{ bakeId: COURTYARD_BAKE, bakeSettings: bake }}>
+    <group ref={root} userData={{ bakeId: COURTYARD_BAKE, bakeSettings: bake, kitRoot: 'courtyard' }}>
+      {/* Arch, quoins, windows, doors, shutter and shed boards modelled in Blender (scripts/blender/kit.py); the simple parts stand in until it loads. */}
+      {!NO_KIT && <KitModel url="models/courtyard-kit/kit.gltf.json" root={root} material={kitMaterial} />}
+      {/* The side of the next house, closing the gap west of the courtyard between the hall and the arch house. */}
+      <MPlane w={C.houseZ - f.z} h={f.height} position={[f.x0, f.height / 2, (C.houseZ + f.z) / 2]} rotation-y={Math.PI / 2} material={mats.yellow} receiveShadow />
       {/* The painted sky stays out of the bake: the bake has a sky of its own. */}
       <mesh ref={sky} position={[0, -2, -2]} material={mats.sky} renderOrder={-10} userData={{ bake: 'skip' }}>
         <sphereGeometry args={[34, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2 + 0.1]} />
@@ -317,14 +340,18 @@ function ArchHouse({ geo, mats, passageLen }: { geo: { front: THREE.ShapeGeometr
   return (
     <group>
       <mesh geometry={geo.front} material={mats.yellow} position-z={f.z} castShadow receiveShadow />
-      {voussoirs.map((v, i) => (
-        <mesh key={i} geometry={v.geo} material={v.red ? mats.redBrickShape : mats.whiteStone} position-z={f.z + 0.025} castShadow receiveShadow />
-      ))}
-      {jambs.map((b, i) => (
-        <mesh key={i} position={[b.x, b.y, f.z + 0.008]} material={b.red ? mats.redBrick : mats.whiteStone} castShadow receiveShadow>
-          <boxGeometry args={[b.w, b.h - 0.008, 0.024]} />
-        </mesh>
-      ))}
+      <group position-z={f.z} userData={{ kit: { type: 'voussoirs', cx, spring: a.spring, r0: r, r1: r + 0.3, n: 13 } }}>
+        {voussoirs.map((v, i) => (
+          <mesh key={i} geometry={v.geo} material={v.red ? mats.redBrickShape : mats.whiteStone} position-z={0.025} castShadow receiveShadow />
+        ))}
+      </group>
+      <group position-z={f.z} userData={{ kit: { type: 'quoins', blocks: jambs } }}>
+        {jambs.map((b, i) => (
+          <mesh key={i} position={[b.x, b.y, 0.008]} material={b.red ? mats.redBrick : mats.whiteStone} castShadow receiveShadow>
+            <boxGeometry args={[b.w, b.h - 0.008, 0.024]} />
+          </mesh>
+        ))}
+      </group>
       {/* A stone sill at the arch, and a little date stone low on the right jamb. */}
       <mesh position={[cx, 0.03, f.z - 0.05]} material={mats.greyStone} receiveShadow>
         <boxGeometry args={[a.x1 - a.x0 + 0.1, 0.06, 0.36]} />
@@ -354,10 +381,13 @@ function ArchHouse({ geo, mats, passageLen }: { geo: { front: THREE.ShapeGeometr
       </mesh>
       {/* The garden beyond: its back wall in yellow plaster with a red-and-white arched door and a window. */}
       <mesh geometry={geo.back} material={mats.yellowPlaster} position-z={C.garden.z} receiveShadow />
-      <mesh position={[-1.1, 0.95, C.garden.z - 0.05]} material={mats.plankDark}>
+      <mesh position={[-1.1, 0.95, C.garden.z - 0.05]} material={mats.plankDark} userData={HIDDEN}>
         <planeGeometry args={[0.7, 1.9]} />
       </mesh>
-      <mesh position={[0.3, 1.65, C.garden.z - 0.05]} material={mats.darkGlass}>
+      <group position-z={C.garden.z - 0.07} userData={{ kit: { type: 'archDoor', z0: -1.45, z1: -0.75, spring: 1.9, keep: true } }} />
+      <group position-z={C.garden.z} userData={{ kit: { type: 'voussoirs', cx: -1.1, spring: 1.9, r0: 0.35, r1: 0.55, n: 9, keep: true } }} />
+      <group position-z={C.garden.z} scale={[1, 1, -1]} userData={{ kit: { type: 'window', local: true, o: { z0: 0, z1: 0.6, y0: 1.2, y1: 2.1 }, split: 1.62, shutter: 'shutter', transom: true, surround: true, keep: true } }} />
+      <mesh position={[0.3, 1.65, C.garden.z - 0.05]} material={mats.darkGlass} userData={HIDDEN}>
         <planeGeometry args={[0.6, 0.9]} />
       </mesh>
       {[
@@ -368,7 +398,7 @@ function ArchHouse({ geo, mats, passageLen }: { geo: { front: THREE.ShapeGeometr
         [0.3, 1.65, 0.04, 0.9],
         [0.3, 1.8, 0.6, 0.04],
       ].map(([x, y, w, h], i) => (
-        <mesh key={i} position={[x, y, C.garden.z + 0.01]} material={mats.whiteStone}>
+        <mesh key={i} position={[x, y, C.garden.z + 0.01]} material={mats.whiteStone} userData={HIDDEN}>
           <boxGeometry args={[w, h, 0.04]} />
         </mesh>
       ))}
@@ -382,7 +412,8 @@ function ArchHouse({ geo, mats, passageLen }: { geo: { front: THREE.ShapeGeometr
       <Prop id="nettle_plant" position={[C.garden.x0 + 0.25, 0, (C.passageEnd + C.garden.z) / 2]} rotation-y={Math.PI / 2} scale={0.9} />
       <Prop id="nettle_plant" position={[C.garden.x1 - 0.25, 0, C.garden.z + 0.5]} rotation-y={0.2} scale={0.7} />
       {/* The red shutter, swung open flat against the front left of the arch. */}
-      <group position={[-1.95, 2.03, f.z + 0.05]}>
+      <group position={[-1.95 - 0.25, 2.03 - 0.775, f.z + 0.07]} scale={[1, 1, -1]} userData={{ kit: { type: 'leafPanel', w: 0.5, h: 1.55, paint: 'shutter', hinge: 1, keep: true } }} />
+      <group position={[-1.95, 2.03, f.z + 0.05]} userData={HIDDEN}>
         <mesh material={mats.shutter} castShadow receiveShadow>
           <boxGeometry args={[0.5, 1.55, 0.04]} />
         </mesh>
@@ -414,7 +445,8 @@ function ArchHouse({ geo, mats, passageLen }: { geo: { front: THREE.ShapeGeometr
         </mesh>
       </group>
       {/* The window high on the left: white frame, small dark panes. */}
-      <group position={[-2.95, 4.2, f.z + 0.02]}>
+      <group position-z={f.z} scale={[1, 1, -1]} userData={{ kit: { type: 'window', local: true, o: { z0: -3.35, z1: -2.55, y0: 3.4, y1: 5.0 }, split: null, shutter: null, transom: true, surround: false, keep: true } }} />
+      <group position={[-2.95, 4.2, f.z + 0.02]} userData={HIDDEN}>
         <mesh material={mats.darkGlass} position-z={-0.08}>
           <planeGeometry args={[0.8, 1.6]} />
         </mesh>
@@ -473,7 +505,8 @@ function Shed({ mats, depth }: { mats: Mats; depth: number }) {
         <boxGeometry args={[x1 - x0, s.floor, depth]} />
       </mesh>
       {/* Back wall and roof. */}
-      <MPlane w={x1 - x0} h={3.4} position={[(x0 + x1) / 2, 1.7, s.back]} material={mats.plankDark} receiveShadow castShadow />
+      <MPlane w={x1 - x0} h={3.4} position={[(x0 + x1) / 2, 1.7, s.back]} material={mats.plankDark} userData={HIDDEN} receiveShadow castShadow />
+      <group position={[x0, 0, s.back + 0.03]} scale={[1, 1, -1]} userData={{ kit: { type: 'boards', w: x1 - x0, h: 3.4, paint: 'plankDark', keep: true } }} />
       <mesh position={[(x0 + x1) / 2, s.roof + 0.2, front - depth / 2]} rotation-x={-0.18} material={mats.planks} castShadow receiveShadow>
         <boxGeometry args={[x1 - x0 + 0.1, 0.05, depth + 0.3]} />
       </mesh>
@@ -487,13 +520,15 @@ function Shed({ mats, depth }: { mats: Mats; depth: number }) {
         <boxGeometry args={[x1 - x0, 0.14, 0.12]} />
       </mesh>
       {/* Right of the opening, a board wall, and the upper half of its door swung out toward us. */}
-      <mesh position={[(s.x1 + x1) / 2, 0.85, front]} material={mats.plankDark} castShadow receiveShadow>
+      <mesh position={[(s.x1 + x1) / 2, 0.85, front]} material={mats.plankDark} userData={HIDDEN} castShadow receiveShadow>
         <boxGeometry args={[x1 - s.x1, 1.7, 0.04]} />
       </mesh>
+      <group position={[s.x1, 0, front]} scale={[1, 1, -1]} userData={{ kit: { type: 'boards', w: x1 - s.x1, h: 1.7, paint: 'plankDark', keep: true } }} />
       <group position={[x1 - 0.05, 1.7, front]} rotation-y={-0.75}>
-        <mesh position={[-0.42, 0.55, 0]} material={mats.planks} castShadow receiveShadow>
+        <mesh position={[-0.42, 0.55, 0]} material={mats.planks} userData={HIDDEN} castShadow receiveShadow>
           <boxGeometry args={[0.8, 1.1, 0.04]} />
         </mesh>
+        <group position={[-0.82, 0, 0]} scale={[1, 1, -1]} userData={{ kit: { type: 'leafPanel', w: 0.8, h: 1.1, paint: 'plankDark', hinge: 1, keep: true } }} />
       </group>
       {/* Inside, in the shade: a basket on the boards. */}
       <Prop id="wicker_basket_02" position={[0.2, s.floor, s.back + 0.5]} rotation-y={0.4} />

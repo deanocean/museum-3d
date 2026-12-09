@@ -125,6 +125,11 @@ export function PlayerController() {
         const { exportBake } = await import('../scene/bake/exportBake');
         return exportBake(scene, bakeId);
       },
+      /** Lays out a Blender kit for scripts/export-kit.mjs (see scene/kit/exportKit). */
+      async exportKit(id: string) {
+        const { exportKit } = await import('../scene/kit/exportKit');
+        return exportKit(scene, id);
+      },
       /** Stands at a point given in a room's own plan (yaw 0 faces the room's north wall). */
       teleportLocal(roomId: string, x: number, z: number, yawRad = 0, pitchRad = 0) {
         const room = WORLD.rooms.find((r) => r.def.id === roomId)!;

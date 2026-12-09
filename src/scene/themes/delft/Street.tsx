@@ -8,7 +8,11 @@ import { scannedMaterial } from '../../../lib/scannedMaterial';
 import { archPath, MPlane, shapeGeo, tiled } from './Courtyard';
 import type { DelftMaterials } from './DelftHouse';
 import { PictureFrameDoor, Prop } from './parts';
+import { KitModel } from '../../kit/KitModel';
 import { brickWall, cobbles, vermeerSky, glassTint, leadCames, vineLeaves, WALL_BRICK_TILE, weatheredPlanks, whiteStone, yellowPavers } from './textures';
+
+/** ?nokit: the page's own simple parts only (scripts/export-kit.mjs lays the kit out from them). */
+const NO_KIT = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nokit');
 
 const S = STREET;
 const F = S.facadeX;
@@ -26,6 +30,13 @@ export const STREET_SHADOW_LAYER = 7;
 
 
 function buildMats() {
+  const mats = materials();
+  // Named after their keys: the Blender kit's materials carry the same names (see KitModel).
+  for (const [k, m] of Object.entries(mats)) m.name = k;
+  return mats;
+}
+
+function materials() {
   const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.9, ...o });
   const planks = weatheredPlanks();
   return {
@@ -61,7 +72,7 @@ function buildMats() {
     hazeRoof: std({ map: tiled(brickWall('red'), 0.45, Math.PI / 2), color: '#dcbcae', emissive: '#2e2420', roughness: 0.85, side: THREE.DoubleSide }),
   };
 }
-type Mats = ReturnType<typeof buildMats>;
+type Mats = ReturnType<typeof materials>;
 
 /** Size of one repeat of the Blender brick tile, metres (public/models/brick-tile/meta.json). */
 const BRICK_TILE = { w: 2.01, h: 1.76 };
@@ -196,7 +207,7 @@ function Window({ o, x, facing = -1, m, split, shutter, transom = true, surround
   const rot = facing === -1 ? -Math.PI / 2 : Math.PI / 2;
   const fw = 0.08;
   return (
-    <group>
+    <group userData={{ kit: { type: 'window', o, x, facing, split: split ?? null, shutter: shutter?.name ?? null, transom, surround } }}>
       {/* Reveal. */}
       {[o.z0, o.z1].map((z, i) => (
         <mesh key={i} position={[x + d * depth / 2, o.y0 + h / 2, z]} material={m.stone} receiveShadow>
@@ -319,8 +330,17 @@ export function Street({ m }: { m: DelftMaterials }) {
     return { front: g, holes, yard: yard.map(([z, y]) => [z, y - G] as [number, number]), yardHoles };
   }, []);
 
+  const kitMaterial = useMemo(() => {
+    // The kit models its planks; the wood is painted flat, the plank texture would only darken it.
+    const flat = Object.fromEntries(
+      (['pale', 'greyWood', 'darkWood', 'oak'] as const).map((k) => [k, new THREE.MeshStandardMaterial({ color: mats[k].color, roughness: 0.8 })]),
+    ) as Record<string, THREE.Material>;
+    return (name: string) => flat[name] ?? (mats as Record<string, THREE.Material>)[name];
+  }, [mats]);
   return (
-    <group ref={group}>
+    <group ref={group} userData={{ kitRoot: 'street' }}>
+      {/* Windows, doors, roofs, chimneys and ironwork modelled in Blender (scripts/blender/kit.py); the simple parts below stand in until it loads. */}
+      {!NO_KIT && <KitModel url="models/street-kit/kit.gltf.json" root={group} material={kitMaterial} />}
       <Ground mats={mats} />
       <HallFront mats={mats} m={m} />
       <Bordes mats={mats} />
@@ -337,7 +357,7 @@ export function Street({ m }: { m: DelftMaterials }) {
       <Window o={HOUSE.upperR} x={F} m={mats} split={HOUSE.upperSplit} shutter={mats.pale} />
       <Window o={HOUSE.gableWindow} x={F} m={mats} split={(HOUSE.gableWindow.y0 + HOUSE.gableWindow.y1) / 2} shutter={mats.pale} />
       {/* The red shutter of the right window, swung open flat against the brick. */}
-      <mesh position={[F - 0.03, (HOUSE.redShutter.y0 + HOUSE.redShutter.y1) / 2, (HOUSE.redShutter.z0 + HOUSE.redShutter.z1) / 2]} material={mats.red} castShadow receiveShadow>
+      <mesh userData={{ kit: { type: 'shutterOpen', o: HOUSE.redShutter, x: F, paint: 'red' } }} position={[F - 0.03, (HOUSE.redShutter.y0 + HOUSE.redShutter.y1) / 2, (HOUSE.redShutter.z0 + HOUSE.redShutter.z1) / 2]} material={mats.red} castShadow receiveShadow>
         <boxGeometry args={[0.04, HOUSE.redShutter.y1 - HOUSE.redShutter.y0, HOUSE.redShutter.z1 - HOUSE.redShutter.z0]} />
       </mesh>
       <OpenDoor mats={mats} />
@@ -444,6 +464,7 @@ function OpenDoor({ mats }: { mats: Mats }) {
   const h = d.y1 - d.y0;
   return (
     <group>
+     <group userData={{ kit: { type: 'mainDoor', o: d, x: F, lightY0: HOUSE.doorLight.y0, G } }}>
       {/* Stone step. */}
       <mesh position={[F - 0.12, G + 0.07, (d.z0 + d.z1) / 2]} material={mats.blueStone} castShadow receiveShadow>
         <boxGeometry args={[0.36, 0.14, w + 0.3]} />
@@ -457,12 +478,14 @@ function OpenDoor({ mats }: { mats: Mats }) {
           <boxGeometry args={[0.06, h, 0.08]} />
         </mesh>
       ))}
+     </group>
       {/* The room inside. */}
-      <mesh position={[F + 1.6, G + 1.5, (d.z0 + d.z1) / 2]} material={mats.interior}>
-        <boxGeometry args={[3.2, 3, 2.6]} />
+      {/* Starts behind the wall's depth, so its ceiling never shows in the niche or the window recesses. */}
+      <mesh position={[F + 1.7, G + 1.5, (d.z0 + d.z1) / 2]} material={mats.interior}>
+        <boxGeometry args={[3.0, 3, 2.6]} />
       </mesh>
       {/* The leaf, swung in against the left reveal. */}
-      <group position={[F + 0.1, d.y0, d.z0 + 0.04]} rotation-y={-0.1}>
+      <group position={[F + 0.1, d.y0, d.z0 + 0.04]} rotation-y={-0.1} userData={{ kit: { type: 'leaf', w, h, paint: 'darkWood' } }}>
         <mesh position={[w / 2, h / 2, 0]} material={mats.darkWood} castShadow>
           <boxGeometry args={[w - 0.02, h - 0.02, 0.05]} />
         </mesh>
@@ -511,7 +534,7 @@ function HouseBody({ mats }: { mats: Mats }) {
     <>
       <mesh geometry={geo.side} material={mats.brick} position={[F + depth, 0, HOUSE.left]} rotation-y={Math.PI} castShadow receiveShadow />
       <mesh geometry={geo.side} material={mats.brick} position={[F, 0, HOUSE.right]} castShadow receiveShadow />
-      <mesh geometry={geo.roof} material={roofMat} castShadow receiveShadow />
+      <mesh geometry={geo.roof} material={roofMat} userData={{ kit: { type: 'roof', tris: true } }} castShadow receiveShadow />
     </>
   );
 }
@@ -526,7 +549,7 @@ function Benches({ mats }: { mats: Mats }) {
   return (
     <>
       {benches.map(([z0, z1]) => (
-        <group key={z0} position={[F - 0.2, G, (z0 + z1) / 2]}>
+        <group key={z0} position={[F - 0.2, G, (z0 + z1) / 2]} userData={{ kit: { type: 'bench', len: z1 - z0 } }}>
           <mesh position-y={0.46} material={mats.greyWood} castShadow receiveShadow>
             <boxGeometry args={[0.34, 0.05, z1 - z0]} />
           </mesh>
@@ -580,7 +603,7 @@ function AnchorIrons({ mats }: { mats: Mats }) {
       {at.map(([u, v]) => {
         const [z, y] = P(u, v);
         return (
-          <mesh key={`${u}-${v}`} position={[F - 0.02, y, z]} rotation-x={0.5} material={mats.iron}>
+          <mesh key={`${u}-${v}`} position={[F - 0.02, y, z]} rotation-x={0.5} material={mats.iron} userData={{ kit: { type: 'anchor' } }}>
             <boxGeometry args={[0.02, 0.36, 0.035]} />
           </mesh>
         );
@@ -602,7 +625,7 @@ function YardWall({ mats }: { mats: Mats }) {
   }, []);
   return (
     <>
-      <mesh position={[F + 0.05, YARD.top + 0.04, (YARD.left + HOUSE.left) / 2]} rotation-x={0.1} material={mats.tile} castShadow receiveShadow>
+      <mesh position={[F + 0.05, YARD.top + 0.04, (YARD.left + HOUSE.left) / 2]} rotation-x={0.1} material={mats.tile} userData={{ kit: { type: 'wallTiles', len } }} castShadow receiveShadow>
         <boxGeometry args={[0.32, 0.07, len]} />
       </mesh>
       {limeGeo.map((g, i) => (
@@ -625,7 +648,7 @@ function ArchedDoor({ mats }: { mats: Mats }) {
   }, [a, r]);
   return (
     <group position={[F + 0.16, G, 0]}>
-      <mesh geometry={geo} material={mats.darkWood} rotation-y={-Math.PI / 2} receiveShadow />
+      <mesh geometry={geo} material={mats.darkWood} rotation-y={-Math.PI / 2} userData={{ kit: { type: 'archDoor', z0: a.z0, z1: a.z1, spring: a.y1 - r - G } }} receiveShadow />
       {/* Reveal round the arch: the wall's thickness, limewashed. */}
       <mesh position={[-0.08, (a.y1 - r - G) / 2, a.z0]} material={mats.limewash}>
         <boxGeometry args={[0.16, a.y1 - r - G, 0.01]} />
@@ -655,7 +678,7 @@ function Gang({ mats }: { mats: Mats }) {
       <MPlane w={w + 2} h={h - 0.1} position={[F + len, G + (h - 0.1) / 2, (g.z0 + g.z1) / 2 + 0.6]} rotation-y={-Math.PI / 2} material={mats.limewash} receiveShadow />
       <MPlane w={len} h={w} rotation-x={-Math.PI / 2} position={[F + len / 2, G + 0.003, (g.z0 + g.z1) / 2]} material={mats.sidewalk} receiveShadow />
       {/* The door, open inward against the left wall. */}
-      <group position={[F + 0.12, G, g.z0 + 0.02]} rotation-y={-0.12}>
+      <group position={[F + 0.12, G, g.z0 + 0.02]} rotation-y={-0.12} userData={{ kit: { type: 'leaf', w: w - 0.04, h: g.y1 - G - 0.03, paint: 'greyWood', z: 0.03 } }}>
         <mesh position={[w / 2, (g.y1 - G) / 2, 0.03]} material={mats.greyWood} castShadow receiveShadow>
           <boxGeometry args={[w - 0.04, g.y1 - G - 0.03, 0.05]} />
         </mesh>
@@ -746,10 +769,11 @@ function LeftHouse({ mats }: { mats: Mats }) {
       <Window o={win} x={F} m={mats} />
       <Window o={win2} x={F} m={mats} />
       <Window o={upper} x={F} m={mats} split={(upper.y0 + upper.y1) / 2} shutter={mats.green} />
-      <mesh geometry={geo.roof} material={roofMat} castShadow receiveShadow />
+      <mesh geometry={geo.roof} material={roofMat} userData={{ kit: { type: 'roof', tris: true } }} castShadow receiveShadow />
+      <group userData={{ kit: { type: 'gable', x: F, z0, z1, zc, eave, ridge, keep: true } }} />
       {/* Dormers and chimneys along the roof. */}
       {[3.5, 7.5].map((d) => (
-        <group key={d} position={[F + d, (eave + ridge) / 2, (zc + z1) / 2 + 0.2]}>
+        <group key={d} position={[F + d, (eave + ridge) / 2, (zc + z1) / 2 + 0.2]} userData={{ kit: { type: 'dormer', w: 1, h: 1.1, d: 0.9, pitch: 0.35 } }}>
           <MBox size={[1, 1.1, 0.9]} material={mats.brickDark} castShadow receiveShadow />
           <mesh position={[0, 0.65, 0]} rotation-x={0.35} material={roofMat} castShadow>
             <boxGeometry args={[1.15, 0.06, 1.1]} />
@@ -757,7 +781,7 @@ function LeftHouse({ mats }: { mats: Mats }) {
         </group>
       ))}
       {[5.5, 10.5].map((d) => (
-        <MBox key={d} size={[0.5, 1.4, 0.45]} position={[F + d, ridge + 0.4, zc]} material={mats.brickDark} castShadow />
+        <MBox key={d} size={[0.5, 1.4, 0.45]} position={[F + d, ridge + 0.4, zc]} material={mats.brickDark} userData={{ kit: { type: 'chimney', w: 0.5, h: 1.4, d: 0.45 } }} castShadow />
       ))}
       {ivy.map(({ p, s, r, ry }, i) => (
         <mesh key={i} position={p} rotation={[0, -Math.PI / 2 + ry, r]} material={mats.ivy}>
@@ -836,7 +860,7 @@ function GabledHouse({
       {openings.map((o, i) =>
         o.y0 <= G + 0.01 ? (
           // A door: plank leaf set back in the opening.
-          <group key={i}>
+          <group key={i} userData={{ kit: { type: 'door', o, x, paint: i % 2 ? 'oak' : 'green', G } }}>
             <mesh position={[x + 0.08, (o.y0 + o.y1) / 2, (o.z0 + o.z1) / 2]} material={i % 2 ? mats.oak : mats.green} castShadow receiveShadow>
               <boxGeometry args={[0.05, o.y1 - o.y0, o.z1 - o.z0]} />
             </mesh>
@@ -862,8 +886,9 @@ function GabledHouse({
         socle(z0, z1, openings).map(([a, b]) => (
           <MPlane key={a} w={b - a} h={0.8} position={[x - 0.012, G + 0.4, (a + b) / 2]} rotation-y={-Math.PI / 2} material={mats.limewash} receiveShadow />
         ))}
-      <mesh geometry={geo.roof} material={roofMat} castShadow receiveShadow />
-      <mesh position={[x + depth * 0.6, ridge + 0.3, zc + 0.6]} material={wall} castShadow>
+      <mesh geometry={geo.roof} material={roofMat} userData={haze ? undefined : { kit: { type: 'roof', tris: true } }} castShadow receiveShadow />
+      {!haze && <group userData={{ kit: { type: 'gable', x, z0, z1, zc, eave, ridge, keep: true } }} />}
+      <mesh position={[x + depth * 0.6, ridge + 0.3, zc + 0.6]} material={wall} userData={haze ? undefined : { kit: { type: 'chimney', w: 0.4, h: 1.2, d: 0.5 } }} castShadow>
         <boxGeometry args={[0.4, 1.2, 0.5]} />
       </mesh>
     </group>
@@ -902,11 +927,32 @@ function RightHouses({ mats }: { mats: Mats }) {
   );
 }
 
+/** An alpha ramp that fades a backdrop's top and sides into the sky dome behind it (the dome shows past its edges). */
+function edgeFade(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  const img = g.createImageData(128, 128);
+  for (let y = 0; y < 128; y++)
+    for (let x = 0; x < 128; x++) {
+      const u = x / 127;
+      const v = y / 127; // 0 at the top
+      const side = Math.min(1, Math.min(u, 1 - u) / 0.25);
+      const top = Math.min(1, v / 0.3);
+      const a = Math.round(255 * side * side * (3 - 2 * side) * top * top * (3 - 2 * top));
+      const i = (y * 128 + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = a;
+      img.data[i + 3] = 255;
+    }
+  g.putImageData(img, 0, 0);
+  return new THREE.CanvasTexture(c);
+}
+
 /** A painted Dutch sky far behind the houses: blue overhead, heaped clouds lit from the left, as in the picture. */
 function SkyBackdrop() {
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ map: vermeerSky(), fog: false, depthWrite: false, toneMapped: true }), []);
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ map: vermeerSky(), alphaMap: edgeFade(), transparent: true, fog: false, depthWrite: false, toneMapped: true }), []);
   return (
-    <mesh position={[F + 45, 12, 5]} rotation-y={-Math.PI / 2} material={mat} renderOrder={-9}>
+    <mesh position={[F + 45, 12, 5]} rotation-y={-Math.PI / 2} material={mat} renderOrder={-9} userData={{ kitSkip: true }}>
       <planeGeometry args={[150, 75]} />
     </mesh>
   );
@@ -1019,7 +1065,7 @@ function StairRail({ mats, x, z0, z1, y0, y1 }: { mats: Mats; x: number; z0: num
   const len = Math.hypot(z1 - z0, y1 - y0);
   const ang = Math.atan2(y1 - y0, z1 - z0);
   return (
-    <group>
+    <group userData={{ kit: { type: 'rail', x, z0, z1, y0, y1 } }}>
       {Array.from({ length: n + 1 }, (_, i) => {
         const t = i / n;
         const end = i === 0 || i === n;
