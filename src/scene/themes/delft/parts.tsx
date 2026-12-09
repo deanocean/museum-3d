@@ -56,6 +56,7 @@ export function WallFace({
   from = -wall.length / 2,
   to = wall.length / 2,
   bottom = 0,
+  castShadow = true,
 }: {
   wall: Wall;
   height: number;
@@ -64,6 +65,8 @@ export function WallFace({
   from?: number;
   to?: number;
   bottom?: number;
+  /** Off for a wall whose shadow would fall where light must reach (the hall's courtyard side). */
+  castShadow?: boolean;
 }) {
   const geometry = useMemo(() => {
     const shape = new THREE.Shape([
@@ -98,7 +101,7 @@ export function WallFace({
   }, [from, to, bottom, height, openings]);
   return (
     <WallGroup wall={wall}>
-      <mesh geometry={geometry} material={material} castShadow receiveShadow />
+      <mesh geometry={geometry} material={material} castShadow={castShadow} receiveShadow />
     </WallGroup>
   );
 }

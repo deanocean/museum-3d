@@ -623,3 +623,249 @@ export function brickHerringbone(): THREE.CanvasTexture {
     ctx.restore();
   });
 }
+
+/** Brick size on the courtyard textures: one tile is this many metres square (8 courses of 6.25 cm, bricks 20 cm long). */
+export const WALL_BRICK_TILE = 0.8;
+
+/**
+ * Brick walling in stretcher bond, for de Hooch's courtyard: `kind` picks the
+ * palette, small yellow IJssel bricks or the deep red of the quoins and the
+ * crumbling garden wall; `lime` washes the lower courses white and lets the
+ * brick show through where it has flaked.
+ */
+export function brickWall(kind: 'yellow' | 'red', lime = 0): THREE.CanvasTexture {
+  return canvasTexture(`brick-wall-${kind}-${lime}`, 1024, 1024, (ctx) => {
+    const random = rng(kind === 'yellow' ? 71 : 73);
+    ctx.fillStyle = kind === 'yellow' ? '#b9a27c' : '#b7a58e';
+    ctx.fillRect(0, 0, 1024, 1024);
+    const course = 1024 / 13;
+    const len = course * 3.2;
+    for (let r = 0; r < 13; r++) {
+      const shift = (r % 2) * len * 0.5;
+      for (let x = -len; x < 1024 + len; x += len) {
+        const bx = x + shift;
+        const by = r * course;
+        let h: number, sat: number, l: number;
+        if (kind === 'yellow') {
+          const red = random() < 0.03;
+          h = red ? 14 + random() * 8 : 36 + random() * 8;
+          sat = red ? 40 + random() * 15 : 38 + random() * 18;
+          l = red ? 42 + random() * 10 : 58 + random() * 12;
+        } else {
+          h = 6 + random() * 10;
+          sat = 45 + random() * 18;
+          l = 34 + random() * 12;
+        }
+        ctx.fillStyle = `hsl(${h}, ${sat}%, ${l}%)`;
+        ctx.fillRect(bx + 3, by + 3, len - 6, course - 6);
+        // Soft modelling: a lighter top edge, a darker foot.
+        ctx.fillStyle = `rgba(255,240,215,${0.05 + random() * 0.06})`;
+        ctx.fillRect(bx + 4, by + 4, len - 8, course * 0.3);
+        ctx.fillStyle = `rgba(40,20,10,${0.05 + random() * 0.08})`;
+        ctx.fillRect(bx + 4, by + course * 0.65, len - 8, course * 0.3);
+      }
+    }
+    // Uneven firing and weather: broad soft patches, so the tiling does not show.
+    for (let i = 0; i < 18; i++) {
+      const x = random() * 1024;
+      const y = random() * 1024;
+      const rr = 80 + random() * 200;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, rr);
+      const c = random() < 0.5 ? '80,55,35' : '255,240,210';
+      g.addColorStop(0, `rgba(${c},${0.05 + random() * 0.06})`);
+      g.addColorStop(1, `rgba(${c},0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 1024, 1024);
+    }
+    if (lime > 0) {
+      // Limewash, flaked in irregular patches.
+      for (let i = 0; i < 2600; i++) {
+        const x = random() * 1024;
+        const y = random() * 1024;
+        const rr = 6 + random() * 30;
+        ctx.fillStyle = `rgba(236,230,214,${lime * (0.25 + random() * 0.25)})`;
+        ctx.beginPath();
+        ctx.ellipse(x, y, rr * 1.6, rr, random() * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  });
+}
+
+/** Yellow brick paving laid flat in running bond across the courtyard, worn smooth and dusty. */
+export function yellowPavers(): THREE.CanvasTexture {
+  return canvasTexture('yellow-pavers', 1024, 1024, (ctx) => {
+    const random = rng(79);
+    ctx.fillStyle = '#6f5c42';
+    ctx.fillRect(0, 0, 1024, 1024);
+    const course = 1024 / 10;
+    const len = course * 2;
+    for (let r = 0; r < 10; r++) {
+      const shift = (r % 2) * len * 0.5 + random() * 8;
+      for (let x = -len; x < 1024 + len; x += len) {
+        const bx = x + shift;
+        const by = r * course;
+        ctx.fillStyle = `hsl(${30 + random() * 16}, ${32 + random() * 22}%, ${48 + random() * 22}%)`;
+        ctx.beginPath();
+        ctx.roundRect(bx + 6, by + 6, len - 12, course - 12, 8);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255,245,220,${random() * 0.12})`;
+        ctx.fillRect(bx + 12, by + 10, len - 24, course - 22);
+      }
+    }
+    // Dust and grit.
+    for (let i = 0; i < 9000; i++) {
+      ctx.fillStyle = `rgba(${random() < 0.5 ? '60,45,30' : '240,225,190'},${random() * 0.12})`;
+      ctx.fillRect(random() * 1024, random() * 1024, 2, 2);
+    }
+  });
+}
+
+/** Old vertical boards, grey-brown and weathered, for the shed and its door. One tile is about 1.2 m. */
+export function weatheredPlanks(): THREE.CanvasTexture {
+  return canvasTexture('weathered-planks', 512, 1024, (ctx) => {
+    const random = rng(83);
+    const boards = 6;
+    const bw = 512 / boards;
+    for (let b = 0; b < boards; b++) {
+      const l = 30 + random() * 12;
+      ctx.fillStyle = `hsl(${28 + random() * 8}, ${14 + random() * 10}%, ${l}%)`;
+      ctx.fillRect(b * bw, 0, bw, 1024);
+      // Grain.
+      for (let i = 0; i < 70; i++) {
+        const x = b * bw + random() * bw;
+        ctx.strokeStyle = `rgba(${random() < 0.5 ? '20,14,8' : '200,185,160'},${0.05 + random() * 0.1})`;
+        ctx.lineWidth = 1 + random() * 2;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.bezierCurveTo(x + random() * 6 - 3, 340, x + random() * 6 - 3, 680, x + random() * 4 - 2, 1024);
+        ctx.stroke();
+      }
+      // Joint.
+      ctx.fillStyle = 'rgba(10,6,3,0.7)';
+      ctx.fillRect(b * bw, 0, 3, 1024);
+    }
+  });
+}
+
+/** A spray of vine leaves with alpha, for the pergola: drawn as soft painted dabs, light above, dark below. */
+export function vineLeaves(): THREE.CanvasTexture {
+  return canvasTexture('vine-leaves', 512, 512, (ctx) => {
+    const random = rng(89);
+    ctx.clearRect(0, 0, 512, 512);
+    // Twigs.
+    ctx.strokeStyle = 'rgba(70,55,40,0.9)';
+    for (let i = 0; i < 14; i++) {
+      ctx.lineWidth = 1 + random() * 2;
+      ctx.beginPath();
+      const x = random() * 512;
+      ctx.moveTo(x, 0);
+      ctx.quadraticCurveTo(x + random() * 120 - 60, 200, x + random() * 200 - 100, 380 + random() * 120);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 420; i++) {
+      // Clustered toward the middle, thinning out to loose leaves, so a card never shows its square edge.
+      const a = random() * Math.PI * 2;
+      const d = Math.pow(random(), 0.8) * 230;
+      const x = 256 + Math.cos(a) * d;
+      const y = 240 + Math.sin(a) * d * 0.85;
+      if (d > 150 && random() < 0.6) continue;
+      const r = 7 + random() * 12;
+      const light = random();
+      ctx.fillStyle = `hsla(${70 + light * 25}, ${30 + light * 25}%, ${30 + light * 40}%, ${0.75 + random() * 0.25})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, r * (0.6 + random() * 0.3), random() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}
+
+/** A Dutch summer sky for a dome: deep blue overhead fading to a pale haze, with soft cumulus near the horizon. */
+export function dutchSky(): THREE.CanvasTexture {
+  return canvasTexture('dutch-sky', 2048, 512, (ctx) => {
+    const random = rng(97);
+    // v = 0 at the zenith (top), 1 at the horizon.
+    const g = ctx.createLinearGradient(0, 0, 0, 512);
+    g.addColorStop(0, '#4c6c9f');
+    g.addColorStop(0.5, '#7393c0');
+    g.addColorStop(0.8, '#a9bbd0');
+    g.addColorStop(1, '#d6d6cc');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 2048, 512);
+    for (let c = 0; c < 26; c++) {
+      const cx = random() * 2048;
+      const cy = 230 + random() * 230;
+      const size = 40 + random() * 90;
+      for (let i = 0; i < 26; i++) {
+        const x = cx + (random() - 0.5) * size * 2.4;
+        const y = cy + (random() - 0.6) * size * 0.7;
+        const r = size * (0.25 + random() * 0.4);
+        const grad = ctx.createRadialGradient(x, y - r * 0.3, 0, x, y, r);
+        grad.addColorStop(0, 'rgba(252,248,238,0.55)');
+        grad.addColorStop(0.6, 'rgba(232,230,224,0.3)');
+        grad.addColorStop(1, 'rgba(200,205,210,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  });
+}
+
+/** One band of red brick for a jamb or quoin block: four courses, joints and all, filling the 0…1 UV square. */
+export function brickBand(): THREE.CanvasTexture {
+  return canvasTexture('brick-band', 256, 256, (ctx) => {
+    const random = rng(101);
+    ctx.fillStyle = '#c9b8a2';
+    ctx.fillRect(0, 0, 256, 256);
+    const course = 64;
+    for (let r = 0; r < 4; r++) {
+      const len = 150;
+      for (let x = -len + (r % 2) * 75; x < 256; x += len) {
+        ctx.fillStyle = `hsl(${6 + random() * 9}, ${48 + random() * 16}%, ${36 + random() * 10}%)`;
+        ctx.fillRect(x + 4, r * course + 4, len - 8, course - 8);
+        ctx.fillStyle = `rgba(255,220,190,${0.05 + random() * 0.08})`;
+        ctx.fillRect(x + 6, r * course + 6, len - 12, 14);
+      }
+    }
+  });
+}
+
+/** Worked white stone: faint chisel marks and weathering, filling the 0…1 UV square. */
+export function whiteStone(): THREE.CanvasTexture {
+  return canvasTexture('white-stone', 256, 256, (ctx) => {
+    const random = rng(103);
+    ctx.fillStyle = '#e8e1d0';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 1400; i++) {
+      ctx.fillStyle = `rgba(${random() < 0.6 ? '120,105,85' : '255,250,240'},${random() * 0.08})`;
+      ctx.fillRect(random() * 256, random() * 256, 1 + random() * 5, 1 + random() * 2);
+    }
+    // Soot and wear at the edges.
+    const g = ctx.createRadialGradient(128, 128, 60, 128, 128, 190);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(90,80,60,0.25)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+  });
+}
+
+/** The crown of a tree seen against the sky: a dark olive mass of leaf dabs, soft at the edges, with alpha. */
+export function treeCrown(): THREE.CanvasTexture {
+  return canvasTexture('tree-crown', 512, 512, (ctx) => {
+    const random = rng(107);
+    ctx.clearRect(0, 0, 512, 512);
+    for (let i = 0; i < 2200; i++) {
+      const a = random() * Math.PI * 2;
+      const d = Math.pow(random(), 0.6) * 230;
+      const x = 256 + Math.cos(a) * d;
+      const y = 270 + Math.sin(a) * d * 0.8;
+      const light = Math.max(0, 1 - (y - 60) / 420) * random();
+      ctx.fillStyle = `hsla(${60 + light * 30}, ${22 + light * 25}%, ${14 + light * 30}%, ${0.6 + random() * 0.4})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 5 + random() * 9, 3 + random() * 6, random() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}

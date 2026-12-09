@@ -152,8 +152,8 @@ export const Painterly = forwardRef<PainterlyEffect>(function Painterly(_, ref) 
     const u = effect.uniforms.get('uStrength')!;
     u.value += (target - u.value) * Math.min(1, dt * 3);
     if (target === 0 && u.value < 0.002) u.value = 0;
-    // Brush size follows the screen's height, about 3 px at 900.
-    effect.uniforms.get('uRadius')!.value = 7 * Math.max(0.6, size.height / 900);
+    // Brush size follows the screen's height.
+    effect.uniforms.get('uRadius')!.value = 5 * Math.max(0.6, size.height / 900);
     effect.uniforms.get('uTime')!.value = state.clock.elapsedTime;
   });
   return <primitive object={effect} dispose={null} />;
