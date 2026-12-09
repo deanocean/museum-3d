@@ -53,7 +53,7 @@ function buildMats() {
     gutter: std({ map: tiled(yellowPavers(), 0.5), color: '#b3a68d', roughness: 0.9 }),
     sidewalk: std({ map: tiled(whiteStone(), 0.6), color: '#a9a294', roughness: 0.85 }),
     green: std({ color: '#8d9a84', roughness: 0.8 }),
-    pale: std({ map: tiled(planks, 1.2), color: '#d8cfae', roughness: 0.75 }),
+    pale: std({ map: tiled(planks, 1.2), color: '#bdb397', roughness: 0.75 }),
     red: std({ color: '#b5422a', roughness: 0.7 }),
     greyWood: std({ map: tiled(planks, 1.2), color: '#a9a59c' }),
     darkWood: std({ map: tiled(planks, 1.2), color: '#5c5248' }),
@@ -334,40 +334,25 @@ export function Street({ m }: { m: DelftMaterials }) {
       <LeftHouse mats={mats} />
       <Beyond mats={mats} />
       <RightHouses mats={mats} />
-      <Rows mats={mats} />
+      <StreetEnds mats={mats} />
     </group>
   );
 }
 
-/** Cobbles from house to house, the gutter running out of the gang, the flagged strip before the benches. */
+/** Cobbles from house to house, the gutter running out of the gang, the flagged stoep before the benches. */
 function Ground({ mats }: { mats: Mats }) {
-  const C = S.canal;
   const gutter = useMemo(() => {
     const from = new THREE.Vector2(F, (YARD.gang.z0 + YARD.gang.z1) / 2);
-    const to = new THREE.Vector2(C.x1 + 0.1, 4.9);
+    const to = new THREE.Vector2(8.2, 5.6);
     return { mid: from.clone().add(to).multiplyScalar(0.5), len: from.distanceTo(to), angle: Math.atan2(to.y - from.y, to.x - from.x) };
-  }, [C]);
-  const z0 = -40;
-  const z1 = 50;
-  const len = z1 - z0;
-  const zm = (z0 + z1) / 2;
-  const depth = -C.water + 0.9;
+  }, []);
+  const z0 = S.walk.z0 - 4;
+  const z1 = S.walk.z1 + 4;
   return (
     <>
-      {/* The street on the far side of the canal, and the quay on the near side under the houses. */}
-      <MPlane w={F - C.x1 + 0.2} h={len} rotation-x={-Math.PI / 2} position={[(F + C.x1) / 2, G, zm]} material={mats.cobbles} receiveShadow />
-      <MPlane w={C.x0 - S.houseX + 0.1} h={len} rotation-x={-Math.PI / 2} position={[(C.x0 + S.houseX) / 2, G, zm]} material={mats.cobbles} receiveShadow />
-      {/* Where the stair comes down, the quay steps out a little further. */}
-      <MBox size={[0.3, 0.4, S.quay.z1 + 1 - S.stairEnd]} position={[C.x0 + 0.15, G - 0.2, (S.stairEnd + S.quay.z1 + 1) / 2]} material={mats.blueStone} receiveShadow castShadow />
-      {/* The canal: brick walls down to dark, still water. */}
-      <MPlane w={C.x1 - C.x0} h={len} rotation-x={-Math.PI / 2} position={[(C.x0 + C.x1) / 2, G + C.water, zm]} material={mats.water} />
-      <MPlane w={len} h={depth} position={[C.x0, G - depth / 2 + 0.02, zm]} rotation-y={Math.PI / 2} material={mats.brickDark} receiveShadow />
-      <MPlane w={len} h={depth} position={[C.x1, G - depth / 2 + 0.02, zm]} rotation-y={-Math.PI / 2} material={mats.brickDark} receiveShadow />
-      {/* Blue-stone copings along both edges. */}
-      {[C.x0 + 0.1, C.x1 - 0.1].map((x) => (
-        <MBox key={x} size={[0.24, 0.06, len]} position={[x, G + 0.01, zm]} material={mats.blueStone} receiveShadow />
-      ))}
-      <Bridge mats={mats} />
+      <MPlane w={F - S.houseX + 0.2} h={z1 - z0} rotation-x={-Math.PI / 2} position={[(F + S.houseX) / 2, G, (z0 + z1) / 2]} material={mats.cobbles} receiveShadow />
+      {/* A strip of blue-stone flags along the hall's house, where the stair comes down. */}
+      <MPlane w={0.9} h={z1 - z0} rotation-x={-Math.PI / 2} position={[S.houseX + 0.45, G + 0.003, (z0 + z1) / 2]} material={mats.sidewalk} receiveShadow />
       <MPlane w={gutter.len} h={0.2} rotation={[-Math.PI / 2, 0, -gutter.angle]} position={[gutter.mid.x, G + 0.004, gutter.mid.y]} material={mats.gutter} receiveShadow />
       {/* The stoep: flags along the main house, a step's height. */}
       <mesh position={[F - 0.35, G + 0.04, (HOUSE.left + HOUSE.right) / 2]} material={mats.sidewalk} receiveShadow castShadow>
@@ -377,41 +362,30 @@ function Ground({ mats }: { mats: Mats }) {
   );
 }
 
-/** A low brick footbridge over the canal from the quay to the street, its arch springing from the canal walls. */
-function Bridge({ mats }: { mats: Mats }) {
-  const C = S.canal;
-  const z0 = S.bridge.z0;
-  const z1 = S.bridge.z1;
-  const geo = useMemo(() => {
-    // The bridge's side: a slab over an arch, from the water up to its parapet.
-    const span = C.x1 - C.x0;
-    const outline: [number, number][] = [
-      [C.x0, G + C.water - 0.4],
-      [C.x0, G + 0.55],
-      [C.x1, G + 0.55],
-      [C.x1, G + C.water - 0.4],
-    ];
-    const hole = new THREE.Path();
-    const r = span / 2 - 0.15;
-    hole.moveTo(C.x0 + 0.15, G + C.water - 0.4);
-    hole.lineTo(C.x1 - 0.15, G + C.water - 0.4);
-    hole.absellipse((C.x0 + C.x1) / 2, G + C.water - 0.4, r, 1.1, 0, Math.PI, false);
-    return shapeGeo(outline, [hole]);
-  }, [C]);
+/**
+ * The street's two ends, closed by houses standing across it (the street
+ * turns there): a gable each, facing back up the street, in the same brick.
+ */
+function StreetEnds({ mats }: { mats: Mats }) {
+  const w = F - S.houseX + 0.6;
+  const cx = (F + S.houseX) / 2;
+  const open = (h: number): Opening[] => [
+    { z0: -w / 2 + 1.0, z1: -w / 2 + 2.2, y0: G + 0.9, y1: G + 2.4 },
+    { z0: -0.5, z1: 0.5, y0: G, y1: G + 2.2 },
+    { z0: w / 2 - 2.2, z1: w / 2 - 1.0, y0: G + 0.9, y1: G + 2.4 },
+    { z0: -w / 2 + 1.0, z1: -w / 2 + 2.2, y0: G + 3.4, y1: G + 4.6 },
+    { z0: w / 2 - 2.2, z1: w / 2 - 1.0, y0: G + 3.4, y1: G + 4.6 },
+    { z0: -0.5, z1: 0.5, y0: G + h - 1.6, y1: G + h - 0.6 },
+  ];
   return (
-    <group>
-      {/* Deck. */}
-      <MPlane w={C.x1 - C.x0 + 0.3} h={z1 - z0} rotation-x={-Math.PI / 2} position={[(C.x0 + C.x1) / 2, G + 0.005, (z0 + z1) / 2]} material={mats.cobbles} receiveShadow />
-      {/* Its two faces, with the arch, and parapets. */}
-      <mesh geometry={geo} material={mats.brick} position-z={z0} rotation-y={Math.PI} castShadow receiveShadow scale-x={-1} />
-      <mesh geometry={geo} material={mats.brick} position-z={z1} castShadow receiveShadow />
-      {[z0 + 0.1, z1 - 0.1].map((z) => (
-        <MBox key={z} size={[C.x1 - C.x0, 0.08, 0.26]} position={[(C.x0 + C.x1) / 2, G + 0.59, z]} material={mats.blueStone} castShadow receiveShadow />
-      ))}
-      {[z0 + 0.1, z1 - 0.1].map((z) => (
-        <MBox key={`w${z}`} size={[C.x1 - C.x0, 0.55, 0.2]} position={[(C.x0 + C.x1) / 2, G + 0.275, z]} material={mats.brick} castShadow receiveShadow />
-      ))}
-    </group>
+    <>
+      <group position={[cx, 0, S.walk.z0 - 1.6]} rotation-y={Math.PI / 2}>
+        <GabledHouse x={0} z0={-w / 2} z1={w / 2} eave={G + 5.6} ridge={G + 9.4} depth={7} mats={mats} openings={open(9.4)} />
+      </group>
+      <group position={[cx, 0, S.walk.z1 + 1.6]} rotation-y={-Math.PI / 2}>
+        <GabledHouse x={0} z0={-w / 2} z1={w / 2} eave={G + 5.0} ridge={G + 8.6} depth={7} mats={mats} openings={open(8.6)} />
+      </group>
+    </>
   );
 }
 
@@ -582,6 +556,27 @@ function Benches({ mats }: { mats: Mats }) {
           ))}
         </group>
       ))}
+      {/* Where the two children knelt by the bench: a spinning top on its side, its whip, a few marbles. */}
+      <group position={[F - 0.75, G, Z(0.66)]}>
+        <mesh position={[0, 0.03, 0]} rotation={[0, 0.6, Math.PI / 2 - 0.35]} material={mats.red} castShadow>
+          <coneGeometry args={[0.03, 0.07, 14]} />
+        </mesh>
+        <mesh position={[0.12, 0.008, 0.16]} rotation={[0, 0.9, Math.PI / 2]} material={mats.darkWood} castShadow>
+          <cylinderGeometry args={[0.006, 0.006, 0.34, 6]} />
+        </mesh>
+        {[
+          [-0.18, -0.1],
+          [-0.24, 0.05],
+          [0.2, -0.22],
+          [0.05, 0.3],
+        ].map(([dx, dz], i) => (
+          <mesh key={i} position={[dx, 0.012, dz]} material={i % 2 ? mats.blueStone : mats.pale} castShadow>
+            <sphereGeometry args={[0.012, 10, 8]} />
+          </mesh>
+        ))}
+      </group>
+      {/* A pail left at the gang's door. */}
+      <Prop id="wooden_bucket_01" position={[F - 0.45, G, YARD.gang.z0 - 0.35]} rotation-y={0.7} scale={0.85} />
       {/* The little box by the left bench. */}
       <mesh position={[F - 0.3, G + 0.18, Z(0.19)]} material={mats.pale} castShadow receiveShadow>
         <boxGeometry args={[0.3, 0.36, 0.3]} />
@@ -853,15 +848,40 @@ function GabledHouse({
   return (
     <group>
       <mesh geometry={geo.front} material={wall} position-x={x} rotation-y={-Math.PI / 2} castShadow receiveShadow={!haze} />
-      {openings.map((o, i) => (
-        <Window key={i} o={o} x={x} m={mats} split={(o.y0 + o.y1) / 2} shutter={i % 2 ? mats.red : mats.green} />
-      ))}
+      {openings.map((o, i) =>
+        o.y0 <= G + 0.01 ? (
+          // A door: plank leaf set back in the opening.
+          <mesh key={i} position={[x + 0.08, (o.y0 + o.y1) / 2, (o.z0 + o.z1) / 2]} material={i % 2 ? mats.darkWood : mats.green} castShadow receiveShadow>
+            <boxGeometry args={[0.05, o.y1 - o.y0, o.z1 - o.z0]} />
+          </mesh>
+        ) : (
+          <Window key={i} o={o} x={x} m={mats} split={(o.y0 + o.y1) / 2} shutter={[mats.green, mats.pale, mats.greyWood, mats.green, mats.red][(i + Math.round(z0)) % 5]} />
+        ),
+      )}
+      {/* A limewashed foot, as on every house in the painting, broken at doors. */}
+      {!haze &&
+        socle(z0, z1, openings).map(([a, b]) => (
+          <MPlane key={a} w={b - a} h={0.8} position={[x - 0.012, G + 0.4, (a + b) / 2]} rotation-y={-Math.PI / 2} material={mats.limewash} receiveShadow />
+        ))}
       <mesh geometry={geo.roof} material={roofMat} castShadow receiveShadow />
       <mesh position={[x + depth * 0.6, ridge + 0.3, zc + 0.6]} material={wall} castShadow>
         <boxGeometry args={[0.4, 1.2, 0.5]} />
       </mesh>
     </group>
   );
+}
+
+/** Spans along a house front between its doors, for the limewashed foot. */
+function socle(z0: number, z1: number, openings: readonly Opening[]): [number, number][] {
+  const doors = openings.filter((o) => o.y0 <= G + 0.01).sort((a, b) => a.z0 - b.z0);
+  const out: [number, number][] = [];
+  let at = z0;
+  for (const d of doors) {
+    if (d.z0 > at) out.push([at, d.z0]);
+    at = Math.max(at, d.z1);
+  }
+  if (at < z1) out.push([at, z1]);
+  return out;
 }
 
 /** The houses on along the street past the main house, beyond the painting's right edge. */
@@ -1021,55 +1041,3 @@ function StairRail({ mats, x, z0, z1, y0, y1 }: { mats: Mats; x: number; z0: num
   );
 }
 
-/**
- * The street and the canal running on out of sight both ways: more houses on
- * either side, and far off, across the canal's next bend, a hazy row closing
- * the view. Nothing is walled off near at hand.
- */
-function Rows({ mats }: { mats: Mats }) {
-  const X = S.houseX;
-  const far: { x: number; z0: number; z1: number; eave: number; ridge: number }[] = [
-    { x: 0, z0: -12, z1: -8, eave: G + 5.5, ridge: G + 8.6 },
-    { x: 0, z0: -16, z1: -12, eave: G + 4.4, ridge: G + 7.4 },
-    { x: 0, z0: -21, z1: -16, eave: G + 6.0, ridge: G + 9.4 },
-    { x: 0, z0: -26, z1: -21, eave: G + 4.8, ridge: G + 7.8 },
-  ];
-  // The same row mirrored about the frame's middle (z = 5), carrying on south past the right-hand houses.
-  const south = far.map((h) => ({ ...h, z0: 10 - h.z1, z1: 10 - h.z0 }));
-  const win = (z0: number, z1: number): Opening[] => [
-    { z0: z0 + 0.6, z1: z0 + 1.7, y0: G + 0.9, y1: G + 2.4 },
-    { z0: z1 - 1.7, z1: z1 - 0.6, y0: G + 0.9, y1: G + 2.4 },
-  ];
-  return (
-    <>
-      {/* On the street's side, north past the low house. */}
-      <GabledHouse x={F} z0={-7.5} z1={-3.6} eave={G + 4.2} ridge={G + 7.6} depth={8} mats={mats} openings={win(-7.5, -3.6)} />
-      {far.map((h, i) => (
-        <GabledHouse key={`n${i}`} x={F} z0={h.z0} z1={h.z1} eave={h.eave} ridge={h.ridge} depth={8} mats={mats} haze={i > 1} openings={i > 1 ? [] : win(h.z0, h.z1)} />
-      ))}
-      {south.map((h, i) => (
-        <GabledHouse key={`s${i}`} x={F} z0={h.z0} z1={h.z1} eave={h.eave} ridge={h.ridge} depth={8} mats={mats} haze={i > 0} openings={i > 0 ? [] : win(h.z0, h.z1)} />
-      ))}
-      {/* On the near side, mirrored to face the street: the hall's row runs on both ways. */}
-      <group position-x={X} scale-x={-1}>
-        {far.map((h, i) => (
-          <GabledHouse key={`hn${i}`} x={0} z0={h.z0 + 0.5} z1={h.z1 + 0.5} eave={h.eave + 0.6} ridge={h.ridge + 0.4} depth={8} mats={mats} haze={i > 0} />
-        ))}
-        {south.map((h, i) => (
-          <GabledHouse key={`hs${i}`} x={0} z0={h.z0 - 1} z1={h.z1 - 1} eave={h.eave} ridge={h.ridge} depth={8} mats={mats} haze={i > 0} />
-        ))}
-      </group>
-      {/* Far off at both ends, across the water: a hazy row of gables turned toward us. */}
-      <group rotation-y={Math.PI / 2}>
-        {[0, 1, 2, 3].map((i) => (
-          <GabledHouse key={`fn${i}`} x={30} z0={-2 + i * 4} z1={2 + i * 4} eave={G + 4.6 + (i % 2) * 1.2} ridge={G + 8 + (i % 2) * 1.4} depth={6} mats={mats} haze />
-        ))}
-      </group>
-      <group rotation-y={-Math.PI / 2}>
-        {[0, 1, 2, 3].map((i) => (
-          <GabledHouse key={`fs${i}`} x={40} z0={-14 + i * 4} z1={-10 + i * 4} eave={G + 4.4 + (i % 2) * 1.2} ridge={G + 7.8 + (i % 2) * 1.4} depth={6} mats={mats} haze />
-        ))}
-      </group>
-    </>
-  );
-}

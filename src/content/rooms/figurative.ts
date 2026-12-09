@@ -70,16 +70,8 @@ export const STREET = {
   landing: { x1: 5.3, z0: 3.7, z1: 6.6 },
   /** The stair runs down from the landing toward +z. */
   stairEnd: 12,
-  /** How far along the street one may walk, and how close to the house fronts. */
-  walk: { z0: -4, z1: 15, x1: 12.55 },
-  /**
-   * A canal between the two rows of houses, as on Delft's streets: the stair
-   * comes down to a strip of quay, a footbridge crosses to the street. All of
-   * it lies under the frame's lower edge, out of the picture.
-   */
-  canal: { x0: 5.3, x1: 8.7, water: -0.5 },
-  quay: { z1: 15 },
-  bridge: { z0: 13.2, z1: 15 },
+  /** How far along the street one may walk (it is closed at both ends by houses across it), and how close to the house fronts. */
+  walk: { z0: -2.6, z1: 14.4, x1: 12.55 },
 } as const;
 
 export const KITCHEN_DOOR = { z0: 4.0, z1: 5.8, height: 2.0 } as const;
@@ -187,20 +179,17 @@ export const figurative: RoomDef = {
       ],
     },
     {
-      // Through the east frame: the landing, the stair down along the house front to the quay, the bridge, the street.
+      // Through the east frame: the landing, the stair down along the house front, the street.
       opening: { wall: 1, offset: 0, width: STREET.frame.width },
       outline: [
         [4, 5 - STREET.frame.width / 2],
         [STREET.houseX, 5 - STREET.frame.width / 2],
         [STREET.houseX, STREET.landing.z0],
         [STREET.landing.x1, STREET.landing.z0],
-        // Down the stair's open side (a drop to the canal), round the quay, over the bridge.
+        // Down the stair's open side (its rail), then out onto the street at its foot.
         [STREET.landing.x1, STREET.stairEnd],
-        [STREET.canal.x0 + 0.25, STREET.stairEnd],
-        [STREET.canal.x0 + 0.25, STREET.bridge.z0],
-        [STREET.canal.x1, STREET.bridge.z0],
-        // Along the canal's edge on the street side, and round the street.
-        [STREET.canal.x1, STREET.walk.z0],
+        [STREET.landing.x1 + 0.15, STREET.stairEnd],
+        [STREET.landing.x1 + 0.15, STREET.walk.z0],
         [STREET.walk.x1, STREET.walk.z0],
         [STREET.walk.x1, STREET.walk.z1],
         [STREET.houseX, STREET.walk.z1],
