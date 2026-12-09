@@ -2,11 +2,12 @@ import { createPortal, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMuseum } from '../../../state/store';
 import * as THREE from 'three';
-import { FOOTPRINTS, FRONT_DOOR_SIZE, KITCHEN_DOOR } from '../../../content/rooms/figurative';
+import { COURTYARD, FOOTPRINTS, FRONT_DOOR_SIZE, KITCHEN_DOOR } from '../../../content/rooms/figurative';
 import type { Vec2 } from '../../../content/types';
 import { scannedMaterial } from '../../../lib/scannedMaterial';
 import { outlineGeometry } from '../../../lib/uvPlane';
 import type { ThemeProps } from '../types';
+import { Courtyard, COURTYARD_SHADOW_LAYER } from './Courtyard';
 import { Kitchen, KITCHEN_WINDOW } from './Kitchen';
 import { BeamedCeiling, CrossWindow, Curtain, PaintingBehind, WindowGlow, faceOf, Footprint, PictureFrameDoor, Reveal, WallFace, WallGroup, type Opening } from './parts';
 import { Chandelier } from './Chandelier';
@@ -26,7 +27,7 @@ export const SUN_DIR = new THREE.Vector3(0.25, 0.68, 0.72).normalize();
 
 /** Frame openings on the hall walls: [wall index, offset] → size of the painting's frame. */
 const FRAMES = {
-  courtyard: { wall: 0, o: { offset: 0, width: 1.8, bottom: 0, top: 2.2 } as Opening },
+  courtyard: { wall: 0, o: { offset: 0, width: COURTYARD.frame.width, bottom: 0, top: COURTYARD.frame.height } as Opening },
   street: { wall: 1, o: { offset: 0, width: 1.8, bottom: 0, top: 2.22 } as Opening },
 };
 /** The front door (wall 2), onto the side passage from the lobby; keep in step with the room's doorway. */
@@ -180,6 +181,7 @@ function HouseLights({ room }: ThemeProps) {
         <WindowGlow o={KITCHEN_WINDOW} intensity={11} color="#e9eef2" />
       </WallGroup>
       <Sun />
+      <CourtyardSun />
     </group>,
     scene,
   );
@@ -251,7 +253,8 @@ function House({ room }: ThemeProps) {
       <mesh geometry={floor.geo} material={floor.mat} receiveShadow />
 
       {/* Hall walls. */}
-      <WallFace wall={walls[0]} height={HALL_HEIGHT} material={m.plaster} />
+      {/* The courtyard side casts no shadow: the courtyard's sun comes in over the house. */}
+      <WallFace wall={walls[0]} height={HALL_HEIGHT} material={m.plaster} openings={[FRAMES.courtyard.o]} castShadow={false} />
       <WallFace wall={walls[1]} height={HALL_HEIGHT} material={m.plaster} />
       <WallFace wall={walls[2]} height={HALL_HEIGHT} material={m.plaster} openings={[FRONT_DOOR, FRONT_TRANSOM, ...HALL_WINDOWS]} />
       <WallFace wall={walls[3]} height={HALL_HEIGHT} material={m.plaster} />
@@ -259,7 +262,7 @@ function House({ room }: ThemeProps) {
       <WallFace wall={hallFace} height={HALL_HEIGHT} material={m.plaster} openings={[kitchenDoor]} />
 
       {/* Black marble skirting round the hall, broken at the doors. */}
-      <Skirting wall={walls[0]} material={m.blackMarble} gaps={[]} />
+      <Skirting wall={walls[0]} material={m.blackMarble} gaps={[{ offset: 0, width: FRAMES.courtyard.o.width }]} />
       <Skirting wall={walls[1]} material={m.blackMarble} gaps={[]} />
       <Skirting wall={walls[2]} material={m.blackMarble} gaps={[{ offset: 0, width: FRONT_DOOR.width }]} />
       <Skirting wall={walls[3]} material={m.blackMarble} gaps={[]} />
@@ -287,8 +290,6 @@ function House({ room }: ThemeProps) {
       </WallGroup>
       <WallGroup wall={walls[FRAMES.courtyard.wall]}>
         <PictureFrameDoor o={FRAMES.courtyard.o} ebony={m.ebony} ripple={m.ebonyRipple} gilt={m.gilt} />
-        <PaintingBehind id="delft-courtyard" o={FRAMES.courtyard.o} />
-        <Curtain o={FRAMES.courtyard.o} color="#3f5136" />
       </WallGroup>
       <WallGroup wall={walls[FRAMES.street.wall]}>
         <PictureFrameDoor o={FRAMES.street.o} ebony={m.ebony} ripple={m.ebonyRipple} gilt={m.gilt} />
@@ -311,6 +312,7 @@ function House({ room }: ThemeProps) {
       <HallFurniture oak={m.oak} brass={m.brass} />
       <Decor oak={m.oak} ebony={m.ebony} brass={m.brass} />
       <Kitchen room={room} materials={m} />
+      <Courtyard m={m} />
       <Sunbeams windows={SUNLIT_WINDOWS} sunDir={SUN_DIR} density={0.065} />
     </group>
   );
@@ -337,6 +339,52 @@ function Skirting({ wall, material, gaps }: { wall: ReturnType<typeof faceOf>; m
         </mesh>
       ))}
     </WallGroup>
+  );
+}
+
+/**
+ * The courtyard's own sun, from high on the left as in de Hooch's picture:
+ * a spotlight whose cone takes in the courtyard only (the hall stays in the
+ * house sun's light), and a soft sky fill over the paving and the house front.
+ */
+function CourtyardSun() {
+  const target = useMemo(() => {
+    const t = new THREE.Object3D();
+    t.position.set(-0.6, 0, -3.0);
+    return t;
+  }, []);
+  const pos = useMemo(() => new THREE.Vector3(-0.6, 0.66, 0.45).normalize().multiplyScalar(30).add(target.position), [target]);
+  // Only the courtyard's own things cast shadows in this light: the hall's ceiling and walls stand between it and
+  // the paving, but the picture has the sun on the stones.
+  const light = useRef<THREE.SpotLight>(null);
+  useEffect(() => {
+    light.current?.shadow.camera.layers.set(COURTYARD_SHADOW_LAYER);
+  }, []);
+  return (
+    <>
+      <primitive object={target} />
+      <spotLight
+        ref={light}
+        position={pos}
+        target={target}
+        color="#ffe2b4"
+        intensity={4.6}
+        decay={0}
+        angle={0.25}
+        penumbra={0.3}
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-bias={-0.0008}
+        shadow-normalBias={0.06}
+        shadow-camera-near={20}
+        shadow-camera-far={42}
+      />
+      {/* Skylight: a broad soft panel high over the courtyard facing down, and one facing the house front. */}
+      <rectAreaLight position={[-0.6, 7, -1.8]} rotation-x={-Math.PI / 2} width={7} height={5} intensity={1.0} color="#dfe6f0" />
+      <rectAreaLight position={[-0.8, 3.2, 0.7]} width={5} height={4} intensity={0.5} color="#e9ecef" />
+      {/* Warm light bounced off the sunny paving into the shed's open front. */}
+      <rectAreaLight position={[0.45, 1.2, -0.5]} width={1.4} height={2.2} intensity={2.2} color="#f0c896" />
+    </>
   );
 }
 

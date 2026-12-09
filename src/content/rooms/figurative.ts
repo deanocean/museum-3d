@@ -25,6 +25,31 @@ import type { RoomDef, Vec2 } from '../types';
 /** The front door (wall 2, centred) and the leaded transom over it, room-local metres. */
 export const FRONT_DOOR_SIZE = { width: 1.3, height: 2.6, transom: { bottom: 2.75, top: 3.25 } } as const;
 
+/**
+ * De Hooch's courtyard (NG835) behind the north frame, room-local metres.
+ * Placed so that, seen from the painter's footprint through the frame, its
+ * parts fall where they lie in the painting: the frame is the picture plane.
+ *  - the frame: 2.8 × 3.35 on wall 0 (x −1.4…1.4, z = 1), the eye 3.1 m back;
+ *  - the arched house front at z −0.86, x −3.6…−0.26, its archway x −1.68…−0.58
+ *    and a passage through it to a bright garden beyond z −5.4;
+ *  - on the right the shed, two steps up, its roof edge at 2.9, its back at z −2.9;
+ *  - a crate against the garden wall, which runs back along x 1.9.
+ */
+export const COURTYARD = {
+  frame: { width: 2.8, height: 3.35 },
+  /** Outer face of the hall's north wall. */
+  houseZ: 0.85,
+  front: { z: -0.86, x0: -3.6, x1: -0.26, height: 6.2 },
+  arch: { x0: -1.68, x1: -0.58, spring: 2.67 },
+  passageEnd: -5.4,
+  garden: { z: -8.2, x0: -3.2, x1: 1.2 },
+  shed: { x1: 1.15, back: -2.9, floor: 0.3, roof: 2.9, stepsZ: -0.6 },
+  wallX: 1.9,
+  crate: { x0: 0.95, x1: 1.85, z0: -1.9, z1: -1.2, height: 0.9 },
+  bucket: { at: [1.05, 0.18] as Vec2 },
+  bed: { x0: 1.4, x1: 1.9, z0: -0.7, z1: 0.85 },
+} as const;
+
 export const KITCHEN_DOOR = { z0: 4.0, z1: 5.8, height: 2.0 } as const;
 
 /** Where each painter stood, local [x, z], and which way they looked (yaw, 0 = −z). */
@@ -99,10 +124,36 @@ export const figurative: RoomDef = {
     '1660 年前後，台夫特一戶人家的前廳。三面牆上各有一個畫框，大得像門：框是畫的邊，框後就是畫裡的房間。原畫掛在旁邊，地上的銅腳印是畫家當年站的地方。',
   paintings: [
     { paintingId: 'milkmaid', wall: 3, offset: 0.75, centerHeight: 1.5, featured: true },
-    { paintingId: 'delft-courtyard', wall: 0, offset: 1.85, centerHeight: 1.55 },
+    { paintingId: 'delft-courtyard', wall: 0, offset: 2.75, centerHeight: 1.55 },
     { paintingId: 'little-street', wall: 1, offset: 1.85, centerHeight: 1.55 },
   ],
+  annexes: [
+    {
+      opening: { wall: 0, offset: 0, width: COURTYARD.frame.width },
+      outline: [
+        [-1.4, 1],
+        [-1.4, 0.85],
+        [-3.6, 0.85],
+        [-3.6, -0.86],
+        [-1.68, -0.86],
+        [-1.68, -5.4],
+        [-0.58, -5.4],
+        [-0.58, -0.86],
+        [-0.26, -0.86],
+        [-0.26, -0.6],
+        [1.15, -0.6],
+        [1.15, -1.15],
+        [1.9, -1.15],
+        [1.9, 0.85],
+        [1.4, 0.85],
+        [1.4, 1],
+      ],
+    },
+  ],
   blocked: [
+    // In the courtyard: the planted bed by the garden wall, and the bucket.
+    { kind: 'furniture', outline: [[1.4, -0.7], [1.9, -0.7], [1.9, 0.85], [1.4, 0.85]] },
+    { kind: 'furniture', outline: rotatedRect([1.05, 0.18], 0.34, 0.34, 0, 0.03) },
     { kind: 'wall', outline: wallPiece(3, KITCHEN_DOOR.z0) },
     { kind: 'wall', outline: wallPiece(KITCHEN_DOOR.z1, 6.4) },
     { kind: 'furniture', outline: rotatedRect(KITCHEN_TABLE.center, KITCHEN_TABLE.width, KITCHEN_TABLE.depth, KITCHEN_TABLE.yaw, 0.12) },

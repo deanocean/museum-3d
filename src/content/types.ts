@@ -120,6 +120,21 @@ export interface RoomDef {
    * draws it. The doorways may then differ in size.
    */
   approach?: { width: number; height: number };
+  /**
+   * Floor areas outside the room's own walls that still belong to it (a
+   * courtyard behind a picture frame): walkable, counted as inside the room.
+   */
+  annexes?: readonly Annex[];
+}
+
+export interface Annex {
+  /** Where the annex opens off one of the room's walls; that stretch of wall is left open. */
+  opening: { wall: number; offset: number; width: number };
+  /**
+   * Its edge as an open line, local coordinates, from one end of the opening
+   * round the annex to the other; every segment is a wall.
+   */
+  outline: readonly Vec2[];
 }
 
 export interface BlockedArea {

@@ -87,6 +87,10 @@ export function PlayerController() {
         const [wx, wz] = toWorld([x, z], room.placement);
         api.teleport(wx, wz, yawRad + room.placement.rotation, pitchRad);
       },
+      /** The scene graph, for inspection from scripts. */
+      scene() {
+        return scene;
+      },
       /** Where the visitor is, for scripts. */
       where() {
         const { currentRoomId, insideRoom, isolatedShown } = useMuseum.getState();
