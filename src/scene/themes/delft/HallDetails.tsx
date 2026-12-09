@@ -88,8 +88,8 @@ function WindowTable({ oak, mats }: { oak: THREE.Material; mats: Mats }) {
 
 /**
  * A Flemish virginal on its trestle, as in The Music Lesson: a black case with
- * marbled paper on its front, the keyboard set in on the left, the lid shut,
- * and the fall board propped against the stand with its Latin motto.
+ * its motto in gold along its front, the keyboard set in on the left, the lid shut,
+ * its fall board taken off.
  */
 function Virginal({ ebony, brass, mats }: { ebony: THREE.Material; brass: THREE.Material; mats: Mats }) {
   const { center, length, depth, height } = HALL_VIRGINAL;
@@ -117,7 +117,7 @@ function Virginal({ ebony, brass, mats }: { ebony: THREE.Material; brass: THREE.
       <mesh position={[0, base + caseH / 2, -0.02]} material={ebony} castShadow receiveShadow>
         <boxGeometry args={[length, caseH, depth - 0.04]} />
       </mesh>
-      <mesh position={[0.17, base + caseH / 2, depth / 2 - 0.035]} material={mats.marbled} receiveShadow>
+      <mesh position={[0.17, base + caseH / 2, depth / 2 - 0.035]} material={mats.motto} receiveShadow>
         <boxGeometry args={[length - 0.36 - 0.06, caseH - 0.04, 0.012]} />
       </mesh>
       {/* Keyboard well on the left of the front. */}
@@ -140,10 +140,6 @@ function Virginal({ ebony, brass, mats }: { ebony: THREE.Material; brass: THREE.
           <boxGeometry args={[0.012, 0.05, 0.05]} />
         </mesh>
       ))}
-      {/* The fall board, taken off and leant against the stand, its motto toward the room. */}
-      <mesh position={[0.25, 0.34, depth / 2 + 0.05]} rotation-x={-0.22} material={mats.motto} castShadow receiveShadow>
-        <boxGeometry args={[length - 0.5, 0.2, 0.012]} />
-      </mesh>
     </group>
   );
 }

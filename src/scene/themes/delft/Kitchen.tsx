@@ -3,12 +3,11 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { KITCHEN_DOOR, KITCHEN_TABLE } from '../../../content/rooms/figurative';
 import type { Vec2 } from '../../../content/types';
-import { scannedMaterial } from '../../../lib/scannedMaterial';
 import { outlineGeometry } from '../../../lib/uvPlane';
 import type { PlacedRoom } from '../../../world/world';
 import type { DelftMaterials } from './DelftHouse';
 import { BeamedCeiling, CrossWindow, faceOf, Prop, Reveal, WallFace, WallGroup, type Opening } from './parts';
-import { DELFT_TILE, delftTiles } from './textures';
+import { DELFT_TILE, delftTiles, terracottaFloor } from './textures';
 
 const HEIGHT = 3.2;
 const WALL_DEPTH = 0.32;
@@ -38,7 +37,7 @@ export function Kitchen({ room, materials: m }: { room: PlacedRoom; materials: D
     ];
     return {
       geo: outlineGeometry(outline, 1),
-      mat: scannedMaterial('patterned_terracotta_tiling', { uvTile: 1, color: '#b49580', roughness: 0.9, sizeScale: 0.85 }, { color: '#8a5a40' }),
+      mat: new THREE.MeshStandardMaterial({ map: terracottaFloor(), roughness: 0.85 }),
     };
   }, []);
 
@@ -85,18 +84,18 @@ export function Kitchen({ room, materials: m }: { room: PlacedRoom; materials: D
         <circleGeometry args={[0.006, 10]} />
         <meshBasicMaterial color="#3a3026" />
       </mesh>
-      {/* The brass pot hanging from a nail by the window. */}
-      <mesh position={[-6.785, 2.3, 5.95]} rotation-z={Math.PI / 2} castShadow>
-        <cylinderGeometry args={[0.004, 0.003, 0.05, 6]} />
-        <meshStandardMaterial color="#2a2622" metalness={0.6} roughness={0.5} />
-      </mesh>
-      <Prop id="brass_pot_01" position={[-6.64, 1.98, 5.95]} rotation={[0, 0, -0.08]} />
-      {/* Above it, from a higher nail, the wicker basket. */}
-      <mesh position={[-6.785, 2.72, 6.05]} rotation-z={Math.PI / 2} castShadow>
-        <cylinderGeometry args={[0.004, 0.003, 0.05, 6]} />
-        <meshStandardMaterial color="#2a2622" metalness={0.6} roughness={0.5} />
-      </mesh>
-      <Prop id="wicker_basket_02" position={[-6.55, 2.2, 6.0]} rotation={[0, 0.3, -0.12]} scale={1.5} />
+      {/* On the window wall, beside the window: the wicker basket high on one nail, the brass pail below on another. */}
+      {[
+        [-5.05, 2.62],
+        [-5.12, 2.0],
+      ].map(([x, y]) => (
+        <mesh key={y} position={[x, y, 6.385]} rotation-x={Math.PI / 2} castShadow>
+          <cylinderGeometry args={[0.004, 0.003, 0.05, 6]} />
+          <meshStandardMaterial color="#2a2622" metalness={0.6} roughness={0.5} />
+        </mesh>
+      ))}
+      <Prop id="wicker_basket_02" position={[-5.05, 2.25, 6.24]} rotation={[0.1, 0.2, 0]} scale={1.4} />
+      <Prop id="brass_pot_01" position={[-5.12, 1.68, 6.27]} rotation={[0.08, 0, 0]} />
       {/* On the north wall a brass pan hung by its handle, and an earthenware pot on the floor by the broom. */}
       <Prop id="brass_pan_01" position={[-6.3, 1.45, 3.03]} rotation-x={-Math.PI / 2} />
       <Prop id="ceramic_pot" position={[-6.42, 0, 3.7]} rotation-y={1.2} scale={0.5} />
@@ -161,7 +160,8 @@ function useBread() {
       roll: make(1, 0.06, 0.045, 0.055, false),
       piece: make(2, 0.05, 0.04, 0.045, true),
       piece2: make(3, 0.04, 0.032, 0.05, true),
-      crust: new THREE.MeshStandardMaterial({ color: '#6a4220', roughness: 0.55 }),
+      cloth: make(4, 0.17, 0.05, 0.13, false),
+      crust: new THREE.MeshStandardMaterial({ color: '#94622f', roughness: 0.5 }),
       crumb: new THREE.MeshStandardMaterial({ color: '#c9a46a', roughness: 0.9 }),
     };
   }, []);
@@ -178,6 +178,7 @@ function Table({ oak }: { oak: THREE.Material }) {
   const cloth = useMemo(() => drapedCloth(width, depth, height), [width, depth, height]);
   const clothMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#3f5a52', roughness: 0.95, side: THREE.DoubleSide }), []);
   const milk = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e4ddcc', roughness: 0.35 }), []);
+  const blueCloth = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2b4c9e', roughness: 0.95 }), []);
   const top = height;
   const legs: Vec2[] = [
     [-width / 2 + 0.07, -depth / 2 + 0.07],
@@ -229,6 +230,8 @@ function Table({ oak }: { oak: THREE.Material }) {
       <mesh geometry={bread.piece2} material={bread.crust} position={[0.33, top + 0.03, 0.02]} rotation={[0.1, 2.6, 0]} castShadow receiveShadow />
       <mesh geometry={bread.piece2} material={bread.crumb} position={[0.27, top + 0.028, 0.2]} rotation={[0, 0.8, 0.15]} scale={0.6} castShadow receiveShadow />
       <RhenishJug position={[-0.1, top, -0.28]} />
+      {/* The blue cloth, bunched at the front corner. */}
+      <mesh geometry={bread.cloth} material={blueCloth} position={[0.4, top + 0.035, 0.2]} rotation-y={0.4} castShadow receiveShadow />
     </group>
   );
 }

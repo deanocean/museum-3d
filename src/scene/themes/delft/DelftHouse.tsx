@@ -73,8 +73,8 @@ function useDelftMaterials(): DelftMaterials {
   return useMemo(() => {
     const m = build();
     // Age on the plaster: grime, patches, nail holes (WallFace UVs run in metres).
-    m.plaster.map = tiled(plasterStains(1), PLASTER_STAIN_TILE);
-    m.kitchenPlaster.map = tiled(plasterStains(1.2), PLASTER_STAIN_TILE * 0.75);
+    m.plaster.map = tiled(plasterStains(0.7), PLASTER_STAIN_TILE);
+    m.kitchenPlaster.map = tiled(plasterStains(0.85), PLASTER_STAIN_TILE * 0.75);
     m.plaster.needsUpdate = m.kitchenPlaster.needsUpdate = true;
     // Daylight falls from the windows low in the walls: plaster darkens toward the ceiling.
     shadeTowardCeiling(m.plaster, 1.6, 4.2, 0.62);
@@ -210,7 +210,7 @@ function House({ room }: ThemeProps) {
     rough.center.set(0.5, 0.5);
     rough.rotation = Math.PI / 4;
     rough.needsUpdate = true;
-    const mat = new THREE.MeshStandardMaterial({ map, roughnessMap: rough, roughness: 1, color: '#ffffff' });
+    const mat = new THREE.MeshStandardMaterial({ map, roughnessMap: rough, roughness: 1, color: '#e9e2d2' });
     const hall: Vec2[] = [
       [-4, 1],
       [4, 1],
@@ -446,7 +446,7 @@ function StreetSun() {
         position={pos}
         target={target}
         color="#fff0d6"
-        intensity={2.4}
+        intensity={1.8}
         decay={0}
         angle={0.3}
         penumbra={0.5}
@@ -459,7 +459,7 @@ function StreetSun() {
         shadow-camera-far={60}
       />
       {/* Open sky over the street, looking down at it and across at the house fronts. */}
-      <rectAreaLight ref={sky} position={[6, 6, 5]} width={16} height={12} intensity={2.2} color="#e6e8ea" />
+      <rectAreaLight ref={sky} position={[6, 6, 5]} width={16} height={12} intensity={3.0} color="#e6e8ea" />
     </>
   );
 }

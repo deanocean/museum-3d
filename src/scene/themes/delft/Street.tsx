@@ -65,7 +65,7 @@ function buildMats() {
     tile: std({ color: '#b0533a', roughness: 0.8 }),
     iron: std({ color: '#1e1b18', metalness: 0.6, roughness: 0.55 }),
     // Vermeer's ivy is blue-green and dark (its yellow glaze has faded): the leaf texture cooled and deepened.
-    ivy: new THREE.MeshStandardMaterial({ map: vineLeaves(), color: '#4f7fa8', alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 }),
+    ivy: new THREE.MeshStandardMaterial({ map: vineLeaves(), color: '#86b0d4', alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 }),
     hazeBrick: std({ map: tiled(brickWall('vermeer'), WALL_BRICK_TILE), color: '#d9bfb2', emissive: '#2a1f1b' }),
     hazeRoof: std({ map: tiled(brickWall('red'), 0.45, Math.PI / 2), color: '#dcbcae', emissive: '#2e2420', roughness: 0.85, side: THREE.DoubleSide }),
   };
@@ -932,7 +932,6 @@ function HallFront({ mats, m }: { mats: Mats; m: DelftMaterials }) {
     ];
     const holes = [
       rectPath(s(fz1), s(fz0), 0, S.frame.height),
-      rectPath(s(8.6), s(7.4), G + 0.9, G + 2.4),
       rectPath(s(2.6), s(1.4), G + 0.9, G + 2.4),
       rectPath(s(5.45), s(4.55), 5.0, 6.3),
     ];
@@ -941,17 +940,15 @@ function HallFront({ mats, m }: { mats: Mats; m: DelftMaterials }) {
     return {
       hall: shapeGeo(hall, holes),
       left: shapeGeo(left, [rectPath(s(-0.6), s(-1.6), G + 0.9, G + 2.3), rectPath(s(-3.5), s(-4.5), G + 0.9, G + 2.3), rectPath(s(-1.4), s(-2.2), 1.2, 2.6)]),
-      right: shapeGeo(right, [rectPath(s(11.6), s(10.4), G + 0.9, G + 2.3), rectPath(s(14.6), s(13.4), G + 0.9, G + 2.3), rectPath(s(13.6), s(12.6), 0.8, 2.2)]),
+      right: shapeGeo(right, [rectPath(s(14.6), s(13.4), G + 0.9, G + 2.3), rectPath(s(13.6), s(12.6), 0.8, 2.2)]),
     };
   }, [fz0, fz1]);
   const wins: Opening[] = [
-    { z0: 7.4, z1: 8.6, y0: G + 0.9, y1: G + 2.4 },
     { z0: 1.4, z1: 2.6, y0: G + 0.9, y1: G + 2.4 },
     { z0: 4.55, z1: 5.45, y0: 5.0, y1: 6.3 },
     { z0: -1.6, z1: -0.6, y0: G + 0.9, y1: G + 2.3 },
     { z0: -4.5, z1: -3.5, y0: G + 0.9, y1: G + 2.3 },
     { z0: -2.2, z1: -1.4, y0: 1.2, y1: 2.6 },
-    { z0: 10.4, z1: 11.6, y0: G + 0.9, y1: G + 2.3 },
     { z0: 13.4, z1: 14.6, y0: G + 0.9, y1: G + 2.3 },
     { z0: 12.6, z1: 13.6, y0: 0.8, y1: 2.2 },
   ];
@@ -1026,7 +1023,7 @@ function StairRail({ mats, x, z0, z1, y0, y1 }: { mats: Mats; x: number; z0: num
         const t = i / n;
         const end = i === 0 || i === n;
         return (
-          <mesh key={i} position={[x, y0 + (y1 - y0) * t + (end ? 0.5 : 0.44), z0 + (z1 - z0) * t]} material={end ? mats.oak : mats.iron} castShadow>
+          <mesh key={i} position={[x, y0 + (y1 - y0) * t + (end ? 0.5 : 0.44), z0 + (z1 - z0) * t]} material={end ? mats.oak : mats.darkWood} castShadow>
             <boxGeometry args={end ? [0.09, 1.0, 0.09] : [0.018, 0.88, 0.018]} />
           </mesh>
         );

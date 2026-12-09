@@ -517,12 +517,32 @@ export function wallMap(): THREE.CanvasTexture {
     ctx.lineTo(934, 90);
     ctx.closePath();
     ctx.fill();
-    // Provinces: faint coloured patches and rivers.
-    for (let k = 0; k < 14; k++) {
-      ctx.fillStyle = `hsla(${[10, 40, 100, 200][k % 4]}, 30%, 55%, 0.25)`;
+    // Provinces: ink borders and a faint wash along them, as on a coloured Visscher map.
+    for (let k = 0; k < 9; k++) {
+      ctx.strokeStyle = `rgba(${[150, 110, 120][k % 3]},${[80, 100, 70][k % 3]},40,0.35)`;
+      ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.arc(560 + random() * 340, 130 + random() * 520, 40 + random() * 50, 0, Math.PI * 2);
-      ctx.fill();
+      let x = 470 + random() * 440;
+      let y = 100 + random() * 560;
+      ctx.moveTo(x, y);
+      for (let s2 = 0; s2 < 10; s2++) {
+        x += (random() - 0.5) * 70;
+        y += (random() - 0.5) * 70;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(60,45,25,0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+    // Hatching on the sea.
+    ctx.strokeStyle = 'rgba(70,60,40,0.12)';
+    ctx.lineWidth = 1;
+    for (let y = 100; y < 670; y += 6) {
+      ctx.beginPath();
+      ctx.moveTo(95, y);
+      ctx.lineTo(400, y);
+      ctx.stroke();
     }
     ctx.strokeStyle = 'rgba(70,60,40,0.6)';
     ctx.lineWidth = 2;
@@ -589,6 +609,9 @@ export function wallMap(): THREE.CanvasTexture {
     ctx.moveTo(0, 384);
     ctx.lineTo(1024, 384);
     ctx.stroke();
+    // Old varnish over all.
+    ctx.fillStyle = 'rgba(120,85,35,0.22)';
+    ctx.fillRect(0, 0, 1024, 768);
   });
 }
 
@@ -1022,5 +1045,34 @@ export function footGrime(): THREE.CanvasTexture {
     g.addColorStop(1, 'rgb(255,255,255)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 4, 256);
+  });
+}
+
+/** Plain square terracotta floor tiles, 5 × 5 to a metre, each fired a little differently, worn pale along the joints. */
+export function terracottaFloor(): THREE.CanvasTexture {
+  return canvasTexture('terracotta-floor', 1024, 1024, (ctx) => {
+    const random = rng(97);
+    ctx.fillStyle = '#6e4a36';
+    ctx.fillRect(0, 0, 1024, 1024);
+    const n = 5;
+    const s = 1024 / n;
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) {
+        const l = 36 + random() * 12;
+        ctx.fillStyle = `hsl(${14 + random() * 8}, ${38 + random() * 12}%, ${l}%)`;
+        ctx.fillRect(i * s + 4, j * s + 4, s - 8, s - 8);
+        // Wear: a paler bloom in the middle, a few dark spots.
+        const g = ctx.createRadialGradient(i * s + s / 2, j * s + s / 2, 4, i * s + s / 2, j * s + s / 2, s * 0.6);
+        g.addColorStop(0, `rgba(230,190,150,${0.06 + random() * 0.08})`);
+        g.addColorStop(1, 'rgba(230,190,150,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(i * s, j * s, s, s);
+        for (let k = 0; k < 6; k++) {
+          ctx.fillStyle = `rgba(40,20,10,${0.08 + random() * 0.1})`;
+          ctx.beginPath();
+          ctx.arc(i * s + random() * s, j * s + random() * s, 1 + random() * 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
   });
 }

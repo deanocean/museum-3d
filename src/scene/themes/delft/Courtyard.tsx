@@ -54,7 +54,7 @@ function buildMats() {
   const red = brickWall('red');
   const planks = weatheredPlanks();
   const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.9, ...o });
-  const leaves = new THREE.MeshStandardMaterial({ map: vineLeaves(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8 });
+  const leaves = new THREE.MeshStandardMaterial({ map: vineLeaves(), color: '#b4cdd0', alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8 });
   return {
     yellow: std({ map: tiled(yellow, WALL_BRICK_TILE) }),
     red: std({ map: tiled(red, WALL_BRICK_TILE) }),
@@ -79,7 +79,7 @@ function buildMats() {
     darkGlass: std({ color: '#2a2e30', roughness: 0.2, metalness: 0.3 }),
     soil: std({ color: '#4a3b2a', roughness: 1 }),
     pewter: new THREE.MeshStandardMaterial({ color: '#b9b6ad', metalness: 0.8, roughness: 0.35 }),
-    tablet: new THREE.MeshStandardMaterial({ map: tabletInscription(), roughness: 0.8 }),
+    tablet: new THREE.MeshStandardMaterial({ map: tabletInscription(), color: '#cfc6b0', roughness: 0.8 }),
     leaves,
     sky: new THREE.MeshBasicMaterial({ map: dutchSky(), side: THREE.BackSide, fog: false, depthWrite: false }),
   };

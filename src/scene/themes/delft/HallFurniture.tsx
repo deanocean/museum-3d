@@ -127,43 +127,65 @@ function turkishCarpet(): THREE.CanvasTexture {
   c.width = 1024;
   c.height = 512;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#7a1e18';
+  // An Anatolian 'large-pattern Holbein' carpet: madder field, octagons in indigo with a gold knotted star.
+  g.fillStyle = '#6e1c18';
   g.fillRect(0, 0, 1024, 512);
-  // Border bands.
-  g.fillStyle = '#1e2a44';
-  g.fillRect(0, 0, 1024, 70);
-  g.fillRect(0, 442, 1024, 70);
-  g.fillStyle = '#c99a3a';
-  for (let x = 0; x < 1024; x += 32) {
-    for (const y of [35, 477]) {
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x + 16, y - 14);
-      g.lineTo(x + 32, y);
-      g.lineTo(x + 16, y + 14);
-      g.closePath();
-      g.fill();
+  g.fillStyle = '#22305a';
+  g.fillRect(0, 0, 1024, 66);
+  g.fillRect(0, 446, 1024, 66);
+  // Border: a running 'kufic' meander in gold.
+  g.strokeStyle = '#c69a3c';
+  g.lineWidth = 7;
+  for (const y0 of [12, 458]) {
+    g.beginPath();
+    for (let x = 0; x <= 1024; x += 40) {
+      g.moveTo(x, y0);
+      g.lineTo(x, y0 + 42);
+      g.lineTo(x + 20, y0 + 42);
+      g.lineTo(x + 20, y0 + 14);
     }
+    g.stroke();
   }
-  // Medallions: stepped diamonds, blue with gold and red hearts.
-  for (let k = 0; k < 4; k++) {
-    const cx = 128 + k * 256;
+  const oct = (cx: number, cy: number, r: number) => {
+    g.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = Math.PI / 8 + (i * Math.PI) / 4;
+      g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    }
+    g.closePath();
+  };
+  for (let k = 0; k < 3; k++) {
+    const cx = 170 + k * 342;
     const cy = 256;
-    for (const [r, col] of [
-      [150, '#c99a3a'],
-      [126, '#24365e'],
-      [84, '#e3d2a2'],
-      [52, '#7a1e18'],
-      [22, '#24365e'],
-    ] as [number, string][]) {
-      g.fillStyle = col;
-      g.beginPath();
-      g.moveTo(cx, cy - r);
-      g.lineTo(cx + r * 0.8, cy);
-      g.lineTo(cx, cy + r);
-      g.lineTo(cx - r * 0.8, cy);
-      g.closePath();
-      g.fill();
+    g.fillStyle = '#d9b45a';
+    oct(cx, cy, 124);
+    g.fill();
+    g.fillStyle = '#22305a';
+    oct(cx, cy, 112);
+    g.fill();
+    // Knotted star: two crossed bands in gold, a red centre.
+    g.fillStyle = '#d9b45a';
+    g.fillRect(cx - 86, cy - 14, 172, 28);
+    g.fillRect(cx - 14, cy - 86, 28, 172);
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(Math.PI / 4);
+    g.fillRect(-70, -12, 140, 24);
+    g.fillRect(-12, -70, 24, 140);
+    g.restore();
+    g.fillStyle = '#6e1c18';
+    oct(cx, cy, 30);
+    g.fill();
+    g.fillStyle = '#3d6a5a';
+    oct(cx, cy, 14);
+    g.fill();
+  }
+  // Small secondary ornaments between the octagons.
+  g.fillStyle = '#d9b45a';
+  for (const cx of [341, 683]) {
+    for (const cy of [150, 362]) {
+      g.fillRect(cx - 16, cy - 4, 32, 8);
+      g.fillRect(cx - 4, cy - 16, 8, 32);
     }
   }
   // Wool: fine noise so the colours are not flat.
