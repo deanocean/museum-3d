@@ -869,3 +869,85 @@ export function treeCrown(): THREE.CanvasTexture {
     }
   });
 }
+
+/**
+ * The small rounded cobbles of a Delft street, sandy and dusty, as Vermeer
+ * laid them in with dabs of ochre and grey: rows of stones a hand across,
+ * bedded in sand. One tile is about 1.2 m.
+ */
+export function cobbles(): THREE.CanvasTexture {
+  return canvasTexture('cobbles', 1024, 1024, (ctx) => {
+    const random = rng(131);
+    ctx.fillStyle = '#9c8a6c';
+    ctx.fillRect(0, 0, 1024, 1024);
+    const rows = 11;
+    const rh = 1024 / rows;
+    for (let r = 0; r < rows; r++) {
+      let x = -random() * 60;
+      while (x < 1024 + 60) {
+        const w = 62 + random() * 40;
+        const cx = x + w / 2;
+        const cy = r * rh + rh / 2 + (random() - 0.5) * 10;
+        const l = 50 + random() * 20;
+        const g = ctx.createRadialGradient(cx - w * 0.12, cy - rh * 0.18, 2, cx, cy, w * 0.6);
+        g.addColorStop(0, `hsl(${34 + random() * 10}, ${20 + random() * 14}%, ${l + 14}%)`);
+        g.addColorStop(0.7, `hsl(${30 + random() * 10}, ${18 + random() * 12}%, ${l}%)`);
+        g.addColorStop(1, `hsl(30, 18%, ${l - 18}%)`);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, w / 2 - 3, rh / 2 - 5, (random() - 0.5) * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        x += w;
+      }
+    }
+    // Sand in the joints and dust over everything.
+    for (let i = 0; i < 12000; i++) {
+      ctx.fillStyle = `rgba(${random() < 0.5 ? '90,75,55' : '235,220,185'},${random() * 0.13})`;
+      ctx.fillRect(random() * 1024, random() * 1024, 2, 2);
+    }
+  });
+}
+
+/**
+ * The sky of Vermeer's *Little Street*: clear blue above, heaped white
+ * cumulus lower down, warm-lit on their left and grey-blue in their bellies,
+ * thinning to a pale haze at the horizon (the bottom edge).
+ */
+export function vermeerSky(): THREE.CanvasTexture {
+  return canvasTexture('vermeer-sky', 2048, 1024, (ctx) => {
+    const random = rng(137);
+    const g = ctx.createLinearGradient(0, 0, 0, 1024);
+    g.addColorStop(0, '#6d8bb3');
+    g.addColorStop(0.5, '#93aac6');
+    g.addColorStop(0.85, '#c9d0d2');
+    g.addColorStop(1, '#dddbd2');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 2048, 1024);
+    // Broad heaps of grey-white cloud over most of the sky, a few blue gaps between: lit warm from the left,
+    // their undersides a cool grey.
+    const blob = (x: number, y: number, r: number, rgb: string, a: number) => {
+      const grad = ctx.createRadialGradient(x, y, r * 0.1, x, y, r);
+      grad.addColorStop(0, `rgba(${rgb},${a})`);
+      grad.addColorStop(0.6, `rgba(${rgb},${a * 0.6})`);
+      grad.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    for (let c = 0; c < 22; c++) {
+      const cx = random() * 2048;
+      const cy = 150 + random() * 750;
+      const size = 140 + random() * 200;
+      for (let i = 0; i < 22; i++) blob(cx + (random() - 0.5) * size * 2.8, cy + size * 0.2 + random() * size * 0.35, size * (0.35 + random() * 0.35), '150,156,166', 0.35);
+      for (let i = 0; i < 40; i++) {
+        const x = cx + (random() - 0.5) * size * 2.6;
+        const y = cy - random() * size * 0.8;
+        const lit = random();
+        blob(x, y, size * (0.2 + random() * 0.35), lit > 0.4 ? '246,242,230' : '214,214,210', 0.45 + random() * 0.3);
+        // A warm lit edge on the left of the heaps.
+        if (lit > 0.75) blob(x - size * 0.15, y - size * 0.1, size * 0.18, '255,248,228', 0.5);
+      }
+    }
+  });
+}

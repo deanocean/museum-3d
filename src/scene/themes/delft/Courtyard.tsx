@@ -11,7 +11,7 @@ import { scannedMaterial } from '../../../lib/scannedMaterial';
 const C = COURTYARD;
 
 /** A texture clone repeated so that one tile covers `tile` metres of a surface whose UVs are in metres. */
-function tiled(t: THREE.Texture, tile: number, rotate = 0): THREE.Texture {
+export function tiled(t: THREE.Texture, tile: number, rotate = 0): THREE.Texture {
   const c = t.clone();
   c.repeat.set(1 / tile, 1 / tile);
   c.rotation = rotate;
@@ -20,7 +20,7 @@ function tiled(t: THREE.Texture, tile: number, rotate = 0): THREE.Texture {
 }
 
 /** A plane w × h whose UVs run in metres, so tiled textures keep their true scale. */
-function MPlane({ w, h, ...props }: { w: number; h: number } & React.ComponentProps<'mesh'>) {
+export function MPlane({ w, h, ...props }: { w: number; h: number } & React.ComponentProps<'mesh'>) {
   const geo = useMemo(() => {
     const g = new THREE.PlaneGeometry(w, h);
     const uv = g.attributes.uv as THREE.BufferAttribute;
@@ -31,14 +31,14 @@ function MPlane({ w, h, ...props }: { w: number; h: number } & React.ComponentPr
 }
 
 /** A flat shape (outline plus holes, metres) as geometry whose UVs are its own coordinates. */
-function shapeGeo(outline: [number, number][], holes: THREE.Path[] = []): THREE.ShapeGeometry {
+export function shapeGeo(outline: [number, number][], holes: THREE.Path[] = []): THREE.ShapeGeometry {
   const s = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y)));
   s.holes = holes;
   return new THREE.ShapeGeometry(s, 24);
 }
 
 /** An arched opening as a path: jambs from the floor to `spring`, a half-round head. */
-function archPath(x0: number, x1: number, spring: number): THREE.Path {
+export function archPath(x0: number, x1: number, spring: number): THREE.Path {
   const r = (x1 - x0) / 2;
   const p = new THREE.Path();
   p.moveTo(x0, 0);

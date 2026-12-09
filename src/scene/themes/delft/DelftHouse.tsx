@@ -2,14 +2,15 @@ import { createPortal, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { useMuseum } from '../../../state/store';
 import * as THREE from 'three';
-import { COURTYARD, FOOTPRINTS, FRONT_DOOR_SIZE, KITCHEN_DOOR } from '../../../content/rooms/figurative';
+import { COURTYARD, FOOTPRINTS, FRONT_DOOR_SIZE, KITCHEN_DOOR, STREET } from '../../../content/rooms/figurative';
 import type { Vec2 } from '../../../content/types';
 import { scannedMaterial } from '../../../lib/scannedMaterial';
 import { outlineGeometry } from '../../../lib/uvPlane';
 import type { ThemeProps } from '../types';
 import { Courtyard, COURTYARD_SHADOW_LAYER } from './Courtyard';
 import { Kitchen, KITCHEN_WINDOW } from './Kitchen';
-import { BeamedCeiling, CrossWindow, Curtain, PaintingBehind, WindowGlow, faceOf, Footprint, PictureFrameDoor, Reveal, WallFace, WallGroup, type Opening } from './parts';
+import { Street, STREET_SHADOW_LAYER } from './Street';
+import { BeamedCeiling, CrossWindow, WindowGlow, faceOf, Footprint, PictureFrameDoor, Reveal, WallFace, WallGroup, type Opening } from './parts';
 import { Chandelier } from './Chandelier';
 import { Sunbeams, type WindowRect } from './Sunbeams';
 import { HallFurniture } from './HallFurniture';
@@ -28,7 +29,7 @@ export const SUN_DIR = new THREE.Vector3(0.25, 0.68, 0.72).normalize();
 /** Frame openings on the hall walls: [wall index, offset] → size of the painting's frame. */
 const FRAMES = {
   courtyard: { wall: 0, o: { offset: 0, width: COURTYARD.frame.width, bottom: 0, top: COURTYARD.frame.height } as Opening },
-  street: { wall: 1, o: { offset: 0, width: 1.8, bottom: 0, top: 2.22 } as Opening },
+  street: { wall: 1, o: { offset: 0, width: STREET.frame.width, bottom: 0, top: STREET.frame.height } as Opening },
 };
 /** The front door (wall 2), onto the side passage from the lobby; keep in step with the room's doorway. */
 const FRONT_DOOR: Opening = { offset: 0, width: FRONT_DOOR_SIZE.width, bottom: 0, top: FRONT_DOOR_SIZE.height };
@@ -170,6 +171,7 @@ function HouseLights({ room }: ThemeProps) {
       </WallGroup>
       <Sun />
       <CourtyardSun />
+      <StreetSun />
     </group>,
     scene,
   );
@@ -179,6 +181,20 @@ function House({ room }: ThemeProps) {
   const { placement, walls } = room;
   const m = useDelftMaterials();
   const root = useRef<THREE.Group>(null);
+  // Everything in the house casts shadows in the street's sun (see STREET_SHADOW_LAYER), again as models arrive.
+  useEffect(() => {
+    const mark = () => {
+      const visit = (o: THREE.Object3D) => {
+        if (o.userData.noStreetShadow) return;
+        o.layers.enable(STREET_SHADOW_LAYER);
+        o.children.forEach(visit);
+      };
+      if (root.current) visit(root.current);
+    };
+    mark();
+    const timers = [1000, 3000, 8000, 15000].map((t) => setTimeout(mark, t));
+    return () => timers.forEach(clearTimeout);
+  }, []);
   const floor = useMemo(() => {
     const map = marbleChecker().clone();
     map.center.set(0.5, 0.5);
@@ -212,7 +228,7 @@ function House({ room }: ThemeProps) {
       {/* Hall walls. */}
       {/* The courtyard side casts no shadow: the courtyard's sun comes in over the house. */}
       <WallFace wall={walls[0]} height={HALL_HEIGHT} material={m.plaster} openings={[FRAMES.courtyard.o]} castShadow={false} />
-      <WallFace wall={walls[1]} height={HALL_HEIGHT} material={m.plaster} />
+      <WallFace wall={walls[1]} height={HALL_HEIGHT} material={m.plaster} openings={[FRAMES.street.o]} castShadow={false} />
       <WallFace wall={walls[2]} height={HALL_HEIGHT} material={m.plaster} openings={[FRONT_DOOR, FRONT_TRANSOM, ...HALL_WINDOWS]} />
       <WallFace wall={walls[3]} height={HALL_HEIGHT} material={m.plaster} />
       <WallFace wall={walls[7]} height={HALL_HEIGHT} material={m.plaster} />
@@ -220,7 +236,7 @@ function House({ room }: ThemeProps) {
 
       {/* Black marble skirting round the hall, broken at the doors. */}
       <Skirting wall={walls[0]} material={m.blackMarble} gaps={[{ offset: 0, width: FRAMES.courtyard.o.width }]} />
-      <Skirting wall={walls[1]} material={m.blackMarble} gaps={[]} />
+      <Skirting wall={walls[1]} material={m.blackMarble} gaps={[{ offset: 0, width: FRAMES.street.o.width }]} />
       <Skirting wall={walls[2]} material={m.blackMarble} gaps={[{ offset: 0, width: FRONT_DOOR.width }]} />
       <Skirting wall={walls[3]} material={m.blackMarble} gaps={[]} />
       <Skirting wall={walls[7]} material={m.blackMarble} gaps={[]} />
@@ -250,8 +266,6 @@ function House({ room }: ThemeProps) {
       </WallGroup>
       <WallGroup wall={walls[FRAMES.street.wall]}>
         <PictureFrameDoor o={FRAMES.street.o} ebony={m.ebony} ripple={m.ebonyRipple} gilt={m.gilt} />
-        <PaintingBehind id="little-street" o={FRAMES.street.o} />
-        <Curtain o={FRAMES.street.o} color="#3f5136" />
       </WallGroup>
 
       <WallGroup wall={walls[2]}>
@@ -270,6 +284,7 @@ function House({ room }: ThemeProps) {
       <Decor oak={m.oak} ebony={m.ebony} brass={m.brass} />
       <Kitchen room={room} materials={m} />
       <Courtyard m={m} />
+      <Street m={m} />
       <Sunbeams windows={SUNLIT_WINDOWS} sunDir={SUN_DIR} density={0.065} />
     </group>
   );
@@ -381,3 +396,49 @@ function Sun() {
 }
 
 
+
+/**
+ * The street's light, as in Vermeer's picture: soft daylight from high on the
+ * left and behind the painter, full on the house fronts. A spotlight whose
+ * shadows come only from the street's own things (the house the visitor came
+ * out of among them, so it stops the light at its wall), and a broad skylight
+ * over the street.
+ */
+function StreetSun() {
+  const target = useMemo(() => {
+    const t = new THREE.Object3D();
+    t.position.set(11, 0, 5.5);
+    return t;
+  }, []);
+  const pos = useMemo(() => new THREE.Vector3(-0.3, 0.85, -0.45).normalize().multiplyScalar(40).add(target.position), [target]);
+  const light = useRef<THREE.SpotLight>(null);
+  const sky = useRef<THREE.RectAreaLight>(null);
+  useEffect(() => {
+    light.current?.shadow.camera.layers.set(STREET_SHADOW_LAYER);
+    sky.current?.lookAt(9, STREET.groundY, 5);
+  }, []);
+  return (
+    <>
+      <primitive object={target} />
+      <spotLight
+        ref={light}
+        position={pos}
+        target={target}
+        color="#fff0d6"
+        intensity={2.4}
+        decay={0}
+        angle={0.3}
+        penumbra={0.5}
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-bias={-0.0006}
+        shadow-normalBias={0.05}
+        shadow-radius={8}
+        shadow-camera-near={22}
+        shadow-camera-far={60}
+      />
+      {/* Open sky over the street, looking down at it and across at the house fronts. */}
+      <rectAreaLight ref={sky} position={[6, 6, 5]} width={16} height={12} intensity={2.2} color="#e6e8ea" />
+    </>
+  );
+}
