@@ -23,6 +23,7 @@ export interface GardenAssets {
   scene: THREE.Group;
   lightMap: THREE.Texture;
   willowLeaves: THREE.Texture;
+  rosesMap: THREE.Texture;
   meta: GardenMeta;
 }
 
@@ -36,8 +37,11 @@ export function loadGarden(): Promise<GardenAssets> {
     new GLTFLoader().loadAsync(`${BASE}garden.gltf.json`),
     tex.loadAsync(`${BASE}lightmap.png`),
     tex.loadAsync(`${BASE}willow.png`),
+    tex.loadAsync(`${BASE}roses.png`),
     fetch(`${BASE}meta.json`).then((r) => r.json() as Promise<GardenMeta>),
-  ]).then(([gltf, lightMap, willowLeaves, meta]) => {
+  ]).then(([gltf, lightMap, willowLeaves, rosesMap, meta]) => {
+    rosesMap.colorSpace = THREE.SRGBColorSpace;
+    rosesMap.flipY = false;
     lightMap.flipY = false;
     lightMap.channel = 1;
     lightMap.colorSpace = THREE.SRGBColorSpace;
@@ -48,7 +52,7 @@ export function loadGarden(): Promise<GardenAssets> {
     willowLeaves.wrapT = THREE.RepeatWrapping;
     willowLeaves.flipY = false;
     willowLeaves.anisotropy = 4;
-    return { scene: gltf.scene, lightMap, willowLeaves, meta };
+    return { scene: gltf.scene, lightMap, willowLeaves, rosesMap, meta };
   });
   return loading;
 }

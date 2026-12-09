@@ -17,7 +17,7 @@ const shader = {
   uniforms: {
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     color: { value: new THREE.Color('#ffffff') },
-    deep: { value: new THREE.Color('#2a3524') },
+    deep: { value: new THREE.Color('#3b4a34') },
     tDiffuse: { value: null as THREE.Texture | null },
     textureMatrix: { value: new THREE.Matrix4() },
     tRipples: { value: null as THREE.Texture | null },
@@ -60,7 +60,7 @@ const shader = {
       uv.xy += n * 0.035 * uv.w * (0.4 + grazing);
       vec3 refl = texture2DProj(tDiffuse, uv).rgb;
       // Schlick, with water's 0.02 at normal incidence, softened: a pond is never a perfect mirror.
-      float f = 0.04 + 0.86 * pow(grazing, 4.0);
+      float f = 0.32 + 0.6 * pow(grazing, 3.0);
       vec3 col = mix(deep * (0.85 + 0.3 * r1), refl * color, f);
       // Sun glitter where the breeze tilts the water toward it.
       vec2 q = vWorld.xz * 2.7;

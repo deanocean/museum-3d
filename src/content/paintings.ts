@@ -223,7 +223,7 @@ export const PAINTINGS = [
     artist: { zh: '克勞德・莫內', en: 'Claude Monet' },
     year: '1899',
     medium: '油彩、畫布',
-    sizeCm: { w: 92.7, h: 73.7 },
+    sizeCm: { w: 73.7, h: 92.7 },
     collection: { zh: '紐約大都會藝術博物館', en: 'The Metropolitan Museum of Art, New York', url: 'https://www.metmuseum.org/art/collection/search/437127' },
     license: 'PD-Art',
     source: {
@@ -242,7 +242,7 @@ export const PAINTINGS = [
     artist: { zh: '克勞德・莫內', en: 'Claude Monet' },
     year: '1906',
     medium: '油彩、畫布',
-    sizeCm: { w: 93.1, h: 87.8 },
+    sizeCm: { w: 94.1, h: 89.9 },
     collection: { zh: '芝加哥藝術博物館', en: 'The Art Institute of Chicago', url: 'https://www.artic.edu/artworks/16568/water-lilies' },
     license: 'CC0',
     source: { kind: 'commons', file: 'Claude_Monet_-_Water_Lilies_-_1906,_Ryerson.jpg', search: 'Claude Monet Water Lilies 1906 Art Institute of Chicago' },
@@ -291,7 +291,7 @@ export const PAINTINGS = [
     artist: { zh: '皮耶－奧古斯特・雷諾瓦', en: 'Pierre-Auguste Renoir' },
     year: '1880–81',
     medium: '油彩、畫布',
-    sizeCm: { w: 175.3, h: 129.5 },
+    sizeCm: { w: 172.7, h: 129.9 },
     collection: { zh: '華盛頓菲利普斯收藏館', en: 'The Phillips Collection, Washington' },
     license: 'PD-Art',
     source: {

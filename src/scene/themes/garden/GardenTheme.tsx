@@ -56,20 +56,21 @@ export function GardenTheme({ room }: ThemeProps) {
 
 /** The Blender garden: baked surfaces, willows, and everything scattered from meta.json. */
 function Built({ assets }: { assets: GardenAssets }) {
-  const { scene, lightMap, meta, willowLeaves } = assets;
+  const { scene, lightMap, meta, willowLeaves, rosesMap } = assets;
   const parts = useMemo(() => {
     const baked: THREE.Mesh[] = [];
     const live: THREE.Mesh[] = [];
     const asset = new Map<string, THREE.Mesh>();
     const gain = meta.lightmap.range * Math.PI * BAKE_GAIN;
-    const planks = tilingMap('weathered_planks');
+    const planks = tilingMap('oak_veneer_01');
     const ground = tilingMap('leafy_grass');
     const iron = new THREE.MeshStandardMaterial({ color: '#3f6b45', roughness: 0.55, metalness: 0.3 });
     const bark = new THREE.MeshStandardMaterial({ color: '#2b241d', roughness: 0.95 });
     const willow = swaying(
-      new THREE.MeshStandardMaterial({ map: willowLeaves, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.75, color: '#d8e0b8' }),
+      new THREE.MeshStandardMaterial({ map: willowLeaves, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.75, color: '#c4cba8' }),
       'willow',
     );
+    const roses = new THREE.MeshStandardMaterial({ map: rosesMap, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8 });
     scene.updateMatrixWorld(true);
     scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -86,25 +87,26 @@ function Built({ assets }: { assets: GardenAssets }) {
       if (role === 'planks' || role === 'paint' || role === 'ground') {
         m.material = new THREE.MeshBasicMaterial({
           map: role === 'ground' ? ground : planks,
-          color: role === 'paint' ? new THREE.Color().setRGB(0.95, 1.55, 0.85) : role === 'ground' ? '#ffffff' : new THREE.Color().setRGB(1.75, 1.6, 1.4),
+          color: role === 'paint' ? new THREE.Color().setRGB(1.15, 1.6, 1.05) : role === 'ground' ? '#ffffff' : new THREE.Color().setRGB(1.05, 0.98, 0.88),
           lightMap,
           lightMapIntensity: gain,
         });
         baked.push(m);
       } else {
-        m.material = role === 'willow' ? willow : role === 'iron' ? iron : bark;
+        m.material = role === 'willow' ? willow : role === 'iron' ? iron : role === 'roses' ? roses : bark;
         live.push(m);
       }
     });
     return { baked, live, asset, willow, bark };
-  }, [scene, lightMap, meta, willowLeaves]);
+  }, [scene, lightMap, meta, willowLeaves, rosesMap]);
 
   // Far willows round the pond: copies of the third willow.
   const far = useMemo(() => {
-    const src = parts.live.filter((m) => m.name.endsWith('2'));
     const g = new THREE.Group();
-    const foot = GARDEN.willows[2].at;
-    for (const [x, z, s, yaw] of meta.farWillows) {
+    meta.farWillows.forEach(([x, z, s, yaw], k) => {
+      const v = k % 3;
+      const src = parts.live.filter((m) => m.userData.mat !== 'iron' && m.userData.mat !== 'roses' && m.name.endsWith(String(v)));
+      const foot = GARDEN.willows[v].at;
       const holder = new THREE.Group();
       holder.position.set(x, 0, z);
       holder.rotation.y = yaw;
@@ -118,7 +120,7 @@ function Built({ assets }: { assets: GardenAssets }) {
         holder.add(c);
       }
       g.add(holder);
-    }
+    });
     return g;
   }, [parts, meta]);
 
@@ -163,12 +165,20 @@ function Lilies({ assets, pads }: { assets: GardenAssets; pads: Map<string, THRE
   const group = useMemo(() => {
     const g = new THREE.Group();
     const y = GARDEN.waterY + 0.006;
-    const padMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, side: THREE.DoubleSide });
+    const padMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide });
     for (let v = 0; v < 3; v++) {
       const src = pads.get(`pad${v}`);
       if (!src) continue;
       const list = meta.lilies.filter((l) => l[4] === v).map(([x, z, s, yaw]) => at(x, y, z, yaw, s));
-      g.add(instanced(src.geometry, padMat, list));
+      const padMesh = instanced(src.geometry, padMat, list);
+      // Young pads fresher, old ones bronzed at the rim: a little hue and value per pad.
+      const tint = new THREE.Color();
+      list.forEach((_, i) => {
+        const h = Math.sin(i * 12.9898 + v * 78.233) * 43758.5453;
+        const f = h - Math.floor(h);
+        padMesh.setColorAt(i, tint.setRGB(0.85 + 0.35 * f, 0.9 + 0.2 * (1 - f), 0.8 + 0.15 * f));
+      });
+      g.add(padMesh);
     }
     const flower = pads.get('flower');
     if (flower) {

@@ -54,8 +54,8 @@ BED = -1.1  # pond bed under the boards, where the piles stand
 SUN_ELEV = math.radians(26)
 SUN_AZ = math.radians(128)  # measured from north (-z) toward east (+x)
 SUN_DIR = (math.sin(SUN_AZ) * math.cos(SUN_ELEV), math.sin(SUN_ELEV), -math.cos(SUN_AZ) * math.cos(SUN_ELEV))
-SUN_STRENGTH = 3.2
-SKY_STRENGTH = 0.1
+SUN_STRENGTH = 2.6
+SKY_STRENGTH = 0.17
 
 
 def B(x, y, z):
@@ -125,7 +125,7 @@ class Builder:
         self.bm = bmesh.new()
         self.uv = self.bm.loops.layers.uv.new("UVMap")
 
-    def box(self, m, sx, sy, sz, uv_scale=0.5, uv_off=(0.0, 0.0)):
+    def box(self, m, sx, sy, sz, uv_scale=0.35, uv_off=(0.0, 0.0)):
         """A box of size (sx, sy, sz) in its own frame (length along x), placed by matrix m.
         UVs follow its own frame, so wood grain runs along the length."""
         hx, hy, hz = sx / 2, sy / 2, sz / 2
@@ -377,9 +377,9 @@ def willow_texture():
     y = 6.0
     side = 1
     while y < h - 30:
-        length = r.uniform(42, 70)
-        half = r.uniform(4.0, 6.5)
-        ang = math.radians(r.uniform(18, 34)) * side
+        length = r.uniform(30, 78)
+        half = r.uniform(3.0, 6.8)
+        ang = math.radians(r.uniform(10, 42)) * side
         # Leaf axis: from the stem, down and out.
         cx = w / 2 + math.sin(ang) * length / 2
         cy = y + math.cos(ang) * length / 2
@@ -390,13 +390,14 @@ def willow_texture():
         width = half * np.sqrt(np.clip(1 - t * t, 0, 1)) * (1 - 0.25 * t)
         mask = (np.abs(v) < width) & (np.abs(u) < length / 2)
         g = r.uniform(0, 1)
-        col = np.array([0.30 + 0.16 * g, 0.42 + 0.14 * g, 0.12 + 0.06 * g])
+        # Grey-green above, silvery beneath: willow leaves turn both faces to the light.
+        col = np.array([0.30 + 0.12 * g, 0.38 + 0.10 * g, 0.20 + 0.10 * g]) if r.random() > 0.25 else np.array([0.52, 0.56, 0.44])
         # Lighter along the midrib, darker toward the margin.
         shade = (0.82 + 0.18 * (1 - np.abs(v) / (width + 1e-3)))[..., None]
         img[..., 0:3] = np.where(mask[..., None], col * shade, img[..., 0:3])
         img[..., 3] = np.where(mask, 1.0, img[..., 3])
-        y += r.uniform(9, 15)
-        side = -side
+        y += r.uniform(5, 13)
+        side = -side if r.random() > 0.2 else side
     img = img[::-1]  # Blender images start at the bottom row
     im = bpy.data.images.new("willow-leaves", w, h, alpha=True)
     im.pixels[:] = img.ravel()
@@ -564,6 +565,75 @@ def garden_arch():
 
 
 garden_arch()
+
+
+def rose_texture():
+    """A spray of rose leaves with a few pale pink blooms, 512 x 512, alpha cut out."""
+    s = 512
+    img = np.zeros((s, s, 4), np.float32)
+    yy, xx = np.mgrid[0:s, 0:s].astype(np.float32)
+    r = random.Random(11)
+    for _ in range(120):
+        cx, cy = r.uniform(40, s - 40), r.uniform(40, s - 40)
+        if math.hypot(cx - s / 2, cy - s / 2) > s * 0.45:
+            continue
+        ln, wd, ang = r.uniform(20, 34), r.uniform(10, 16), r.uniform(0, math.pi)
+        ca, sa = math.cos(ang), math.sin(ang)
+        u = (xx - cx) * ca + (yy - cy) * sa
+        v = -(xx - cx) * sa + (yy - cy) * ca
+        t = np.clip(u / ln, -1, 1)
+        m = (np.abs(v) < wd * np.sqrt(np.clip(1 - t * t, 0, 1))) & (np.abs(u) < ln)
+        g = r.uniform(0, 1)
+        img[m, :3] = [0.13 + 0.08 * g, 0.24 + 0.1 * g, 0.09 + 0.04 * g]
+        img[m, 3] = 1
+    for _ in range(9):
+        cx, cy, rad = r.uniform(90, s - 90), r.uniform(90, s - 90), r.uniform(18, 30)
+        d = np.hypot(xx - cx, yy - cy)
+        petals = rad * (0.82 + 0.18 * np.cos(5 * np.arctan2(yy - cy, xx - cx) + r.uniform(0, 6)))
+        m = d < petals
+        shade = np.clip(0.75 + 0.25 * (d / rad), 0, 1)[m]
+        img[m, 0] = 0.95 * shade
+        img[m, 1] = 0.70 * shade
+        img[m, 2] = 0.72 * shade
+        img[m, 3] = 1
+    img = img[::-1]
+    im = bpy.data.images.new("roses", s, s, alpha=True)
+    im.pixels[:] = img.ravel()
+    im.filepath_raw = os.path.abspath(os.path.join(OUT, "roses.png"))
+    im.file_format = "PNG"
+    im.save()
+
+
+def rose_cards():
+    """Cards of rose leaves crowding the arch's hoops and top, every way round."""
+    rose_texture()
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    half, rise = 1.5, 2.55
+    spots = []
+    for a in np.linspace(0.0, math.pi, 22):
+        spots.append((-half * math.cos(float(a)), rise + half * 0.62 * math.sin(float(a))))
+    for y in np.linspace(0.5, 2.5, 7):
+        spots += [(-half, float(y)), (half, float(y))]
+    for x, y in spots:
+        for _ in range(3):
+            c = B(x + rng.uniform(-0.12, 0.12), y + rng.uniform(-0.12, 0.12), rng.uniform(-0.62, -0.02))
+            size = rng.uniform(0.35, 0.6)
+            rot = Matrix.Rotation(rng.uniform(0, math.pi), 3, "Z") @ Matrix.Rotation(rng.uniform(-0.6, 0.6), 3, "X")
+            corners = [rot @ Vector((dx * size, 0, dz * size)) for dx, dz in ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5))]
+            f = bm.faces.new([bm.verts.new(c + k) for k in corners])
+            for loop, (u, v) in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+                loop[uv].uv = (u, v)
+    me = bpy.data.meshes.new("live:roses")
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new("live:roses", me)
+    LIVE.objects.link(obj)
+    obj["mat"] = "roses"
+    obj.data.materials.append(WILLOW_MAT)
+
+
+rose_cards()
 for i, spec in enumerate(SPEC["willows"]):
     t, s = willow(i, spec)
     t.data.materials.append(BARK_MAT)
@@ -685,6 +755,18 @@ def reed_clump():
                     c = (0.16 + 0.12 * g + 0.15 * tt * tt, 0.27 + 0.1 * g + 0.05 * tt, 0.09 + 0.02 * g, 1)
                     loop[col] = c
             prev = (v0, v1, t)
+        # Now and then a flag iris: a yellow or violet bloom on a stalk among the blades.
+        if b % 7 == 0:
+            top = root + Vector((0, 0, h * 0.95)) + lean * h * 0.6
+            hue = (0.92, 0.78, 0.18) if b % 14 == 0 else (0.42, 0.33, 0.68)
+            for k in range(3):
+                a2 = a + k * 2.094
+                d = Vector((math.cos(a2), math.sin(a2), 0))
+                vs = [bm.verts.new(top), bm.verts.new(top + d * 0.06 + Vector((0, 0, 0.05)) + Vector((-d.y, d.x, 0)) * 0.025),
+                      bm.verts.new(top + d * 0.09 - Vector((0, 0, 0.03))), bm.verts.new(top + d * 0.06 + Vector((0, 0, 0.05)) - Vector((-d.y, d.x, 0)) * 0.025)]
+                f = bm.faces.new(vs)
+                for loop in f.loops:
+                    loop[col] = (*hue, 1)
     me = bpy.data.meshes.new("asset:reeds")
     bm.to_mesh(me)
     bm.free()
@@ -714,7 +796,7 @@ for cx, cz, cr in colonies:
         x, z = cx + math.cos(a) * rr, cz + math.sin(a) * rr
         if z > 1.5 or on_boards(x, z, 0.35) or bank_dist(x, z) > -0.3:
             continue
-        s = rng.uniform(0.13, 0.32)
+        s = rng.uniform(0.09, 0.36) * (1.0 if rng.random() > 0.2 else 0.6)
         meta["lilies"].append([round(x, 3), round(z, 3), round(s, 3), round(rng.uniform(0, 6.283), 3), rng.randrange(3)])
         if rng.random() < 0.06:
             meta["flowers"].append([round(x + rng.uniform(-0.1, 0.1), 3), round(z + rng.uniform(-0.1, 0.1), 3), round(rng.uniform(0.85, 1.25), 3), round(rng.uniform(0, 6.283), 3)])
@@ -725,13 +807,11 @@ for key, poly in BANKS.items():
     for i in range(n):
         (x0, z0), (x1, z1) = poly[i], poly[(i + 1) % n]
         length = math.hypot(x1 - x0, z1 - z0)
-        for k in range(int(length / 0.7)):
+        for k in range(int(length / 0.32)):
             t = rng.random()
             x = x0 + (x1 - x0) * t + rng.uniform(-0.3, 0.3)
             z = z0 + (z1 - z0) * t + rng.uniform(-0.3, 0.3)
             if on_boards(x, z, 0.45) or inside(OUTLINE, x, z) or signed_dist(OUTLINE, x, z) > -0.4:
-                continue
-            if rng.random() < 0.3:
                 continue
             meta["reeds"].append([round(x, 3), round(z, 3), round(rng.uniform(0.7, 1.25), 3), round(rng.uniform(0, 6.283), 3)])
 
@@ -870,7 +950,7 @@ scene.world = world
 
 sun_data = bpy.data.lights.new("sun", "SUN")
 sun_data.energy = SUN_STRENGTH
-sun_data.angle = math.radians(1.2)
+sun_data.angle = math.radians(7)  # morning haze: soft-edged shade
 sun_data.color = (1.0, 0.9, 0.76)
 sun = bpy.data.objects.new("sun", sun_data)
 scene.collection.objects.link(sun)
