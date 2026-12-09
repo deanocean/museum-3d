@@ -50,25 +50,26 @@ const shader = {
     varying vec3 vWorld;
     #include <fog_pars_fragment>
     void main() {
-      vec2 p = vWorld.xz * 0.22;
+      vec2 p = vWorld.xz * 0.07;
       float r1 = texture2D(tRipples, p + vec2(uTime * 0.008, uTime * 0.005)).r;
       float r2 = texture2D(tRipples, p * 1.9 - vec2(uTime * 0.006, uTime * 0.009)).r;
       vec2 n = (vec2(r1, r2) - 0.5);
       vec3 view = normalize(cameraPosition - vWorld);
       float grazing = 1.0 - clamp(view.y, 0.0, 1.0);
       vec4 uv = vUv;
-      uv.xy += n * 0.035 * uv.w * (0.4 + grazing);
+      uv.xy += n * 0.012 * uv.w * (0.3 + grazing);
       vec3 refl = texture2DProj(tDiffuse, uv).rgb;
       // Schlick, with water's 0.02 at normal incidence, softened: a pond is never a perfect mirror.
-      float f = 0.32 + 0.6 * pow(grazing, 3.0);
-      vec3 col = mix(deep * (0.85 + 0.3 * r1), refl * color, f);
+      float f = 0.58 + 0.38 * pow(grazing, 2.0);
+      // The pond's own green-brown runs through the mirror: never a perfect silver.
+      vec3 col = mix(deep * (0.9 + 0.2 * r1), refl * mix(vec3(1.0), vec3(0.72, 0.86, 0.66), 0.55), f);
       // Sun glitter where the breeze tilts the water toward it.
       vec2 q = vWorld.xz * 2.7;
       float g1 = texture2D(tRipples, q + vec2(uTime * 0.05, -uTime * 0.03)).r + texture2D(tRipples, q.yx * 1.31 - vec2(uTime * 0.04, 0.0)).r - 1.0;
       float g2 = texture2D(tRipples, q.yx * 0.93 - vec2(uTime * 0.03, uTime * 0.045)).r + texture2D(tRipples, q * 1.17 + vec2(0.0, uTime * 0.05)).r - 1.0;
       vec3 nrm = normalize(vec3(g1 * 0.25, 1.0, g2 * 0.25));
       vec3 h = normalize(uSunDir + view);
-      col += uSunColor * pow(max(dot(nrm, h), 0.0), 900.0) * 0.9;
+      col += uSunColor * pow(max(dot(nrm, h), 0.0), 1400.0) * 0.25;
       gl_FragColor = vec4(col, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -89,6 +90,12 @@ export function GardenWater() {
     const m = r.material as THREE.ShaderMaterial;
     m.fog = true;
     m.uniforms.tRipples.value = waterRipples();
+    // The reflection camera copies the viewer's layers; keep it to layer 0 so small plants are not mirrored.
+    const render = r.onBeforeRender.bind(r);
+    r.onBeforeRender = (...args: Parameters<THREE.Object3D['onBeforeRender']>) => {
+      r.getReflectionCamera(args[2]).layers.set(0);
+      render(...args);
+    };
     return r;
   }, []);
   useEffect(() => () => water.dispose(), [water]);

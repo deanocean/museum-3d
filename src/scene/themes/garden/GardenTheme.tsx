@@ -1,4 +1,4 @@
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GARDEN } from '../../../content/rooms/garden';
@@ -27,6 +27,10 @@ export function GardenTheme({ room }: ThemeProps) {
     };
   }, []);
 
+  const camera = useThree((s) => s.camera);
+  useEffect(() => {
+    camera.layers.enable(UNMIRRORED_LAYER);
+  }, [camera]);
   const sun = useRef<THREE.DirectionalLight>(null);
   const target = useMemo(() => new THREE.Object3D(), []);
   useFrame((_, delta) => {
@@ -91,7 +95,7 @@ function Built({ assets }: { assets: GardenAssets }) {
         m.material = new THREE.MeshBasicMaterial({
           map: role === 'ground' ? ground : role === 'paint' ? null : planks,
           vertexColors: role === 'ground',
-          color: role === 'paint' ? new THREE.Color('#7d9a78').multiplyScalar(1.2) : role === 'ground' ? new THREE.Color().setRGB(1.6, 1.6, 1.6) : new THREE.Color().setRGB(1.05, 0.98, 0.88),
+          color: role === 'paint' ? new THREE.Color('#6f8c5e').multiplyScalar(1.15) : role === 'ground' ? new THREE.Color().setRGB(1.6, 1.6, 1.6) : new THREE.Color().setRGB(0.82, 0.8, 0.74),
           lightMap,
           lightMapIntensity: gain,
         });
@@ -158,6 +162,9 @@ function calmGround(m: THREE.Material) {
   };
   m.customProgramCacheKey = () => 'garden-ground';
 }
+
+/** Drawn by the visitor's camera but not by the pond's reflection camera. */
+export const UNMIRRORED_LAYER = 9;
 
 /** The lightmap is the only light on baked surfaces: this is its exposure against the live sun. */
 const BAKE_GAIN = 1.55;
@@ -231,7 +238,10 @@ function Plants({ id, spots }: { id: string; spots: readonly (readonly number[])
         for (const p of parts) {
           const mat = (p.material as THREE.MeshStandardMaterial).clone();
           mat.side = THREE.DoubleSide;
-          g.add(instanced(p.geometry, mat, matrices));
+          const mesh = instanced(p.geometry, mat, matrices);
+          // Small plants are left out of the pond's mirror: too many triangles for too little.
+          mesh.layers.set(UNMIRRORED_LAYER);
+          g.add(mesh);
         }
         setGroup(g);
       },

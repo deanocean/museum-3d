@@ -784,14 +784,14 @@ def reed_clump():
                     loop[col] = c
             prev = (v0, v1, t)
         # Now and then a flag iris: a yellow or violet bloom on a stalk among the blades.
-        if b % 11 == 0:
+        if b % 17 == 0:
             top = root + Vector((0, 0, h * 0.95)) + lean * h * 0.6
             hue = (0.74, 0.66, 0.34) if b % 22 == 0 else (0.45, 0.40, 0.58)
             for k in range(3):
                 a2 = a + k * 2.094
                 d = Vector((math.cos(a2), math.sin(a2), 0))
-                vs = [bm.verts.new(top), bm.verts.new(top + d * 0.06 + Vector((0, 0, 0.05)) + Vector((-d.y, d.x, 0)) * 0.025),
-                      bm.verts.new(top + d * 0.09 - Vector((0, 0, 0.03))), bm.verts.new(top + d * 0.06 + Vector((0, 0, 0.05)) - Vector((-d.y, d.x, 0)) * 0.025)]
+                vs = [bm.verts.new(top), bm.verts.new(top + d * 0.045 + Vector((0, 0, 0.035)) + Vector((-d.y, d.x, 0)) * 0.018),
+                      bm.verts.new(top + d * 0.065 - Vector((0, 0, 0.03))), bm.verts.new(top + d * 0.045 + Vector((0, 0, 0.035)) - Vector((-d.y, d.x, 0)) * 0.018)]
                 f = bm.faces.new(vs)
                 for loop in f.loops:
                     loop[col] = (*hue, 1)
@@ -935,15 +935,15 @@ def near_willow(x, z, r=3.0):
     return any(math.hypot(x - w["at"][0], z - w["at"][1]) < r for w in SPEC["willows"])
 
 
-scatter("grass_medium_01", 230, lambda x, z: 0.1 < bank_dist(x, z) and off_path(x, z, 0.3))
-scatter("grass_medium_02", 200, lambda x, z: 0.2 < bank_dist(x, z) and off_path(x, z, 0.3))
+scatter("grass_medium_01", 30, lambda x, z: 0.1 < bank_dist(x, z) and off_path(x, z, 0.3))
+scatter("grass_medium_02", 140, lambda x, z: 0.2 < bank_dist(x, z) and off_path(x, z, 0.3))
 scatter("fern_02", 16, lambda x, z: 0.8 < bank_dist(x, z) and off_path(x, z, 0.8) and near_willow(x, z, 2.6), (0.6, 0.9))
 scatter("shrub_02", 7, lambda x, z: 2.0 < bank_dist(x, z) and off_path(x, z, 1.5), (0.35, 0.55))
 scatter("shrub_03", 18, lambda x, z: 0.6 < bank_dist(x, z) and off_path(x, z, 0.6), (0.9, 1.3))
-scatter("shrub_04", 18, lambda x, z: 0.4 < bank_dist(x, z) and off_path(x, z, 0.5), (0.9, 1.3))
-scatter("periwinkle_plant", 40, lambda x, z: 0.3 < bank_dist(x, z) and off_path(x, z, 0.35), (1.0, 1.5))
-scatter("nettle_plant", 22, lambda x, z: 0.0 < bank_dist(x, z) < 1.0 and off_path(x, z, 0.5), (0.9, 1.3))
-scatter("rock_moss_set_02", 3, lambda x, z: 0.0 < bank_dist(x, z) < 0.6 and off_path(x, z, 0.4) and abs(z - (BR["zN"] + BR["zS"]) / 2) < 3, (0.25, 0.35))
+scatter("shrub_04", 10, lambda x, z: 0.4 < bank_dist(x, z) and off_path(x, z, 0.5), (0.9, 1.3))
+scatter("periwinkle_plant", 14, lambda x, z: 0.3 < bank_dist(x, z) and off_path(x, z, 0.35), (1.0, 1.5))
+scatter("nettle_plant", 12, lambda x, z: 0.0 < bank_dist(x, z) < 1.0 and off_path(x, z, 0.5), (0.9, 1.3))
+scatter("rock_moss_set_02", 0, lambda x, z: 0.0 < bank_dist(x, z) < 0.6 and off_path(x, z, 0.4) and abs(z - (BR["zN"] + BR["zS"]) / 2) < 3, (0.25, 0.35))
 # Trees round the far shore of the pond, lost in the morning haze.
 # ---- the pond's far shore: a ring of rising bank closing the garden in -----------------------
 P = SPEC["pond"]
@@ -959,7 +959,7 @@ def shore_y(x, z):
     e = pond_e(x, z)
     if e < 1:
         return -0.06 - min(1.0, (1 - e) * 9) * 0.9
-    return -0.04 + min(1.0, (e - 1) * 3.5) * (0.5 + 0.7 * (noise.noise(Vector((x * 0.1, z * 0.1, 2.0))) + 0.5))
+    return -0.04 + min(1.0, (e - 1) * 2.5) * (1.2 + 1.4 * (noise.noise(Vector((x * 0.1, z * 0.1, 2.0))) + 0.5))
 
 
 def shore_mesh(step=0.7):
@@ -1022,9 +1022,9 @@ def ring_spots(count, e0, e1, behind_door_clear=True):
 
 # Willows all round the shore, near ones big, the next row back lost in the haze.
 willow_ring = []
-for x, z in ring_spots(16, 1.06, 1.3):
+for x, z in ring_spots(22, 1.06, 1.35):
     willow_ring.append([round(x, 2), round(z, 2), round(rng.uniform(0.85, 1.25), 3), round(rng.uniform(0, 6.283), 3)])
-for x, z in ring_spots(16, 1.45, 1.95):
+for x, z in ring_spots(26, 1.4, 2.0):
     willow_ring.append([round(x, 2), round(z, 2), round(rng.uniform(1.0, 1.5), 3), round(rng.uniform(0, 6.283), 3)])
 meta["farWillows"] = willow_ring
 
@@ -1036,12 +1036,12 @@ def add_shore(model, count, e0, e1, scale):
         )
 
 
-add_shore("shrub_02", 26, 1.08, 1.6, (0.5, 0.9))
-add_shore("shrub_03", 60, 1.04, 1.4, (1.2, 1.8))
-add_shore("shrub_04", 60, 1.04, 1.4, (1.2, 1.8))
-add_shore("grass_medium_02", 120, 1.02, 1.3, (1.0, 1.4))
-add_shore("nettle_plant", 40, 1.02, 1.15, (1.0, 1.4))
-meta["bamboo"] = [[round(x, 2), round(shore_y(x, z), 2), round(z, 2), round(rng.uniform(0, 6.283), 3), round(rng.uniform(0.8, 1.2), 3)] for x, z in ring_spots(18, 1.08, 1.5)]
+add_shore("shrub_02", 18, 1.1, 1.7, (0.7, 1.1))
+add_shore("shrub_03", 46, 1.04, 1.4, (1.2, 1.8))
+add_shore("shrub_04", 14, 1.04, 1.4, (1.2, 1.8))
+add_shore("grass_medium_02", 40, 1.02, 1.3, (1.0, 1.4))
+add_shore("nettle_plant", 12, 1.02, 1.15, (1.0, 1.4))
+meta["bamboo"] = [[round(x, 2), round(shore_y(x, z), 2), round(z, 2), round(rng.uniform(0, 6.283), 3), round(rng.uniform(1.0, 1.5), 3)] for x, z in ring_spots(40, 1.12, 1.6)]
 for x, z in ring_spots(70, 1.0, 1.06):
     meta["reeds"].append([round(x, 3), round(z, 3), round(rng.uniform(0.8, 1.3), 3), round(rng.uniform(0, 6.283), 3)])
 
