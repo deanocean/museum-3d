@@ -300,6 +300,11 @@
       "res": "1k",
       "source": "https://polyhaven.com/a/rock_moss_set_02",
       "licence": "CC0"
+    },
+    "folding_wooden_stool": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/folding_wooden_stool",
+      "licence": "CC0"
     }
   }
 }
