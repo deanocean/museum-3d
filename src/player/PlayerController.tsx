@@ -5,7 +5,7 @@ import { ambience } from '../audio/ambience';
 import { THEMES } from '../scene/themes';
 import { useMuseum } from '../state/store';
 import { SPAWN } from '../world/layout';
-import { toWorld } from '../lib/geometry';
+import { pointInPolygon, toLocal, toWorld } from '../lib/geometry';
 import { roomAt, WORLD, type PlacedPainting } from '../world/world';
 import { resolveCollisions } from './collision';
 import { focusView } from './focusPose';
@@ -28,6 +28,23 @@ export const playerRig: {
   pose?: () => [number, number, number, number];
 } = {};
 
+/** Height of the ground under a point (world): a room's raised or sunken levels, else the floor. */
+function groundAt(p: [number, number], room: ReturnType<typeof roomAt>): number {
+  const levels = room?.def.levels;
+  if (!room || !levels) return 0;
+  const local = toLocal(p, room.placement);
+  for (const l of levels) {
+    if (!pointInPolygon(local, l.outline)) continue;
+    if (!l.ramp) return l.y;
+    const { from, to, y1 } = l.ramp;
+    const dx = to[0] - from[0];
+    const dz = to[1] - from[1];
+    const t = THREE.MathUtils.clamp(((local[0] - from[0]) * dx + (local[1] - from[1]) * dz) / (dx * dx + dz * dz), 0, 1);
+    return l.y + (y1 - l.y) * t;
+  }
+  return 0;
+}
+
 const paintingById = new Map(WORLD.paintings.map((p) => [p.painting.id, p]));
 
 /**
@@ -49,6 +66,8 @@ export function PlayerController() {
   const pos = useRef<[number, number]>([SPAWN.position[0], SPAWN.position[1]]);
   const yaw = useRef(SPAWN.yaw);
   const pitch = useRef(-0.04);
+  /** Height of the ground under the visitor, eased so a stair reads as steps taken, not a lift. */
+  const ground = useRef(0);
   const vel = useRef(new THREE.Vector2());
   const keys = useRef(new Set<string>());
   const lookMode = useRef<'lock' | 'drag'>('lock');
@@ -390,6 +409,9 @@ export function PlayerController() {
 
     // Footsteps and a very slight head bob.
     const room = roomAt(pos.current);
+    const groundTarget = groundAt(pos.current, room);
+    // A jump of more than a storey is a teleport: no easing.
+    ground.current = Math.abs(groundTarget - ground.current) > 1.5 ? groundTarget : ground.current + (groundTarget - ground.current) * Math.min(1, dt * 10);
     stride.current += moved;
     if (stride.current > STRIDE) {
       stride.current = 0;
@@ -403,7 +425,7 @@ export function PlayerController() {
     if (s.insideRoom !== !!room) useMuseum.setState({ insideRoom: !!room });
 
     // Walking camera pose.
-    const walkPos = camPos.current.set(pos.current[0], EYE_HEIGHT + bobY, pos.current[1]);
+    const walkPos = camPos.current.set(pos.current[0], EYE_HEIGHT + ground.current + bobY, pos.current[1]);
     const walkQuat = camQuat.current.setFromEuler(scratch.euler.set(pitch.current, yaw.current, 0, 'YXZ'));
 
     // Blend toward the focus view, so entering and leaving glide.

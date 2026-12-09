@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { useMuseum } from '../state/store';
 
 /**
- * P saves what is on screen as a PNG, without leaving walking mode (the
+ * P copies what is on screen to the clipboard as a PNG, without leaving walking mode (the
  * pointer stays locked, so the system's own screenshot is awkward). The
  * canvas is read straight after the frame is drawn, while its buffer still
  * holds the image.
@@ -22,17 +22,16 @@ export function ScreenshotKey() {
   useFrame(() => {
     if (!want.current) return;
     want.current = false;
-    gl.domElement.toBlob((blob) => {
-      if (!blob) return;
-      const d = new Date();
-      const pad = (n: number) => String(n).padStart(2, '0');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `museum-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-      useMuseum.setState({ shotAt: Date.now() });
-    }, 'image/png');
+    const blob = new Promise<Blob>((resolve, reject) => gl.domElement.toBlob((b) => (b ? resolve(b) : reject(new Error('empty'))), 'image/png'));
+    // To the clipboard (the page may not download files where it is hosted); a pending blob keeps the key press's
+    // permission to write it.
+    const write = navigator.clipboard?.write
+      ? navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+      : Promise.reject(new Error('no clipboard'));
+    write.then(
+      () => useMuseum.setState({ shotAt: Date.now(), shotOk: true }),
+      () => useMuseum.setState({ shotAt: Date.now(), shotOk: false }),
+    );
   }, 2);
   return null;
 }

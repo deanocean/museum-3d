@@ -125,6 +125,19 @@ export interface RoomDef {
    * courtyard behind a picture frame): walkable, counted as inside the room.
    */
   annexes?: readonly Annex[];
+  /**
+   * Walkable ground that is not at floor level, local coordinates: the
+   * first area that holds a point sets its height (a flat `y`, or with
+   * `ramp` a slope from `y` at `from` to `y1` at `to`, for a stair).
+   * Everywhere else the ground is the floor, 0.
+   */
+  levels?: readonly GroundLevel[];
+}
+
+export interface GroundLevel {
+  outline: readonly Vec2[];
+  y: number;
+  ramp?: { from: Vec2; to: Vec2; y1: number };
 }
 
 export interface Annex {

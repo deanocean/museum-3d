@@ -9,7 +9,7 @@ import type { RoomDef, Vec2 } from '../types';
  *
  *  - west, the kitchen of Vermeer's *Milkmaid* (built);
  *  - north, de Hooch's courtyard (curtained for now);
- *  - east, Vermeer's *Little Street* (curtained for now).
+ *  - east, Vermeer's *Little Street*, down a stair onto the street (built).
  *
  * Each original hangs beside its frame at true size, and a brass footprint
  * in the floor marks where the painter stood.
@@ -48,6 +48,38 @@ export const COURTYARD = {
   crate: { x0: 0.95, x1: 1.85, z0: -1.9, z1: -1.2, height: 0.9 },
   bucket: { at: [1.05, 0.18] as Vec2 },
   bed: { x0: 1.4, x1: 1.9, z0: -0.7, z1: 0.85 },
+} as const;
+
+/**
+ * Vermeer's *Little Street* behind the east frame, room-local metres. Vermeer
+ * painted it from an upper window across the way, his eye about 4.7 m over
+ * the cobbles; so the hall stands that high over the street, and the frame
+ * opens onto a stone landing (a Dutch *bordes*) with a stair down along the
+ * house front. From the footprint the house opposite falls exactly where it
+ * lies in the painting (see the theme's `paintingToFacade`):
+ *  - the frame: 2.3 × 2.85 on wall 1 (x = 4, z 3.85…6.15), the eye 2.9 m back;
+ *  - the house fronts across the street at x 13.1, the cobbles at y −3.05.
+ */
+export const STREET = {
+  frame: { width: 2.3, height: 2.85 },
+  /** Outer face of the hall's east wall. */
+  houseX: 4.15,
+  eye: [1.1, 5] as Vec2,
+  facadeX: 13.1,
+  groundY: -3.05,
+  landing: { x1: 5.3, z0: 3.7, z1: 6.6 },
+  /** The stair runs down from the landing toward +z. */
+  stairEnd: 12,
+  /** How far along the street one may walk, and how close to the house fronts. */
+  walk: { z0: -4, z1: 15, x1: 12.55 },
+  /**
+   * A canal between the two rows of houses, as on Delft's streets: the stair
+   * comes down to a strip of quay, a footbridge crosses to the street. All of
+   * it lies under the frame's lower edge, out of the picture.
+   */
+  canal: { x0: 5.3, x1: 8.7, water: -0.5 },
+  quay: { z1: 15 },
+  bridge: { z0: 13.2, z1: 15 },
 } as const;
 
 export const KITCHEN_DOOR = { z0: 4.0, z1: 5.8, height: 2.0 } as const;
@@ -125,7 +157,7 @@ export const figurative: RoomDef = {
   paintings: [
     { paintingId: 'milkmaid', wall: 3, offset: 0.75, centerHeight: 1.5, featured: true },
     { paintingId: 'delft-courtyard', wall: 0, offset: 2.75, centerHeight: 1.55 },
-    { paintingId: 'little-street', wall: 1, offset: 1.85, centerHeight: 1.55 },
+    { paintingId: 'little-street', wall: 1, offset: 2.55, centerHeight: 1.55 },
   ],
   annexes: [
     {
@@ -149,6 +181,37 @@ export const figurative: RoomDef = {
         [1.4, 1],
       ],
     },
+    {
+      // Through the east frame: the landing, the stair down along the house front to the quay, the bridge, the street.
+      opening: { wall: 1, offset: 0, width: STREET.frame.width },
+      outline: [
+        [4, 5 - STREET.frame.width / 2],
+        [STREET.houseX, 5 - STREET.frame.width / 2],
+        [STREET.houseX, STREET.landing.z0],
+        [STREET.landing.x1, STREET.landing.z0],
+        // Down the stair's open side (a drop to the canal), round the quay, over the bridge.
+        [STREET.landing.x1, STREET.stairEnd],
+        [STREET.canal.x0 + 0.25, STREET.stairEnd],
+        [STREET.canal.x0 + 0.25, STREET.bridge.z0],
+        [STREET.canal.x1, STREET.bridge.z0],
+        // Along the canal's edge on the street side, and round the street.
+        [STREET.canal.x1, STREET.walk.z0],
+        [STREET.walk.x1, STREET.walk.z0],
+        [STREET.walk.x1, STREET.walk.z1],
+        [STREET.houseX, STREET.walk.z1],
+        [STREET.houseX, 5 + STREET.frame.width / 2],
+        [4, 5 + STREET.frame.width / 2],
+      ],
+    },
+  ],
+  levels: [
+    { outline: [[4, STREET.landing.z0], [STREET.landing.x1, STREET.landing.z0], [STREET.landing.x1, STREET.landing.z1], [4, STREET.landing.z1]], y: 0 },
+    {
+      outline: [[STREET.houseX, STREET.landing.z1], [STREET.landing.x1, STREET.landing.z1], [STREET.landing.x1, STREET.stairEnd], [STREET.houseX, STREET.stairEnd]],
+      y: 0,
+      ramp: { from: [4.7, STREET.landing.z1], to: [4.7, STREET.stairEnd], y1: STREET.groundY },
+    },
+    { outline: [[4, -6], [14, -6], [14, 17], [4, 17]], y: STREET.groundY },
   ],
   blocked: [
     // In the courtyard: the planted bed by the garden wall, and the bucket.

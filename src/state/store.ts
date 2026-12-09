@@ -18,6 +18,8 @@ interface MuseumState {
   prepareProgress: number;
   /** When the last screenshot was saved (ms), for a short notice; 0 for none. */
   shotAt: number;
+  /** Whether it reached the clipboard. */
+  shotOk: boolean;
   /** Pointer lock is active: walking mode. */
   walking: boolean;
   /** Painting in front of the visitor, close enough to show its label. */
@@ -40,6 +42,12 @@ interface MuseumState {
    */
   approachOf: string | null;
   atDoorOf: string | null;
+  /**
+   * The visitor is out of doors in an isolated gallery (the Delft street),
+   * where the rooms it usually keeps in view behind it (seesBack) would show
+   * over the rooftops: hide them.
+   */
+  outdoors: boolean;
   /** A soft fade to dark covering the moment the visible world changes. */
   veil: boolean;
   quality: Quality;
@@ -68,6 +76,7 @@ export const useMuseum = create<MuseumState>((set) => ({
   prepared: false,
   prepareProgress: 0,
   shotAt: 0,
+  shotOk: true,
   walking: false,
   nearbyPaintingId: null,
   focusedPaintingId: null,
@@ -76,6 +85,7 @@ export const useMuseum = create<MuseumState>((set) => ({
   isolatedShown: null,
   approachOf: null,
   atDoorOf: null,
+  outdoors: false,
   veil: false,
   quality: 'high',
   muted: false,

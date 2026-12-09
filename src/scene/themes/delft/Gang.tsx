@@ -366,17 +366,20 @@ export function FrontDoor({ o, oak, beam, iron }: { o: { offset: number; width: 
     [split + 0.67, h - stile],
   ];
   const pw = (w - 3 * stile) / 2;
+  // The leaf is a little larger than the opening and closes against the hall side of the wall, as a door on its
+  // rebate: no crack of light round it. Its hinge edge is `lap` beyond the opening.
+  const lap = 0.03;
   return (
-    <group ref={hinge} position={[o.offset + w / 2, o.bottom, 0.04]}>
-      <mesh position={[-w / 2, h / 2, 0]} material={oak} castShadow receiveShadow>
-        <boxGeometry args={[w - 0.01, h - 0.01, 0.06]} />
+    <group ref={hinge} position={[o.offset + w / 2 + lap, o.bottom, 0.04]}>
+      <mesh position={[-w / 2 - lap, (h + lap) / 2, 0]} material={oak} castShadow receiveShadow>
+        <boxGeometry args={[w + 2 * lap, h + lap, 0.06]} />
       </mesh>
       {rows.flatMap(([y0, y1]) =>
         [0, 1].flatMap((col) =>
           [1, -1].map((face) => (
             <mesh
               key={`${y0}-${col}-${face}`}
-              position={[-w + stile + pw / 2 + col * (pw + stile), (y0 + y1) / 2, face * 0.034]}
+              position={[-w - lap + stile + pw / 2 + col * (pw + stile), (y0 + y1) / 2, face * 0.034]}
               material={beam}
               castShadow
               receiveShadow
@@ -387,12 +390,12 @@ export function FrontDoor({ o, oak, beam, iron }: { o: { offset: number; width: 
         ),
       )}
       {/* The split between the leaves: a weathered ledge on the gang side. */}
-      <mesh position={[-w / 2, split, -0.045]} material={oak} castShadow>
+      <mesh position={[-w / 2 - lap, split, -0.045]} material={oak} castShadow>
         <boxGeometry args={[w - 0.02, 0.06, 0.05]} />
       </mesh>
       {/* Brass knob and keyhole plate, on the gang side and the hall side; iron hinges. */}
       {[-1, 1].map((face) => (
-        <group key={face} position={[-w + 0.13, split - 0.12, face * 0.045]}>
+        <group key={face} position={[-w - lap + 0.13, split - 0.12, face * 0.045]}>
           <mesh material={brass}>
             <sphereGeometry args={[0.032, 14, 10]} />
           </mesh>

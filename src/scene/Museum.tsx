@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import * as THREE from 'three';
 import { useMuseum } from '../state/store';
 import { PASSAGES } from '../world/layout';
 import { WORLD } from '../world/world';
@@ -69,7 +70,35 @@ function RoomVisibility({ roomId, alsoWith, joins, children }: { roomId: string 
         (roomId !== null && !!SEEN_BACK.get(s.isolatedShown)?.has(roomId)) ||
         (!!joins && joins.some((j) => SEEN_BACK.get(s.isolatedShown!)?.has(j))),
   );
-  return <group visible={visible}>{children}</group>;
+  // Out of doors in that room, what is only there to be seen back through the door would rise over the rooftops.
+  // Hide its meshes alone: its lights stay, so the light count (and with it every shader) does not change.
+  const seenBackOnly = useMuseum(
+    (s) =>
+      !isolated &&
+      s.isolatedShown !== null &&
+      s.isolatedShown !== roomId &&
+      !(alsoWith && s.isolatedShown === alsoWith) &&
+      ((roomId !== null && !!SEEN_BACK.get(s.isolatedShown)?.has(roomId)) || (!!joins && joins.some((j) => SEEN_BACK.get(s.isolatedShown!)?.has(j)))),
+  );
+  const outdoors = useMuseum((s) => s.outdoors);
+  const group = useRef<THREE.Group>(null);
+  useEffect(() => {
+    const g = group.current;
+    if (!g || !(seenBackOnly && outdoors)) return;
+    const hidden: THREE.Object3D[] = [];
+    g.traverse((o) => {
+      if (o.visible && ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite)) {
+        o.visible = false;
+        hidden.push(o);
+      }
+    });
+    return () => hidden.forEach((o) => (o.visible = true));
+  }, [seenBackOnly, outdoors]);
+  return (
+    <group ref={group} visible={visible}>
+      {children}
+    </group>
+  );
 }
 
 /** For each isolated room that looks back through its door (ThemeEntry.seesBack), the rooms its passages join it to. */
