@@ -736,6 +736,8 @@ def boards(part):
         x += bw
     for y in (0.3, h - 0.35):
         box(tg["paint"], M, (w / 2, y, 0.02), (w, 0.1, 0.03), jitter(0.1, 0.8))
+    # A dark backing, so the gaps between boards read as shadow, not light.
+    box(tg["paint"], M, (w / 2, h / 2, 0.04), (w, h, 0.01), (0.12, 0.1, 0.08))
 
 
 def voussoirs(part):
@@ -766,7 +768,7 @@ def wedge(M, cx, sp, r0, r1, a0, a1, depth, mat, col):
 
 def brick_col():
     k = rng.uniform(0.85, 1.08)
-    return (0.62 * k, 0.26 * k, 0.17 * k) if rng.random() > 0.2 else (0.5 * k, 0.2 * k, 0.14 * k)
+    return (0.52 * k, 0.2 * k, 0.13 * k) if rng.random() > 0.2 else (0.42 * k, 0.16 * k, 0.11 * k)
 
 
 def quoins(part):
