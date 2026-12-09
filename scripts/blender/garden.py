@@ -535,6 +535,35 @@ def willow_materials():
 
 
 BARK_MAT, WILLOW_MAT = willow_materials()
+
+
+def garden_arch():
+    """A green iron arch over the way in, after the arches of Monet's Grande Allee:
+    two hoops joined by bars, standing on the landing just inside the door."""
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    half, rise = 1.5, 2.55
+    for z in (-0.12, -0.52):
+        pts = [B(-half, -0.02, z), B(-half, rise, z)]
+        pts += [B(-half * math.cos(a), rise + half * 0.62 * math.sin(a), z) for a in np.linspace(0.12, math.pi - 0.12, 15)]
+        pts += [B(half, rise, z), B(half, -0.02, z)]
+        tube(bm, uv, pts, 0.032, 0.032, sides=6)
+    for a in np.linspace(0, math.pi, 7):
+        x, y = -half * math.cos(float(a)), rise + half * 0.62 * math.sin(float(a))
+        tube(bm, uv, [B(x, y, -0.12), B(x, y, -0.52)], 0.02, 0.02, sides=5)
+    for y in (0.6, 1.3, 2.0):
+        for x in (-half, half):
+            tube(bm, uv, [B(x, y, -0.12), B(x, y, -0.52)], 0.02, 0.02, sides=5)
+    me = bpy.data.meshes.new("live:arch")
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new("live:arch", me)
+    LIVE.objects.link(obj)
+    obj["mat"] = "iron"
+    obj.data.materials.append(BARK_MAT)
+
+
+garden_arch()
 for i, spec in enumerate(SPEC["willows"]):
     t, s = willow(i, spec)
     t.data.materials.append(BARK_MAT)

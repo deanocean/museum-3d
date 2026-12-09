@@ -48,7 +48,7 @@ export function GardenTheme({ room }: ThemeProps) {
       />
       <hemisphereLight args={[MORNING.skyFill, MORNING.groundFill, MORNING.fill]} />
       {def.doorways.map((door, i) => (
-        <LightDoor key={i} roomId={def.id} wall={room.walls[door.wall]} offset={door.offset} width={door.width} height={door.height} look={MORNING.veil} lineColor="#fff6e6" />
+        <LightDoor key={i} roomId={def.id} wall={room.walls[door.wall]} offset={door.offset} width={door.width} height={door.height} look={MORNING.veil} line={false} />
       ))}
     </group>
   );
@@ -63,7 +63,8 @@ function Built({ assets }: { assets: GardenAssets }) {
     const asset = new Map<string, THREE.Mesh>();
     const gain = meta.lightmap.range * Math.PI * BAKE_GAIN;
     const planks = tilingMap('weathered_planks');
-    const ground = tilingMap('forest_ground_04');
+    const ground = tilingMap('leafy_grass');
+    const iron = new THREE.MeshStandardMaterial({ color: '#3f6b45', roughness: 0.55, metalness: 0.3 });
     const bark = new THREE.MeshStandardMaterial({ color: '#2b241d', roughness: 0.95 });
     const willow = swaying(
       new THREE.MeshStandardMaterial({ map: willowLeaves, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.75, color: '#d8e0b8' }),
@@ -85,13 +86,13 @@ function Built({ assets }: { assets: GardenAssets }) {
       if (role === 'planks' || role === 'paint' || role === 'ground') {
         m.material = new THREE.MeshBasicMaterial({
           map: role === 'ground' ? ground : planks,
-          color: role === 'paint' ? '#a4d08c' : role === 'ground' ? '#d6d0b0' : '#e8dcc6',
+          color: role === 'paint' ? new THREE.Color().setRGB(0.95, 1.55, 0.85) : role === 'ground' ? '#ffffff' : new THREE.Color().setRGB(1.35, 1.25, 1.1),
           lightMap,
           lightMapIntensity: gain,
         });
         baked.push(m);
       } else {
-        m.material = role === 'willow' ? willow : bark;
+        m.material = role === 'willow' ? willow : role === 'iron' ? iron : bark;
         live.push(m);
       }
     });

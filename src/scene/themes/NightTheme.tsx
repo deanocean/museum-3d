@@ -144,7 +144,7 @@ function Sky({ swirlPaintingId }: { swirlPaintingId?: string }) {
  * of the frame darkens into the starred dark of the passage veil beyond, so
  * stepping through is one continuous fall into night.
  */
-export function LightDoor({ roomId, wall, offset, width, height, look, lineColor = '#ffe2b8' }: { roomId: string; wall: Wall; offset: number; width: number; height: number; look?: VeilLook; lineColor?: string }) {
+export function LightDoor({ roomId, wall, offset, width, height, look, lineColor = '#ffe2b8', line = true }: { roomId: string; wall: Wall; offset: number; width: number; height: number; look?: VeilLook; lineColor?: string; /** Draw the outline of light (off where the theme frames the door itself). */ line?: boolean }) {
   const materials = useMemo(
     () => ({
       line: new THREE.MeshBasicMaterial({ color: new THREE.Color(lineColor).multiplyScalar(1.4), toneMapped: false }),
@@ -200,15 +200,19 @@ export function LightDoor({ roomId, wall, offset, width, height, look, lineColor
       <mesh ref={pane} position={[0, height / 2, 0]} material={materials.dark} renderOrder={5}>
         <planeGeometry args={[width, height]} />
       </mesh>
-      <mesh position={[-width / 2, height / 2, 0]} material={materials.line}>
-        <boxGeometry args={[t, height, t]} />
-      </mesh>
-      <mesh position={[width / 2, height / 2, 0]} material={materials.line}>
-        <boxGeometry args={[t, height, t]} />
-      </mesh>
-      <mesh position={[0, height, 0]} material={materials.line}>
-        <boxGeometry args={[width + t, t, t]} />
-      </mesh>
+      {line && (
+        <>
+          <mesh position={[-width / 2, height / 2, 0]} material={materials.line}>
+            <boxGeometry args={[t, height, t]} />
+          </mesh>
+          <mesh position={[width / 2, height / 2, 0]} material={materials.line}>
+            <boxGeometry args={[t, height, t]} />
+          </mesh>
+          <mesh position={[0, height, 0]} material={materials.line}>
+            <boxGeometry args={[width + t, t, t]} />
+          </mesh>
+        </>
+      )}
     </group>
   );
 }
