@@ -165,13 +165,13 @@ def brick_color():
     """Vermeer's warm orange-red (sRGB, as the colour layer stores it), gently varied: a few fired darker, some paler."""
     r = rng.random()
     if r < 0.06:
-        base = (0.44, 0.20, 0.13)  # over-fired, dark
+        base = (0.52, 0.23, 0.13)  # over-fired, dark
     elif r < 0.2:
-        base = (0.74, 0.43, 0.29)  # pale salmon
+        base = (0.80, 0.45, 0.26)  # pale salmon
     elif r < 0.23:
         base = (0.42, 0.24, 0.20)  # purple-brown
     else:
-        base = (0.68, 0.34, 0.20)
+        base = (0.74, 0.35, 0.17)
     k = rng.uniform(0.92, 1.07)
     return (base[0] * k, base[1] * k * rng.uniform(0.95, 1.05), base[2] * k * rng.uniform(0.94, 1.06), 1.0)
 
@@ -284,7 +284,7 @@ skin.name = "lime-skin"
 skin_top = H["limeTop"] - 0.2
 skin.scale = (W + 0.4, skin_top - Y0 + 0.2, 1)
 skin.rotation_euler = (math.pi / 2, 0, 0)
-skin.location = ((Z0 + Z1) / 2, 0.0025, (Y0 - 0.2 + skin_top) / 2)
+skin.location = ((Z0 + Z1) / 2, 0.0012, (Y0 - 0.2 + skin_top) / 2)
 
 # ---- materials -------------------------------------------------------------------
 
@@ -413,7 +413,7 @@ bricks.data.materials.append(brick_mat)
 mortar_mat, nodes, links = node_mat("mortar")
 bsdf = nodes["Principled BSDF"]
 rgb = nodes.new("ShaderNodeRGB")
-rgb.outputs[0].default_value = (0.55, 0.50, 0.43, 1)
+rgb.outputs[0].default_value = (0.62, 0.57, 0.49, 1)
 facade_layers(nodes, links, rgb.outputs[0], bsdf, True)
 mortar.data.materials.append(mortar_mat)
 skin.data.materials.append(mortar_mat)

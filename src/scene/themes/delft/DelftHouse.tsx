@@ -106,10 +106,10 @@ function build(): DelftMaterials {
     const gilt = new THREE.MeshStandardMaterial({ color: '#c9a259', metalness: 0.9, roughness: 0.35 });
     const ebony = scannedMaterial('dark_wood', { uvTile: 1, color: '#2b2522', roughness: 0.42, normalScale: 0.5 }, { color: '#16120f' });
     return {
-      plaster: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#d6cbb5', useColorMap: false, normalScale: 0.8, aoIntensity: 0.4 }, { color: '#e9e1d0' }),
-      kitchenPlaster: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#cdbfa6', useColorMap: false, normalScale: 1.3, aoIntensity: 0.7, sizeScale: 0.8 }, { color: '#d9ccb2' }),
+      plaster: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#e2d5bb', useColorMap: false, normalScale: 0.8, aoIntensity: 0.4 }, { color: '#e9e1d0' }),
+      kitchenPlaster: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#d8c9ab', useColorMap: false, normalScale: 1.3, aoIntensity: 0.7, sizeScale: 0.8 }, { color: '#d9ccb2' }),
       oak: scannedMaterial('medieval_wood', { uvTile: 1, color: '#a07a52', roughness: 0.85, normalScale: 0.5 }, { color: '#6a4c32' }),
-      beam: scannedMaterial('medieval_wood', { uvTile: 1, color: '#6b5038', roughness: 0.9 }, { color: '#4a3626' }),
+      beam: scannedMaterial('medieval_wood', { uvTile: 1, color: '#8a6a4a', roughness: 0.9 }, { color: '#4a3626' }),
       ebony,
       gilt,
       ebonyRipple: (() => {
@@ -232,7 +232,7 @@ function House({ room }: ThemeProps) {
     const map = weatheredPlanks().clone();
     map.repeat.set(8 / 1.1, 8 / 2.4);
     map.needsUpdate = true;
-    return new THREE.MeshStandardMaterial({ map, color: '#c7ab8a', roughness: 0.9, side: THREE.DoubleSide });
+    return new THREE.MeshStandardMaterial({ map, color: '#dcc0a0', roughness: 0.9, side: THREE.DoubleSide });
   }, []);
 
   // The shared wall between hall and kitchen, seen from each side.
@@ -327,7 +327,7 @@ function House({ room }: ThemeProps) {
       </group>
       <Courtyard m={m} />
       <Street m={m} />
-      <Sunbeams windows={SUNLIT_WINDOWS} sunDir={SUN_DIR} density={0.065} />
+      <Sunbeams windows={SUNLIT_WINDOWS} sunDir={SUN_DIR} density={0.035} />
     </group>
   );
 }
@@ -353,7 +353,7 @@ function houseBakeSettings(room: ThemeProps['room']): BakeSettings {
 const BAKE_SKY = 12;
 const BAKE_SUN = 8;
 /** Brightness of the baked light on screen (retunes without a rebake). */
-const HOUSE_BAKE_GAIN = 1.1;
+const HOUSE_BAKE_GAIN = 1.3;
 
 /** Applies the house's bake, again as models arrive (each finds its own baked copy by its shape). */
 function useHouseBake(group: RefObject<THREE.Group | null>) {
