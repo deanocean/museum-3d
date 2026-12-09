@@ -64,6 +64,19 @@
     "licence": "Public domain",
     "fetchedAt": "2026-12-08"
   },
+  "luncheon-boating-party": {
+    "file": "paintings/luncheon-boating-party.jpg",
+    "fullFile": "paintings/luncheon-boating-party@full.jpg",
+    "width": 2048,
+    "height": 1517,
+    "originalWidth": 9025,
+    "originalHeight": 6684,
+    "trimmed": false,
+    "sha256": "05085aab5e2b0f14c662447b835cc96520c89920f74be3245a5258255e318db9",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Pierre-Auguste_Renoir_-_Luncheon_of_the_Boating_Party_-_Google_Art_Project.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-09"
+  },
   "milkmaid": {
     "file": "paintings/milkmaid.jpg",
     "fullFile": "paintings/milkmaid@full.jpg",
@@ -76,6 +89,19 @@
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Johannes_Vermeer_-_Het_melkmeisje_-_Google_Art_Project.jpg",
     "licence": "Public domain",
     "fetchedAt": "2026-12-08"
+  },
+  "oarsmen-chatou": {
+    "file": "paintings/oarsmen-chatou.jpg",
+    "fullFile": "paintings/oarsmen-chatou@full.jpg",
+    "width": 479,
+    "height": 390,
+    "originalWidth": 479,
+    "originalHeight": 390,
+    "trimmed": false,
+    "sha256": "e8bca47e7d5eb0deb1d2969419c72da7b3357556a789bd032ccbf3a5ad1f5860",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Renoir-Oarsmen_at_Chatou-1879.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-09"
   },
   "raft-of-medusa": {
     "file": "paintings/raft-of-medusa.jpg",
@@ -155,6 +181,19 @@
     "licence": "Public domain",
     "fetchedAt": "2026-12-08"
   },
+  "water-lilies-1906": {
+    "file": "paintings/water-lilies-1906.jpg",
+    "fullFile": "paintings/water-lilies-1906@full.jpg",
+    "width": 2048,
+    "height": 1968,
+    "originalWidth": 2342,
+    "originalHeight": 2250,
+    "trimmed": false,
+    "sha256": "1eddcf66ff92a28babf2b844744eafefa3d479856a64eb3272854281a9e66446",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Water_Lilies_-_1906,_Ryerson.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-09"
+  },
   "windmill-wijk": {
     "file": "paintings/windmill-wijk.jpg",
     "fullFile": "paintings/windmill-wijk@full.jpg",
@@ -167,5 +206,18 @@
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Jacob_Isaaksz._van_Ruisdael_014.jpg",
     "licence": "Public domain",
     "fetchedAt": "2026-12-08"
+  },
+  "woman-with-parasol": {
+    "file": "paintings/woman-with-parasol.jpg",
+    "fullFile": "paintings/woman-with-parasol@full.jpg",
+    "width": 1649,
+    "height": 2048,
+    "originalWidth": 6001,
+    "originalHeight": 7455,
+    "trimmed": false,
+    "sha256": "3b8df67e460a836648f6da86984307efe7bd7774c11384409df0cf7d57b11bae",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Woman_with_a_Parasol_-_Madame_Monet_and_Her_Son_-_Google_Art_Project.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-09"
   }
 }
