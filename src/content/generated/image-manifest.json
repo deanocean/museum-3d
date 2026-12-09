@@ -1,4 +1,17 @@
 {
+  "bridge-water-lilies": {
+    "file": "paintings/bridge-water-lilies.jpg",
+    "fullFile": "paintings/bridge-water-lilies@full.jpg",
+    "width": 1638,
+    "height": 2048,
+    "originalWidth": 4699,
+    "originalHeight": 5876,
+    "trimmed": false,
+    "sha256": "46011cb93352cb18c5c630fd1525239265f655110b261ee86b54de3290fc6b5d",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:The_Water-Lily_Pond_1899_Claude_Monet_Metropolitan.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-09"
+  },
   "cafe-terrace": {
     "file": "paintings/cafe-terrace.jpg",
     "fullFile": "paintings/cafe-terrace@full.jpg",
