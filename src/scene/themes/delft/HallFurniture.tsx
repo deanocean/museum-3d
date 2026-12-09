@@ -72,7 +72,7 @@ export function HallFurniture({ oak, brass }: { oak: THREE.Material; brass: THRE
 }
 
 /** A Spanish chair: square oak frame, leather seat and back with brass nails, brass knobs atop the posts. */
-function SpanishChair({ position, rotationY, oak, leather, brass }: { position: [number, number, number]; rotationY: number; oak: THREE.Material; leather: THREE.Material; brass: THREE.Material }) {
+export function SpanishChair({ position, rotationY, oak, leather, brass }: { position: [number, number, number]; rotationY: number; oak: THREE.Material; leather: THREE.Material; brass: THREE.Material }) {
   const w = 0.5;
   const d = 0.45;
   const seat = 0.46;

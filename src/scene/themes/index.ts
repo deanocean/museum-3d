@@ -100,7 +100,7 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     spot: { color: '#fff1dc', intensity: 4, distance: 3.2, belowCeiling: 0.2, fixture: false },
     label: 'light',
     // Daylight bouncing off white plaster and marble: warm, soft, from above.
-    environment: { zenith: '#f6eedd', horizon: '#e2d6bf', ground: '#7a6a52', intensity: 0.4 },
+    environment: { zenith: '#f6eedd', horizon: '#e2d6bf', ground: '#7a6a52', intensity: 0.17 },
     ambience: 'delft',
     footsteps: 'stone',
     isolated: true,

@@ -91,6 +91,15 @@ export function Kitchen({ room, materials: m }: { room: PlacedRoom; materials: D
         <meshStandardMaterial color="#2a2622" metalness={0.6} roughness={0.5} />
       </mesh>
       <Prop id="brass_pot_01" position={[-6.64, 1.98, 5.95]} rotation={[0, 0, -0.08]} />
+      {/* Above it, from a higher nail, the wicker basket. */}
+      <mesh position={[-6.785, 2.72, 6.05]} rotation-z={Math.PI / 2} castShadow>
+        <cylinderGeometry args={[0.004, 0.003, 0.05, 6]} />
+        <meshStandardMaterial color="#2a2622" metalness={0.6} roughness={0.5} />
+      </mesh>
+      <Prop id="wicker_basket_02" position={[-6.55, 2.2, 6.0]} rotation={[0, 0.3, -0.12]} scale={1.5} />
+      {/* On the north wall a brass pan hung by its handle, and an earthenware pot on the floor by the broom. */}
+      <Prop id="brass_pan_01" position={[-6.3, 1.45, 3.03]} rotation-x={-Math.PI / 2} />
+      <Prop id="ceramic_pot" position={[-6.42, 0, 3.7]} rotation-y={1.2} scale={0.5} />
       {/* Her stool, pushed back from the table as she stood up, and the broom in the corner. */}
       <Prop id="wooden_stool_02" position={[-5.85, 0, 6.05]} rotation-y={0.5} />
       <Prop id="wooden_broom" position={[-6.62, 0, 3.18]} rotation={[0.12, 0.6, -0.12]} />

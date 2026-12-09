@@ -956,3 +956,71 @@ export function vermeerSky(): THREE.CanvasTexture {
     }
   });
 }
+
+/**
+ * Age on limewashed plaster, as a colour map to multiply (white = clean):
+ * broad faint clouds of grime, darker toward the floor where hands, brooms
+ * and damp reach, a few patched repairs, and nail holes with rust tails.
+ * One repeat covers `PLASTER_STAIN_TILE` metres.
+ */
+export const PLASTER_STAIN_TILE = 3.2;
+export function plasterStains(strength = 1): THREE.CanvasTexture {
+  return canvasTexture(`plaster-stains-${strength}`, 1024, 1024, (ctx) => {
+    const random = rng(211);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 1024, 1024);
+    const blot = (x: number, y: number, r: number, color: string, a: number) => {
+      // Drawn at the three wrap offsets as well, so the repeat has no seam.
+      for (const dx of [-1024, 0, 1024])
+        for (const dy of [-1024, 0, 1024]) {
+          const g = ctx.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+          g.addColorStop(0, color.replace('A', String(a * strength)));
+          g.addColorStop(1, color.replace('A', '0'));
+          ctx.fillStyle = g;
+          ctx.fillRect(x + dx - r, y + dy - r, r * 2, r * 2);
+        }
+    };
+    // Broad, uneven grime and yellowing.
+    for (let i = 0; i < 60; i++) blot(random() * 1024, random() * 1024, 60 + random() * 220, random() < 0.5 ? 'rgba(120,100,70,A)' : 'rgba(150,130,95,A)', 0.04 + random() * 0.06);
+    // Brighter fresh limewash patches.
+    for (let i = 0; i < 10; i++) blot(random() * 1024, random() * 1024, 40 + random() * 90, 'rgba(255,252,240,A)', 0.25);
+    // Small chips and repairs: hard-edged, slightly greyer.
+    for (let i = 0; i < 5; i++) {
+      const x = random() * 1024;
+      const y = random() * 1024;
+      ctx.fillStyle = `rgba(140,128,108,${(0.03 + random() * 0.04) * strength})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 6 + random() * 26, 4 + random() * 14, random() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Nail holes, a few with a rust tail running down.
+    for (let i = 0; i < 9; i++) {
+      const x = random() * 1024;
+      const y = random() * 1024;
+      ctx.fillStyle = `rgba(50,40,30,${0.7 * strength})`;
+      ctx.beginPath();
+      ctx.arc(x, y, 1.6 + random() * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+      if (random() < 0.5) {
+        const g = ctx.createLinearGradient(x, y, x, y + 40);
+        g.addColorStop(0, `rgba(120,70,30,${0.25 * strength})`);
+        g.addColorStop(1, 'rgba(120,70,30,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x - 1.5, y, 3, 40);
+      }
+    }
+  });
+}
+
+/** Grime rising from the floor: a vertical strip (V = height), darker at the foot. Use with V in metres / 1. */
+export function footGrime(): THREE.CanvasTexture {
+  return canvasTexture('foot-grime', 4, 256, (ctx) => {
+    const g = ctx.createLinearGradient(0, 256, 0, 0);
+    g.addColorStop(0, 'rgb(205,192,170)');
+    g.addColorStop(0.18, 'rgb(236,228,214)');
+    g.addColorStop(0.45, 'rgb(255,255,255)');
+    g.addColorStop(1, 'rgb(255,255,255)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 4, 256);
+  });
+}

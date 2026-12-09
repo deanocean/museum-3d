@@ -15,7 +15,9 @@ import { Chandelier } from './Chandelier';
 import { Sunbeams, type WindowRect } from './Sunbeams';
 import { HallFurniture } from './HallFurniture';
 import { Decor } from './Decor';
-import { MARBLE_SQUARE, marbleChecker, marbleRoughness } from './textures';
+import { tiled } from './Courtyard';
+import { HallDetails } from './HallDetails';
+import { DELFT_TILE, delftTiles, MARBLE_SQUARE, marbleChecker, marbleRoughness, PLASTER_STAIN_TILE, plasterStains, weatheredPlanks } from './textures';
 
 /** Height of the front hall and of the kitchen, metres. */
 export const HALL_HEIGHT = 4.2;
@@ -70,6 +72,10 @@ export interface DelftMaterials {
 function useDelftMaterials(): DelftMaterials {
   return useMemo(() => {
     const m = build();
+    // Age on the plaster: grime, patches, nail holes (WallFace UVs run in metres).
+    m.plaster.map = tiled(plasterStains(1), PLASTER_STAIN_TILE);
+    m.kitchenPlaster.map = tiled(plasterStains(1.2), PLASTER_STAIN_TILE * 0.75);
+    m.plaster.needsUpdate = m.kitchenPlaster.needsUpdate = true;
     // Daylight falls from the windows low in the walls: plaster darkens toward the ceiling.
     shadeTowardCeiling(m.plaster, 1.6, 4.2, 0.62);
     shadeTowardCeiling(m.kitchenPlaster, 1.4, 3.2, 0.7);
@@ -95,7 +101,7 @@ function build(): DelftMaterials {
     const gilt = new THREE.MeshStandardMaterial({ color: '#c9a259', metalness: 0.9, roughness: 0.35 });
     const ebony = scannedMaterial('dark_wood', { uvTile: 1, color: '#2b2522', roughness: 0.42, normalScale: 0.5 }, { color: '#16120f' });
     return {
-      plaster: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#e6dece', useColorMap: false, normalScale: 0.8, aoIntensity: 0.4 }, { color: '#e9e1d0' }),
+      plaster: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#d6cbb5', useColorMap: false, normalScale: 0.8, aoIntensity: 0.4 }, { color: '#e9e1d0' }),
       kitchenPlaster: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#cdbfa6', useColorMap: false, normalScale: 1.3, aoIntensity: 0.7, sizeScale: 0.8 }, { color: '#d9ccb2' }),
       oak: scannedMaterial('medieval_wood', { uvTile: 1, color: '#a07a52', roughness: 0.85, normalScale: 0.5 }, { color: '#6a4c32' }),
       beam: scannedMaterial('medieval_wood', { uvTile: 1, color: '#6b5038', roughness: 0.9 }, { color: '#4a3626' }),
@@ -163,7 +169,7 @@ function HouseLights({ room }: ThemeProps) {
     <group ref={group} position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
       <WallGroup wall={walls[2]}>
         {HALL_WINDOWS.map((o, i) => (
-          <WindowGlow key={i} o={o} intensity={9} />
+          <WindowGlow key={i} o={o} intensity={7} />
         ))}
       </WallGroup>
       <WallGroup wall={walls[4]}>
@@ -214,6 +220,14 @@ function House({ room }: ThemeProps) {
     return { mat, geo: outlineGeometry(hall, MARBLE_SQUARE * 4) };
   }, []);
 
+  // Oak boards between the beams, running across them (the plane's v runs along z).
+  const ceiling = useMemo(() => {
+    const map = weatheredPlanks().clone();
+    map.repeat.set(8 / 1.1, 8 / 2.4);
+    map.needsUpdate = true;
+    return new THREE.MeshStandardMaterial({ map, color: '#c7ab8a', roughness: 0.9, side: THREE.DoubleSide });
+  }, []);
+
   // The shared wall between hall and kitchen, seen from each side.
   const hallFace = useMemo(() => faceOf([-4, 6.4], [-4, 3], [1, 0]), []);
   const kitchenDoor: Opening = useMemo(() => {
@@ -234,13 +248,13 @@ function House({ room }: ThemeProps) {
       <WallFace wall={walls[7]} height={HALL_HEIGHT} material={m.plaster} />
       <WallFace wall={hallFace} height={HALL_HEIGHT} material={m.plaster} openings={[kitchenDoor]} />
 
-      {/* Black marble skirting round the hall, broken at the doors. */}
-      <Skirting wall={walls[0]} material={m.blackMarble} gaps={[{ offset: 0, width: FRAMES.courtyard.o.width }]} />
-      <Skirting wall={walls[1]} material={m.blackMarble} gaps={[{ offset: 0, width: FRAMES.street.o.width }]} />
-      <Skirting wall={walls[2]} material={m.blackMarble} gaps={[{ offset: 0, width: FRONT_DOOR.width }]} />
-      <Skirting wall={walls[3]} material={m.blackMarble} gaps={[]} />
-      <Skirting wall={walls[7]} material={m.blackMarble} gaps={[]} />
-      <Skirting wall={hallFace} material={m.blackMarble} gaps={[{ offset: kitchenDoor.offset, width: kitchenDoor.width + 0.6 }]} />
+      {/* A row of Delft tiles along the foot of the hall's walls, broken at the doors. */}
+      <Skirting wall={walls[0]} gaps={[{ offset: 0, width: FRAMES.courtyard.o.width }]} />
+      <Skirting wall={walls[1]} gaps={[{ offset: 0, width: FRAMES.street.o.width }]} />
+      <Skirting wall={walls[2]} gaps={[{ offset: 0, width: FRONT_DOOR.width }]} />
+      <Skirting wall={walls[3]} gaps={[]} />
+      <Skirting wall={walls[7]} gaps={[]} />
+      <Skirting wall={hallFace} gaps={[{ offset: kitchenDoor.offset, width: kitchenDoor.width + 0.6 }]} />
 
       {/* Street windows either side of the front door, and the door's own deep reveal. */}
       <WallGroup wall={walls[2]}>
@@ -273,7 +287,7 @@ function House({ room }: ThemeProps) {
         <Reveal o={FRONT_TRANSOM} depth={0.12} material={m.plaster} />
       </WallGroup>
 
-      <BeamedCeiling x0={-4} x1={4} z0={1} z1={9} y={HALL_HEIGHT} spacing={0.95} beam={m.beam} plaster={m.plaster} />
+      <BeamedCeiling x0={-4} x1={4} z0={1} z1={9} y={HALL_HEIGHT} spacing={0.95} beam={m.beam} plaster={ceiling} />
       <Chandelier position={[0, HALL_HEIGHT, 5]} brass={m.brass} />
 
       {Object.entries(FOOTPRINTS).map(([id, f]) => (
@@ -281,6 +295,7 @@ function House({ room }: ThemeProps) {
       ))}
 
       <HallFurniture oak={m.oak} brass={m.brass} />
+      <HallDetails oak={m.oak} brass={m.brass} ebony={m.ebony} />
       <Decor oak={m.oak} ebony={m.ebony} brass={m.brass} />
       <Kitchen room={room} materials={m} />
       <Courtyard m={m} />
@@ -290,25 +305,31 @@ function House({ room }: ThemeProps) {
   );
 }
 
-/** A low black marble skirting along a wall face, with gaps at openings (offset, width). */
-function Skirting({ wall, material, gaps }: { wall: ReturnType<typeof faceOf>; material: THREE.Material; gaps: { offset: number; width: number }[] }) {
+/** A row of Delft tiles along a wall face, set 8 mm proud of it, with gaps at openings (offset, width). */
+function Skirting({ wall, gaps }: { wall: ReturnType<typeof faceOf>; gaps: { offset: number; width: number }[] }) {
   const spans = useMemo(() => {
     const cuts = gaps.map((g) => [g.offset - g.width / 2, g.offset + g.width / 2]).sort((a, b) => a[0] - b[0]);
-    const out: [number, number][] = [];
+    const out: { a: number; b: number; mat: THREE.MeshStandardMaterial }[] = [];
     let at = -wall.length / 2;
+    const push = (a: number, b: number) => {
+      // Whole tiles from the span's start; a cut tile at its end.
+      const map = delftTiles().clone();
+      map.repeat.set((b - a) / (8 * DELFT_TILE), 1);
+      map.needsUpdate = true;
+      out.push({ a, b, mat: new THREE.MeshStandardMaterial({ map, roughness: 0.22 }) });
+    };
     for (const [a, b] of cuts) {
-      if (a > at) out.push([at, a]);
+      if (a > at) push(at, a);
       at = Math.max(at, b);
     }
-    if (at < wall.length / 2) out.push([at, wall.length / 2]);
+    if (at < wall.length / 2) push(at, wall.length / 2);
     return out;
   }, [wall, gaps]);
   return (
     <WallGroup wall={wall}>
-      {spans.map(([a, b]) => (
-        // Its back stands 3 mm off the wall plane: flush, it would fight the far side of the wall (the gang's end wall) and flicker black there.
-        <mesh key={a} position={[(a + b) / 2, 0.07, 0.015]} material={material} receiveShadow castShadow>
-          <boxGeometry args={[b - a, 0.14, 0.024]} />
+      {spans.map(({ a, b, mat }) => (
+        <mesh key={a} position={[(a + b) / 2, DELFT_TILE / 2, 0.008]} material={mat} receiveShadow>
+          <planeGeometry args={[b - a, DELFT_TILE]} />
         </mesh>
       ))}
     </WallGroup>
