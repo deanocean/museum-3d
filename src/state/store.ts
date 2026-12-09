@@ -9,6 +9,15 @@ export type Quality = 'high' | 'medium';
 interface MuseumState {
   /** The visitor has pressed Start (needed for pointer lock and audio). */
   started: boolean;
+  /**
+   * The heavy galleries have been built and drawn once behind the loading
+   * screen (see scene/Prewarm), so nothing stalls on the walk in.
+   */
+  prepared: boolean;
+  /** How far along that is, 0..1, for the loading screen. */
+  prepareProgress: number;
+  /** When the last screenshot was saved (ms), for a short notice; 0 for none. */
+  shotAt: number;
   /** Pointer lock is active: walking mode. */
   walking: boolean;
   /** Painting in front of the visitor, close enough to show its label. */
@@ -56,6 +65,9 @@ interface MuseumState {
 
 export const useMuseum = create<MuseumState>((set) => ({
   started: false,
+  prepared: false,
+  prepareProgress: 0,
+  shotAt: 0,
   walking: false,
   nearbyPaintingId: null,
   focusedPaintingId: null,

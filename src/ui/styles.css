@@ -448,3 +448,57 @@ h1 {
   opacity: 0;
   pointer-events: none;
 }
+
+/* Loading screen after Start: opaque, so the warm-up walk through the galleries stays unseen. */
+.screen.loading {
+  background: #05070d;
+  z-index: 50;
+  transition: opacity 1s ease;
+  opacity: 1;
+}
+.screen.loading.done {
+  opacity: 0;
+  pointer-events: none;
+}
+.loading-inner {
+  display: grid;
+  gap: 18px;
+  justify-items: center;
+}
+.loading-text {
+  margin: 0;
+  color: rgba(240, 234, 222, 0.82);
+  letter-spacing: 0.2em;
+  font-size: 15px;
+}
+.loading-bar {
+  width: 220px;
+  height: 1px;
+  background: rgba(240, 234, 222, 0.15);
+  overflow: hidden;
+}
+.loading-bar span {
+  display: block;
+  height: 100%;
+  background: rgba(214, 190, 140, 0.9);
+  transform-origin: left;
+  transition: transform 0.4s ease;
+}
+.shot-toast {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 4px;
+  background: rgba(5, 7, 13, 0.6);
+  color: rgba(240, 234, 222, 0.9);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+.shot-toast.show {
+  opacity: 1;
+}

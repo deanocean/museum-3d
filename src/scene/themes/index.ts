@@ -60,6 +60,13 @@ export interface ThemeEntry {
   drawsPaintings?: boolean;
   /** What the veil at the threshold of an isolated gallery is made of (default: the night's starry dark). */
   veil?: VeilLook;
+  /**
+   * Heavy galleries: built when the page loads and drawn once from these
+   * standpoints (room-local x, z, yaw, pitch, as teleportLocal) behind the
+   * loading screen, so every model, texture and shader is ready before the
+   * visitor sets foot in the lobby.
+   */
+  warmViews?: readonly (readonly [number, number, number, number])[];
   /** Look of the passage that leads into a room of this theme. */
   passage: { wall: string; floor: string; light: string };
 }
@@ -98,6 +105,21 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     footsteps: 'stone',
     isolated: true,
     seesBack: true,
+    // The gang, the hall, the kitchen and the courtyard, each seen once.
+    warmViews: [
+      [0, 15, 0, 0],
+      [0, 12, 0, 0],
+      [0, 10.2, 0, 0],
+      [0, 8.4, 0, 0.02],
+      [0, 6, Math.PI, 0.1],
+      [-2.3, 4.9, Math.PI / 2, -0.05],
+      [-4.5, 3.4, Math.PI / 2 + 0.6, -0.15],
+      [-6.3, 4.4, -Math.PI / 2, 0],
+      [0, 4.1, 0, 0],
+      [0.3, 0.2, 0.3, 0],
+      [-1.1, -3, 0, 0],
+      [0.3, -0.5, Math.PI, 0.05],
+    ],
     passage: { wall: '#d9d0bf', floor: '#2a2622', light: '#fff0d8' },
   },
   sublime: {

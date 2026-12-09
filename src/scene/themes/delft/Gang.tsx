@@ -100,8 +100,8 @@ export function DelftGang({ passage }: { passage: Passage }) {
       ))}
       {/* Ceiling and beams. */}
       {/* A solid ceiling: it also keeps the house's sun (which shines in over the gang) off the passage. */}
-      <mesh position-y={h + 0.06} material={mats.plaster} castShadow>
-        <boxGeometry args={[w + 0.2, 0.12, L]} />
+      <mesh position={[0, h + 0.06, -0.006]} material={mats.plaster} castShadow>
+        <boxGeometry args={[w + 0.2, 0.12, L - 0.012]} />
       </mesh>
       {Array.from({ length: beams - 1 }, (_, k) => (
         <mesh key={k} position={[0, h - 0.09, -L / 2 + (L / beams) * (k + 1)]} material={mats.beam} castShadow>
@@ -117,11 +117,13 @@ export function DelftGang({ passage }: { passage: Passage }) {
       <EndWall z={L / 2} faceZ={1} outerW={w} outerH={h} holeW={door.width} holeH={door.height} transom={transom} material={mats.plaster} />
       <Transom z={L / 2} width={door.width} bottom={transom.bottom} top={transom.top} oak={mats.oak} />
       {/* A blue-stone doorcase round door and light, with a small cornice, as on Delft house fronts. */}
-      <group position-z={L / 2 - 0.04}>
+      {/* No face may lie in a plane of the house (its hall wall face, the door's reveals and head): coplanar faces
+          flicker on a real GPU. So the stone stops 4 mm short of the wall plane and overlaps the opening by 4 mm. */}
+      <group position-z={L / 2 - 0.044}>
         {[
-          [-(door.width / 2 + 0.08), transom.top / 2, 0.16, transom.top, 0.08],
-          [door.width / 2 + 0.08, transom.top / 2, 0.16, transom.top, 0.08],
-          [0, (door.height + transom.bottom) / 2, door.width, transom.bottom - door.height, 0.06],
+          [-(door.width / 2 + 0.076), transom.top / 2, 0.16, transom.top, 0.08],
+          [door.width / 2 + 0.076, transom.top / 2, 0.16, transom.top, 0.08],
+          [0, (door.height + transom.bottom) / 2, door.width + 0.02, transom.bottom - door.height + 0.008, 0.06],
           [0, transom.top + 0.06, door.width + 0.42, 0.12, 0.14],
           [0, transom.top + 0.14, door.width + 0.5, 0.04, 0.18],
         ].map(([x, y, sw, sh, d], i) => (
@@ -134,7 +136,7 @@ export function DelftGang({ passage }: { passage: Passage }) {
       <mesh position={[0, 0.015, -L / 2 + 0.12]} material={mats.blueStone} receiveShadow>
         <boxGeometry args={[w, 0.03, 0.24]} />
       </mesh>
-      <mesh position={[0, 0.015, L / 2 - 0.12]} material={mats.blueStone} receiveShadow>
+      <mesh position={[0, 0.015, L / 2 - 0.123]} material={mats.blueStone} receiveShadow>
         <boxGeometry args={[door.width + 0.2, 0.03, 0.24]} />
       </mesh>
       {/* The front door itself, hung at the house's wall and swinging in toward the hall. */}
