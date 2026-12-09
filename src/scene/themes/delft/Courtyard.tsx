@@ -5,7 +5,7 @@ import { COURTYARD } from '../../../content/rooms/figurative';
 import { useMuseum } from '../../../state/store';
 import type { DelftMaterials } from './DelftHouse';
 import { Prop } from './parts';
-import { brickBand, brickWall, dutchSky, treeCrown, vineLeaves, WALL_BRICK_TILE, weatheredPlanks, whiteStone, yellowPavers } from './textures';
+import { brickBand, brickWall, dutchSky, PLASTER_STAIN_TILE, plasterStains, treeCrown, vineLeaves, WALL_BRICK_TILE, weatheredPlanks, whiteStone, yellowPavers } from './textures';
 import { scannedMaterial } from '../../../lib/scannedMaterial';
 
 const C = COURTYARD;
@@ -69,10 +69,10 @@ function buildMats() {
       v.side = THREE.DoubleSide;
       return v;
     })(),
-    yellowPlaster: std({ color: '#e6c983', roughness: 0.95 }),
-    whiteStone: std({ map: whiteStone(), roughness: 0.7 }),
-    redBrick: std({ map: brickBand(), roughness: 0.85 }),
-    redBrickShape: std({ map: tiled(brickBand(), 0.26), roughness: 0.85 }),
+    yellowPlaster: std({ map: tiled(plasterStains(1.6), PLASTER_STAIN_TILE * 0.8), color: '#e3c47e', roughness: 0.95 }),
+    whiteStone: std({ map: whiteStone(), color: '#e2dccd', roughness: 0.7 }),
+    redBrick: std({ map: brickBand(), color: '#d2a898', roughness: 0.85 }),
+    redBrickShape: std({ map: tiled(brickBand(), 0.26), color: '#d2a898', roughness: 0.85 }),
     shutter: std({ color: '#a3301d', roughness: 0.55 }),
     greyStone: std({ map: whiteStone(), color: '#b09c7e', roughness: 0.85 }),
     pole: std({ color: '#7a6248', roughness: 0.9 }),
@@ -87,6 +87,15 @@ function buildMats() {
 
 type Mats = ReturnType<typeof buildMats>;
 
+/** Age on the passage's whitewash and vault (their colour maps are not the scan's: it is used for relief only). */
+function weather(mats: Mats) {
+  for (const mat of [mats.whitewash, mats.vault]) {
+    mat.map = tiled(plasterStains(1.4), PLASTER_STAIN_TILE * 0.8);
+    mat.needsUpdate = true;
+  }
+  return mats;
+}
+
 /**
  * De Hooch's courtyard, rebuilt behind the hall's north frame: the yellow
  * brick house with its red-and-white archway and the passage through to a
@@ -99,7 +108,7 @@ type Mats = ReturnType<typeof buildMats>;
 export const COURTYARD_SHADOW_LAYER = 6;
 
 export function Courtyard({ m }: { m: DelftMaterials }) {
-  const mats = useMemo(buildMats, []);
+  const mats = useMemo(() => weather(buildMats()), []);
   // Mark the courtyard's meshes for its sun's shadows, again as the loaded models arrive.
   const root = useRef<THREE.Group>(null);
   useEffect(() => {
@@ -360,6 +369,11 @@ function ArchHouse({ geo, mats, passageLen }: { geo: { front: THREE.ShapeGeometr
         <MPlane w={C.passageEnd - C.garden.z} h={3.2} key={x} position={[x, 1.6, (C.passageEnd + C.garden.z) / 2]} rotation-y={i === 0 ? Math.PI / 2 : -Math.PI / 2} material={mats.yellowPlaster} receiveShadow />
       ))}
 
+      {/* Green things: periwinkle in the bed by the wall, a clay pot on the crate, nettles at the garden's wall foot. */}
+      <Prop id="periwinkle_plant" position={[(C.bed.x0 + C.bed.x1) / 2, 0.12, (C.bed.z0 + C.bed.z1) / 2]} rotation-y={Math.PI / 2} scale={0.95} />
+      <Prop id="planter_pot_clay" position={[(C.crate.x0 + C.crate.x1) / 2 + 0.15, C.crate.height, (C.crate.z0 + C.crate.z1) / 2]} scale={0.9} />
+      <Prop id="nettle_plant" position={[C.garden.x0 + 0.25, 0, (C.passageEnd + C.garden.z) / 2]} rotation-y={Math.PI / 2} scale={0.9} />
+      <Prop id="nettle_plant" position={[C.garden.x1 - 0.25, 0, C.garden.z + 0.5]} rotation-y={0.2} scale={0.7} />
       {/* The red shutter, swung open flat against the front left of the arch. */}
       <group position={[-1.95, 2.03, f.z + 0.05]}>
         <mesh material={mats.shutter} castShadow receiveShadow>
