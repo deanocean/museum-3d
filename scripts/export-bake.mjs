@@ -21,7 +21,13 @@ await page.waitForTimeout(4000);
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : await page.evaluate(() => window.__museum.bakeGroups());
 
 for (const id of ids) {
-  const { glb, lights, counts } = await page.evaluate((id) => window.__museum.exportBake(id), id);
+  // Groups whose models load late are exported from inside, once those have arrived.
+  const inside = { 'figurative-house': ['figurative', 0, 5] }[id];
+  if (inside) {
+    await page.evaluate(([room, x, z]) => window.__museum.teleportLocal(room, x, z, 0, 0), inside);
+    await page.waitForTimeout(25000);
+  }
+  const { glb, lights, counts, settings } = await page.evaluate((id) => window.__museum.exportBake(id), id);
   const bytes = Buffer.from(glb, 'base64');
   const lightsJson = JSON.stringify(lights, null, 1) + '\n';
   const glbPath = `bake/input/${id}.glb`;
@@ -29,6 +35,7 @@ for (const id of ids) {
   const same = old && createHash('sha256').update(old).digest('hex') === createHash('sha256').update(bytes).digest('hex');
   if (!same) await writeFile(glbPath, bytes);
   await writeFile(`bake/input/${id}.lights.json`, lightsJson);
+  if (settings) await writeFile(`bake/input/${id}.settings.json`, JSON.stringify(settings, null, 1) + '\n');
   console.log(`${id}: ${JSON.stringify(counts)}, ${lights.length} lights, ${(bytes.length / 1024).toFixed(0)} KB${same ? ' (unchanged)' : ''}`);
 }
 if (errors.length) console.log('PAGE ERRORS:\n' + errors.join('\n'));

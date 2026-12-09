@@ -38,7 +38,8 @@ export function bakeKey(mesh: THREE.Mesh): string {
 export type BakeRole = 'receiver' | 'occluder' | 'emitter' | 'skip';
 
 /**
- * Receivers get a lightmap: opaque standard materials (walls, floors, mouldings).
+ * Receivers get a lightmap: opaque standard materials (walls, floors, mouldings),
+ * except, in a full bake, small or finely modelled meshes (see tooFineToBake), which are occluders.
  * Emitters light the bake: unlit glowing strips and anything tagged with
  * userData.bakeEmit (the star dome). Occluders only cast shadow and bounce
  * light: anything tagged userData.bake = 'occluder' (paintings and frames,
@@ -48,15 +49,33 @@ export function bakeRole(obj: THREE.Object3D): BakeRole {
   const mesh = obj as THREE.Mesh;
   if (!mesh.isMesh || !mesh.visible) return 'skip';
   let o: THREE.Object3D | null = mesh;
+  let full = false;
   while (o) {
     if (o.userData.bake === 'occluder') return 'occluder';
     if (o.userData.bake === 'skip') return 'skip';
+    if (o.userData.bakeSettings?.mode === 'full') full = true;
     o = o.parent;
   }
   if (mesh.userData.bakeEmit) return 'emitter';
   const mat = mesh.material as THREE.Material;
   if (Array.isArray(mesh.material)) return 'skip';
   if ((mat as THREE.MeshBasicMaterial).isMeshBasicMaterial) return mat.transparent && (mat as THREE.MeshBasicMaterial).map ? 'skip' : 'emitter';
-  if ((mat as THREE.MeshStandardMaterial).isMeshStandardMaterial && !mat.transparent) return 'receiver';
+  if ((mat as THREE.MeshStandardMaterial).isMeshStandardMaterial && !mat.transparent) return full && tooFineToBake(mesh) ? 'occluder' : 'receiver';
   return 'skip';
 }
+
+/**
+ * Small or finely modelled things (a jug, a loaf, a scanned model) would spend a
+ * lightmap atlas on island margins: they only cast shadow and bounce light in
+ * the bake, and keep live light themselves.
+ */
+export function tooFineToBake(mesh: THREE.Mesh): boolean {
+  const g = mesh.geometry;
+  const tris = (g.index ? g.index.count : g.getAttribute('position').count) / 3;
+  if (tris > 3000) return true;
+  g.computeBoundingBox();
+  const scale = mesh.getWorldScale(new THREE.Vector3());
+  const size = g.boundingBox!.getSize(new THREE.Vector3()).multiply(new THREE.Vector3(Math.abs(scale.x), Math.abs(scale.y), Math.abs(scale.z)));
+  return Math.max(size.x, size.y, size.z) < 0.3;
+}
+

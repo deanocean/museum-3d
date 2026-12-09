@@ -5,6 +5,12 @@
       "lightMap": "bake/lobby.lightmap.png",
       "scale": 4.221515128261284,
       "input": "2950c0deaba6d084"
+    },
+    "figurative-house": {
+      "gltf": "bake/figurative-house.gltf.json",
+      "lightMap": "bake/figurative-house.lightmap.png",
+      "scale": 35.34291735288517,
+      "input": "d780aed23c96aebb"
     }
   }
 }

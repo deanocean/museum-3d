@@ -1,5 +1,5 @@
 import { createPortal, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useMuseum } from '../../../state/store';
 import * as THREE from 'three';
 import { COURTYARD, FOOTPRINTS, FRONT_DOOR_SIZE, KITCHEN_DOOR, STREET } from '../../../content/rooms/figurative';
@@ -10,13 +10,15 @@ import type { ThemeProps } from '../types';
 import { Courtyard, COURTYARD_SHADOW_LAYER } from './Courtyard';
 import { Kitchen, KITCHEN_WINDOW } from './Kitchen';
 import { Street, STREET_SHADOW_LAYER } from './Street';
-import { BeamedCeiling, CrossWindow, WindowGlow, faceOf, Footprint, PictureFrameDoor, Reveal, WallFace, WallGroup, type Opening } from './parts';
+import { BakePortal, SkyPortal, BeamedCeiling, CrossWindow, WindowGlow, faceOf, Footprint, PictureFrameDoor, Reveal, WallFace, WallGroup, type Opening } from './parts';
 import { Chandelier } from './Chandelier';
 import { Sunbeams, type WindowRect } from './Sunbeams';
 import { HallFurniture } from './HallFurniture';
 import { Decor } from './Decor';
 import { tiled } from './Courtyard';
 import { HallDetails } from './HallDetails';
+import { applyBake, hasBake } from '../../bake/bakedLighting';
+import type { BakeSettings } from '../../bake/exportBake';
 import { DELFT_TILE, delftTiles, MARBLE_SQUARE, marbleChecker, marbleRoughness, PLASTER_STAIN_TILE, plasterStains, weatheredPlanks } from './textures';
 
 /** Height of the front hall and of the kitchen, metres. */
@@ -190,6 +192,8 @@ function House({ room }: ThemeProps) {
   const { placement, walls } = room;
   const m = useDelftMaterials();
   const root = useRef<THREE.Group>(null);
+  const baked = useRef<THREE.Group>(null);
+  useHouseBake(baked);
   // Everything in the house casts shadows in the street's sun (see STREET_SHADOW_LAYER), again as models arrive.
   useEffect(() => {
     const mark = () => {
@@ -240,6 +244,7 @@ function House({ room }: ThemeProps) {
 
   return (
     <group ref={root} position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
+      <group ref={baked} userData={{ bakeId: HOUSE_BAKE, bakeSettings: houseBakeSettings(room) }}>
       <mesh geometry={floor.geo} material={floor.mat} receiveShadow />
 
       {/* Hall walls. */}
@@ -285,6 +290,24 @@ function House({ room }: ThemeProps) {
         <PictureFrameDoor o={FRAMES.street.o} ebony={m.ebony} ripple={m.ebonyRipple} gilt={m.gilt} />
       </WallGroup>
 
+      {/* In the bake, daylight enters by the windows; the painted worlds beyond the frames give a softer light of their own. */}
+      <WallGroup wall={walls[FRAMES.courtyard.wall]}>
+        <BakePortal o={FRAMES.courtyard.o} light={{ color: '#f2dcb8', strength: 3 }} />
+      </WallGroup>
+      <WallGroup wall={walls[FRAMES.street.wall]}>
+        <BakePortal o={FRAMES.street.o} light={{ color: '#dfe3e6', strength: 2 }} />
+      </WallGroup>
+      <WallGroup wall={walls[4]}>
+        <SkyPortal o={KITCHEN_WINDOW} depth={WALL_DEPTH} />
+      </WallGroup>
+      <WallGroup wall={walls[2]}>
+        {HALL_WINDOWS.map((o, i) => (
+          <SkyPortal key={i} o={o} depth={WALL_DEPTH} />
+        ))}
+        <BakePortal o={FRONT_DOOR} />
+        <BakePortal o={FRONT_TRANSOM} />
+      </WallGroup>
+
       <WallGroup wall={walls[2]}>
         <Reveal o={FRONT_DOOR} depth={0.12} material={m.plaster} />
         <Reveal o={FRONT_TRANSOM} depth={0.12} material={m.plaster} />
@@ -301,11 +324,48 @@ function House({ room }: ThemeProps) {
       <HallDetails oak={m.oak} brass={m.brass} ebony={m.ebony} />
       <Decor oak={m.oak} ebony={m.ebony} brass={m.brass} />
       <Kitchen room={room} materials={m} />
+      </group>
       <Courtyard m={m} />
       <Street m={m} />
       <Sunbeams windows={SUNLIT_WINDOWS} sunDir={SUN_DIR} density={0.065} />
     </group>
   );
+}
+
+/** The hall and the kitchen have their daylight baked in Blender (scripts/blender/bake_room.py, mode 'full'). */
+export const HOUSE_BAKE = 'figurative-house';
+
+/**
+ * What Blender lights the house with: the sky seen through every opening and
+ * the sun, in the house's world frame. Linear RGB; the sky is radiance, the sun
+ * irradiance, in the units of three.js's physically based lights.
+ */
+function houseBakeSettings(room: ThemeProps['room']): BakeSettings {
+  const dir = SUN_DIR.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), room.placement.rotation);
+  return {
+    mode: 'full',
+    res: 2048,
+    samples: 160,
+    sky: new THREE.Color('#dfe6ee').multiplyScalar(BAKE_SKY).toArray(),
+    sun: { dir: dir.toArray(), color: new THREE.Color('#fff0d8').toArray(), strength: BAKE_SUN, angle: 2 },
+  };
+}
+const BAKE_SKY = 12;
+const BAKE_SUN = 8;
+/** Brightness of the baked light on screen (retunes without a rebake). */
+const HOUSE_BAKE_GAIN = 1.1;
+
+/** Applies the house's bake, again as models arrive (each finds its own baked copy by its shape). */
+function useHouseBake(group: RefObject<THREE.Group | null>) {
+  useEffect(() => {
+    if (!hasBake(HOUSE_BAKE)) return;
+    let total = 0;
+    const apply = () => {
+      if (group.current) applyBake(HOUSE_BAKE, group.current, 0.3, HOUSE_BAKE_GAIN, true).then((n) => n && console.info(`[bake] ${HOUSE_BAKE}: ${(total += n)} meshes`));
+    };
+    const timers = [0, 2000, 6000, 12000, 20000, 30000].map((t) => setTimeout(apply, t));
+    return () => timers.forEach(clearTimeout);
+  }, [group]);
 }
 
 /** A row of Delft tiles along a wall face, set 8 mm proud of it, with gaps at openings (offset, width). */

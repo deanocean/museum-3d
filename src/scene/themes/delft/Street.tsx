@@ -3,6 +3,7 @@ import { useMemo, useRef } from 'react';
 import { useMuseum } from '../../../state/store';
 import * as THREE from 'three';
 import { STREET } from '../../../content/rooms/figurative';
+import { box, GABLE, HOUSE, NICHE, paintingToFacade, YARD, type Opening } from './streetPlan';
 import { scannedMaterial } from '../../../lib/scannedMaterial';
 import { archPath, MPlane, shapeGeo, tiled } from './Courtyard';
 import type { DelftMaterials } from './DelftHouse';
@@ -12,19 +13,6 @@ import { brickWall, cobbles, vermeerSky, glassTint, leadCames, vineLeaves, WALL_
 const S = STREET;
 const F = S.facadeX;
 const G = S.groundY;
-const EYE = 1.65;
-/** How much larger things at the house fronts are than their image on the frame. */
-const K = (F - S.eye[0]) / (4 - S.eye[0]);
-
-/**
- * Where a point of the painting lies on the house fronts across the street:
- * `u` across the canvas (0 left … 1 right), `v` down it (0 top … 1 bottom).
- * Returns [z, y], room-local. Seen from the footprint through the frame, the
- * point lands exactly there in the picture.
- */
-export function paintingToFacade(u: number, v: number): [number, number] {
-  return [S.eye[1] + (u - 0.5) * S.frame.width * K, EYE + (S.frame.height * (1 - v) - EYE) * K];
-}
 const P = paintingToFacade;
 const Z = (u: number) => P(u, 0)[0];
 const Y = (v: number) => P(0, v)[1];
@@ -48,8 +36,8 @@ function buildMats() {
     brickDark: std({ map: tiled(brickWall('vermeer'), STREET_BRICK_TILE), color: '#b8937e' }),
     water: new THREE.MeshStandardMaterial({ color: '#3a4636', roughness: 0.1, metalness: 0.5 }),
     oak: std({ map: tiled(planks, 1.2), color: '#8a6a4a', roughness: 0.7 }),
-    yellowBrick: std({ map: tiled(brickWall('yellow'), WALL_BRICK_TILE), color: '#e8dccb' }),
     limewash: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#efebe0', useColorMap: false, normalScale: 1.4 }, { color: '#efebe0' }),
+    yellowBrick: std({ map: tiled(brickWall('yellow'), WALL_BRICK_TILE), color: '#e8dccb' }),
     stone: std({ map: whiteStone(), color: '#b3ab9c', roughness: 0.8 }),
     blueStone: std({ map: whiteStone(), color: '#686d72', roughness: 0.7 }),
     cobbles: std({ map: tiled(cobbles(), 1.2), color: '#e4dccd', roughness: 0.95 }),
@@ -69,11 +57,65 @@ function buildMats() {
     iron: std({ color: '#1e1b18', metalness: 0.6, roughness: 0.55 }),
     // Vermeer's ivy is blue-green and dark (its yellow glaze has faded): the leaf texture cooled and deepened.
     ivy: new THREE.MeshStandardMaterial({ map: vineLeaves(), color: '#93c0e6', alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85 }),
+    facade: facadeMaterial(),
     hazeBrick: std({ map: tiled(brickWall('vermeer'), STREET_BRICK_TILE), color: '#d9bfb2', emissive: '#2a1f1b' }),
     hazeRoof: std({ map: tiled(brickWall('red'), 0.45, Math.PI / 2), color: '#dcbcae', emissive: '#2e2420', roughness: 0.85, side: THREE.DoubleSide }),
   };
 }
 type Mats = ReturnType<typeof buildMats>;
+
+/**
+ * The main house front's textures, baked in Blender from a brick-by-brick model
+ * (scripts/blender/street_facade.py). They cover the front's bounding rectangle;
+ * the wall's UVs run in metres (room z, y), so each map is scaled onto it.
+ */
+function facadeMaterial(): THREE.MeshStandardMaterial {
+  const pts = GABLE.map(([u, v]) => P(u, v));
+  const z0 = Math.min(...pts.map((p) => p[0]));
+  const z1 = Math.max(...pts.map((p) => p[0]));
+  const y0 = G;
+  const y1 = Math.max(...pts.map((p) => p[1]));
+  const loader = new THREE.TextureLoader();
+  const load = (file: string, srgb: boolean) => {
+    const t = loader.load(`models/street-facade/${file}`);
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.repeat.set(1 / (z1 - z0), 1 / (y1 - y0));
+    t.offset.set(-z0 / (z1 - z0), -y0 / (y1 - y0));
+    t.anisotropy = 8;
+    t.channel = 0;
+    return t;
+  };
+  return new THREE.MeshStandardMaterial({
+    map: load('albedo.jpg', true),
+    normalMap: load('normal.jpg', false),
+    aoMap: load('ao.jpg', false),
+    aoMapIntensity: 0.9,
+    roughness: 0.9,
+  });
+}
+
+/** Stone copings on the gable's steps: on every top edge of the front (the outline runs clockwise, so those go toward +z). */
+function Copings({ mats }: { mats: Mats }) {
+  const tops = useMemo(() => {
+    const pts = GABLE.map(([u, v]) => P(u, v));
+    const out: { z: number; y: number; w: number }[] = [];
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [za, ya] = pts[i];
+      const [zb, yb] = pts[i + 1];
+      if (Math.abs(ya - yb) < 1e-6 && zb > za) out.push({ z: (za + zb) / 2, y: ya, w: zb - za });
+    }
+    return out;
+  }, []);
+  return (
+    <>
+      {tops.map(({ z, y, w }) => (
+        <mesh key={`${z}-${y}`} position={[F + 0.12, y + 0.04, z]} material={mats.stone} castShadow receiveShadow>
+          <boxGeometry args={[0.34, 0.08, w + 0.06]} />
+        </mesh>
+      ))}
+    </>
+  );
+}
 
 /** A box whose UVs run in metres on every face, so tiled brick and stone keep their true size. */
 function MBox({ size, ...props }: { size: [number, number, number] } & React.ComponentProps<'mesh'>) {
@@ -110,12 +152,6 @@ function Wall({
 const rectPath = (s0: number, s1: number, y0: number, y1: number) =>
   new THREE.Path([new THREE.Vector2(s0, y0), new THREE.Vector2(s1, y0), new THREE.Vector2(s1, y1), new THREE.Vector2(s0, y1)]);
 
-interface Opening {
-  z0: number;
-  z1: number;
-  y0: number;
-  y1: number;
-}
 
 /**
  * A window in a house front at x (the wall facing −x, its depth running +x;
@@ -205,38 +241,6 @@ function Window({ o, x, facing = -1, m, split, shutter, transom = true, surround
   );
 }
 
-/** Rectangles [z0, z1, y0, y1] of a house front and its windows, in painting coordinates. */
-const box = (u0: number, u1: number, v0: number, v1: number): Opening => {
-  const [z0] = P(u0, 0);
-  const [z1] = P(u1, 0);
-  return { z0, z1, y0: Y(v1), y1: Y(v0) };
-};
-
-/** The main house, after the painting: ground floor window and door, the floors above, the step gable. */
-const HOUSE = {
-  left: Z(0.468),
-  right: Z(1.13),
-  bigWindow: box(0.505, 0.722, 0.495, 0.79),
-  bigSplit: Y(0.655),
-  door: { ...box(0.777, 0.865, 0.655, 0.82), y0: G + 0.14 },
-  doorLight: box(0.786, 0.856, 0.5, 0.645),
-  rightWindow: box(0.95, 1.08, 0.49, 0.79),
-  redShutter: box(0.885, 0.958, 0.53, 0.67),
-  upperL: box(0.65, 0.79, 0.25, 0.395),
-  upperR: box(0.875, 1.015, 0.25, 0.395),
-  upperSplit: Y(0.33),
-  gableWindow: box(0.8, 0.855, 0.075, 0.17),
-  limeTop: Y(0.64),
-};
-const YARD = { left: Z(0.175), top: Y(0.585), arch: box(0.2, 0.325, 0.66, 0.82), gang: box(0.355, 0.458, 0.645, 0.82) };
-/** The round-headed niche over the main door, after the painting: its sides, the spring of its arch, its foot at the door's lintel. */
-const NICHE = (() => {
-  const z0 = Z(0.768);
-  const z1 = Z(0.873);
-  const r = (z1 - z0) / 2;
-  return { z0, z1, y0: HOUSE.door.y1 + 0.12, spring: Y(0.43) - r, r };
-})();
-
 /** A round-headed opening as a path from y0 up: straight sides to `spring`, a half-round head. */
 function archFrom(z0: number, z1: number, y0: number, spring: number): THREE.Path {
   const r = (z1 - z0) / 2;
@@ -274,14 +278,7 @@ export function Street({ m }: { m: DelftMaterials }) {
 
   const geo = useMemo(() => {
     // The main house front: two-stepped gable after the painting, continued past its right edge.
-    const g: [number, number][] = (
-      [
-        [0.468, 0.82], [0.468, 0.205], [0.525, 0.205], [0.525, 0.275], [0.552, 0.275], [0.552, 0.205], [0.607, 0.205],
-        [0.607, 0.03], [0.66, 0.03], [0.66, 0.1], [0.69, 0.1], [0.69, 0.03], [0.745, 0.03], [0.745, -0.05],
-        [0.855, -0.05], [0.855, 0.03], [0.91, 0.03], [0.91, 0.1], [0.94, 0.1], [0.94, 0.03], [0.993, 0.03],
-        [0.993, 0.205], [1.05, 0.205], [1.05, 0.262], [1.063, 0.262], [1.063, 0.205], [1.13, 0.205], [1.13, 0.82],
-      ] as [number, number][]
-    ).map(([u, v]) => P(u, v));
+    const g: [number, number][] = GABLE.map(([u, v]) => P(u, v));
     g[0][1] = G;
     g[g.length - 1][1] = G;
     const H = HOUSE;
@@ -309,8 +306,10 @@ export function Street({ m }: { m: DelftMaterials }) {
       <Bordes mats={mats} />
 
       {/* The main house. */}
-      <Wall outline={geo.front} holes={geo.holes} x={F} facing={-1} material={mats.brick} />
-      <Limewash mats={mats} />
+      {/* Modelled brick by brick in Blender (scripts/blender/street_facade.py) and baked onto the flat front: bond,
+          arches, string courses, limewash and repairs are all in its textures. */}
+      <Wall outline={geo.front} holes={geo.holes} x={F} facing={-1} material={mats.facade} />
+      <Copings mats={mats} />
       <Window o={HOUSE.bigWindow} x={F} m={mats} split={HOUSE.bigSplit} shutter={mats.green} />
       <Window o={HOUSE.rightWindow} x={F} m={mats} />
       <DoorNiche mats={mats} />
@@ -392,40 +391,7 @@ function StreetEnds({ mats }: { mats: Mats }) {
   );
 }
 
-/** Whitewash over the lower brick of the main house, up to an uneven line, in pieces between the openings. */
-function Limewash({ mats }: { mats: Mats }) {
-  const geos = useMemo(() => {
-    const H = HOUSE;
-    const spans: [number, number][] = [
-      [H.left, H.bigWindow.z0 - 0.05],
-      [H.bigWindow.z1 + 0.05, H.door.z0],
-      [H.door.z1, H.rightWindow.z0 - 0.05],
-      [H.rightWindow.z1 + 0.05, H.right],
-    ];
-    const pieces = spans.map(([a, b], k) => {
-      const pts: [number, number][] = [[a, G]];
-      pts.push([b, G]);
-      const n = Math.max(2, Math.round((b - a) / 0.15));
-      for (let i = 0; i <= n; i++) {
-        const z = b - ((b - a) * i) / n;
-        pts.push([z, H.limeTop + Math.sin(z * 7.1 + k) * 0.05 + Math.sin(z * 2.3) * 0.08]);
-      }
-      return shapeGeo(pts);
-    });
-    // Under the big window, below the shutters: a band down to the stoep.
-    pieces.push(shapeGeo([[H.bigWindow.z0 - 0.05, G], [H.bigWindow.z1 + 0.05, G], [H.bigWindow.z1 + 0.05, H.bigWindow.y0 - 0.06], [H.bigWindow.z0 - 0.05, H.bigWindow.y0 - 0.06]]));
-    return pieces;
-  }, []);
-  return (
-    <>
-      {geos.map((g, i) => (
-        <mesh key={i} geometry={g} material={mats.limewash} position-x={F - 0.008} rotation-y={-Math.PI / 2} receiveShadow />
-      ))}
-    </>
-  );
-}
-
-/** The niche over the door: brick at its back with the leaded light in it, a ring of headers round its arch. */
+/** The niche over the door: brick at its back with the leaded light in it (the ring of headers round its arch is in the front's textures). */
 function DoorNiche({ mats }: { mats: Mats }) {
   const n = NICHE;
   const depth = 0.14;
@@ -433,21 +399,13 @@ function DoorNiche({ mats }: { mats: Mats }) {
     const back = new THREE.Shape(archFrom(n.z0, n.z1, n.y0, n.spring).getPoints(24));
     const L = HOUSE.doorLight;
     back.holes.push(rectPath(L.z0, L.z1, n.y0 + 0.08, Math.min(L.y1, n.spring + n.r * 0.6)));
-    // The ring of the arch, a brick's length deep.
-    const ring = new THREE.Shape();
-    const zc = (n.z0 + n.z1) / 2;
-    ring.absarc(zc, n.spring, n.r + 0.2, 0, Math.PI, false);
-    ring.lineTo(n.z0, n.spring);
-    ring.absarc(zc, n.spring, n.r, Math.PI, 0, true);
-    ring.lineTo(n.z1 + 0.2, n.spring);
-    return { back: new THREE.ShapeGeometry(back, 24), ring: new THREE.ShapeGeometry(ring, 24) };
+    return { back: new THREE.ShapeGeometry(back, 24) };
   }, [n]);
   const L = HOUSE.doorLight;
   const light: Opening = { z0: L.z0, z1: L.z1, y0: n.y0 + 0.08, y1: Math.min(L.y1, n.spring + n.r * 0.6) };
   return (
     <group>
       <mesh geometry={geo.back} material={mats.brick} position-x={F + depth} rotation-y={-Math.PI / 2} receiveShadow />
-      <mesh geometry={geo.ring} material={mats.brickDark} position-x={F - 0.012} rotation-y={-Math.PI / 2} receiveShadow />
       {/* The niche's sides and soffit. */}
       {[n.z0, n.z1].map((z) => (
         <mesh key={z} position={[F + depth / 2, (n.y0 + n.spring) / 2, z]} material={mats.brickDark}>

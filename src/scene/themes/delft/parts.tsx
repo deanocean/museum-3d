@@ -226,10 +226,11 @@ export function CrossWindow({
       <mesh position={[o.offset, o.bottom + h / 2, z - 0.01]} material={glass} renderOrder={2}>
         <planeGeometry args={[o.width, h]} />
       </mesh>
-      <mesh position={[o.offset, o.bottom + h / 2, z - 0.005]} material={cames}>
+      {/* Neither the cames nor the painted view take part in a light bake: the bake's sky stands for what is outside. */}
+      <mesh position={[o.offset, o.bottom + h / 2, z - 0.005]} material={cames} userData={{ bake: 'skip' }}>
         <planeGeometry args={[o.width, h]} />
       </mesh>
-      <mesh position={[o.offset, o.bottom + h / 2 + outside.size * 0.09, -depth - outside.distance]} material={outsideMat}>
+      <mesh position={[o.offset, o.bottom + h / 2 + outside.size * 0.09, -depth - outside.distance]} material={outsideMat} userData={{ bake: 'skip' }}>
         <planeGeometry args={[outside.size, outside.size]} />
       </mesh>
       {/* Frame, mullion and transom. */}
@@ -394,7 +395,12 @@ export function Prop({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
-  return <group {...group}>{scene && <primitive object={scene} />}</group>;
+  // Scanned models keep live light; in a light bake they only cast shadow (see bakeRole).
+  return (
+    <group userData={{ bake: 'occluder' }} {...group}>
+      {scene && <primitive object={scene} />}
+    </group>
+  );
 }
 
 let areaLightsReady = false;
@@ -429,4 +435,29 @@ export function PaintingBehind({ id, o }: { id: string; o: Opening }) {
       <planeGeometry args={[o.width, h]} />
     </mesh>
   );
+}
+
+/**
+ * For the house's light bake only (nothing shows on the page): closes an
+ * opening to the bake's sky with a black panel `depth` behind it and, if
+ * given, lets in a softer light of its own through it, as a broad area lamp
+ * facing into the room. In wall-local space (+Z into the room).
+ */
+export function BakePortal({ o, depth = 0.3, light }: { o: Opening; depth?: number; light?: { color: string; strength: number } }) {
+  const hidden = useMemo(() => new THREE.MeshBasicMaterial({ color: '#000', visible: false }), []);
+  const h = o.top - o.bottom;
+  return (
+    <group>
+      <mesh position={[o.offset, o.bottom + h / 2, -depth]} material={hidden} userData={{ bake: 'occluder' }}>
+        <planeGeometry args={[o.width + 0.4, h + 0.4]} />
+      </mesh>
+      {light && <object3D position={[o.offset, o.bottom + h / 2, 0.02]} userData={{ bakeArea: { width: o.width, height: h, color: light.color, strength: light.strength } }} />}
+    </group>
+  );
+}
+
+/** For the light bake only: tells Cycles the sky comes in through this window (a light portal), for a cleaner bake. Outside face, wall-local. */
+export function SkyPortal({ o, depth }: { o: Opening; depth: number }) {
+  const h = o.top - o.bottom;
+  return <object3D position={[o.offset, o.bottom + h / 2, -depth - 0.05]} userData={{ bakeArea: { width: o.width + 0.1, height: h + 0.1, color: '#ffffff', strength: 0, portal: true } }} />;
 }
