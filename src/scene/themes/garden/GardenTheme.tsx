@@ -48,7 +48,7 @@ export function GardenTheme({ room }: ThemeProps) {
       />
       <hemisphereLight args={[MORNING.skyFill, MORNING.groundFill, MORNING.fill]} />
       {def.doorways.map((door, i) => (
-        <LightDoor key={i} roomId={def.id} wall={room.walls[door.wall]} offset={door.offset} width={door.width} height={door.height} look={MORNING.veil} line={false} />
+        <LightDoor key={i} roomId={def.id} wall={room.walls[door.wall]} offset={door.offset} width={door.width} height={door.height} look={MORNING.veil} line={false} clearFrom={2.8} />
       ))}
     </group>
   );
@@ -71,14 +71,17 @@ function Built({ assets }: { assets: GardenAssets }) {
       'willow',
     );
     const roses = new THREE.MeshStandardMaterial({ map: rosesMap, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8 });
+    const shoreMap = tilingMap('leafy_grass');
+    const shore = new THREE.MeshStandardMaterial({ map: shoreMap, vertexColors: true, roughness: 0.95, color: new THREE.Color().setRGB(2.2, 2.2, 2.2) });
+    calmGround(shore);
     scene.updateMatrixWorld(true);
     scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const role = (mesh.userData.mat as string | undefined) ?? '';
       const name = mesh.name;
-      if (name.includes('lily-pad') || name.includes('lily-flower') || name.includes('reeds')) {
-        asset.set(name.includes('lily-pad') ? `pad${name.slice(-1)}` : name.includes('flower') ? 'flower' : 'reeds', mesh);
+      if (name.includes('lily-pad') || name.includes('lily-flower') || name.includes('reeds') || name.includes('bamboo')) {
+        asset.set(name.includes('lily-pad') ? `pad${name.slice(-1)}` : name.includes('flower') ? 'flower' : name.includes('bamboo') ? 'bamboo' : 'reeds', mesh);
         return;
       }
       const m = mesh.clone();
@@ -86,14 +89,16 @@ function Built({ assets }: { assets: GardenAssets }) {
       m.matrixAutoUpdate = false;
       if (role === 'planks' || role === 'paint' || role === 'ground') {
         m.material = new THREE.MeshBasicMaterial({
-          map: role === 'ground' ? ground : planks,
-          color: role === 'paint' ? new THREE.Color().setRGB(1.15, 1.6, 1.05) : role === 'ground' ? '#ffffff' : new THREE.Color().setRGB(1.05, 0.98, 0.88),
+          map: role === 'ground' ? ground : role === 'paint' ? null : planks,
+          vertexColors: role === 'ground',
+          color: role === 'paint' ? new THREE.Color('#7d9a78').multiplyScalar(1.2) : role === 'ground' ? new THREE.Color().setRGB(1.6, 1.6, 1.6) : new THREE.Color().setRGB(1.05, 0.98, 0.88),
           lightMap,
           lightMapIntensity: gain,
         });
+        if (role === 'ground') calmGround(m.material as THREE.MeshBasicMaterial);
         baked.push(m);
       } else {
-        m.material = role === 'willow' ? willow : role === 'iron' ? iron : role === 'roses' ? roses : bark;
+        m.material = role === 'willow' ? willow : role === 'iron' ? iron : role === 'roses' ? roses : role === 'shore' ? shore : bark;
         live.push(m);
       }
     });
@@ -105,7 +110,7 @@ function Built({ assets }: { assets: GardenAssets }) {
     const g = new THREE.Group();
     meta.farWillows.forEach(([x, z, s, yaw], k) => {
       const v = k % 3;
-      const src = parts.live.filter((m) => m.userData.mat !== 'iron' && m.userData.mat !== 'roses' && m.name.endsWith(String(v)));
+      const src = parts.live.filter((m) => (m.userData.mat === 'willow' || m.userData.mat === 'bark') && m.name.endsWith(String(v)) && m.name.includes('willow'));
       const foot = GARDEN.willows[v].at;
       const holder = new THREE.Group();
       holder.position.set(x, 0, z);
@@ -139,6 +144,19 @@ function Built({ assets }: { assets: GardenAssets }) {
       ))}
     </>
   );
+}
+
+/** The grass photo's speckle, quietened: mostly its light and shade, its colour from the banks' own broad patches (Blender vertex colours). */
+function calmGround(m: THREE.Material) {
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+      diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, 0.25) / max(0.05, 0.42);`,
+    );
+  };
+  m.customProgramCacheKey = () => 'garden-ground';
 }
 
 /** The lightmap is the only light on baked surfaces: this is its exposure against the live sun. */
@@ -190,8 +208,13 @@ function Lilies({ assets, pads }: { assets: GardenAssets; pads: Map<string, THRE
       const mat = swaying(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), 'reeds');
       g.add(instanced(reeds.geometry, mat, meta.reeds.map(([x, z, s, yaw]) => at(x, GARDEN.waterY + 0.05, z, yaw, s))));
     }
+    const bamboo = pads.get('bamboo');
+    if (bamboo && meta.bamboo) {
+      const mat = swaying(new THREE.MeshStandardMaterial({ map: assets.bambooMap, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8, color: '#e8ecd8' }), 'reeds');
+      g.add(instanced(bamboo.geometry, mat, meta.bamboo.map(([x, y, z, yaw, s]) => at(x, y, z, yaw, s))));
+    }
     return g;
-  }, [meta, pads]);
+  }, [meta, pads, assets.bambooMap]);
   return <primitive object={group} />;
 }
 

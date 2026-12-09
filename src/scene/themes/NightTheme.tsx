@@ -144,7 +144,7 @@ function Sky({ swirlPaintingId }: { swirlPaintingId?: string }) {
  * of the frame darkens into the starred dark of the passage veil beyond, so
  * stepping through is one continuous fall into night.
  */
-export function LightDoor({ roomId, wall, offset, width, height, look, lineColor = '#ffe2b8', line = true }: { roomId: string; wall: Wall; offset: number; width: number; height: number; look?: VeilLook; lineColor?: string; /** Draw the outline of light (off where the theme frames the door itself). */ line?: boolean }) {
+export function LightDoor({ roomId, wall, offset, width, height, look, lineColor = '#ffe2b8', line = true, clearFrom = 5 }: { roomId: string; wall: Wall; offset: number; width: number; height: number; look?: VeilLook; lineColor?: string; /** Draw the outline of light (off where the theme frames the door itself). */ line?: boolean; /** Metres from the door at which its veil begins to show. */ clearFrom?: number }) {
   const materials = useMemo(
     () => ({
       line: new THREE.MeshBasicMaterial({ color: new THREE.Color(lineColor).multiplyScalar(1.4), toneMapped: false }),
@@ -176,7 +176,7 @@ export function LightDoor({ roomId, wall, offset, width, height, look, lineColor
     pane.current.getWorldPosition(centre);
     const d = Math.hypot(camera.position.x - centre.x, camera.position.z - centre.z);
     // Clear from 5 m away, fully dark from 0.8 m.
-    const k = THREE.MathUtils.clamp((5 - d) / 4.2, 0, 1);
+    const k = THREE.MathUtils.clamp((clearFrom - d) / (clearFrom - 0.8), 0, 1);
     u.uAlpha.value = k * k * (3 - 2 * k);
     pane.current.visible = u.uAlpha.value > 0.002;
     // Walking out, the whole screen goes to black just before the threshold,

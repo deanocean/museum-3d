@@ -35,6 +35,8 @@ export const PROFILES: Record<FrameStyle, (aspect: number) => P[]> = {
     ...arc(0.94, 0.55, 0.06, 180, 0, 5).map(([d, z]): P => [d, 0.55 + (z - 0.55) * k]),
     [1, 0.2],
   ],
+  // Worn gilding: the same carved moulding, a little flatter.
+  antiqueGilt: (k) => PROFILES.gilded(k * 0.8),
   // Dark-stained wood: rounded outer edge, a broad flat, and a cove into the sight edge.
   darkWood: (k) => [
     [0, 0],

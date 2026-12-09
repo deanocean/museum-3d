@@ -157,4 +157,4 @@ export interface BlockedArea {
   outline: readonly Vec2[];
 }
 
-export type FrameStyle = 'gilded' | 'darkWood' | 'blackLacquer';
+export type FrameStyle = 'gilded' | 'antiqueGilt' | 'darkWood' | 'blackLacquer';

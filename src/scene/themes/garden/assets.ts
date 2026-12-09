@@ -14,6 +14,7 @@ export interface GardenMeta {
   flowers: Spot[]; // x, z, scale, yaw
   reeds: Spot[]; // x, z, scale, yaw
   farWillows: Spot[]; // x, z, scale, yaw
+  bamboo?: Spot[]; // x, y, z, yaw, scale
   plants: Record<string, Spot[]>; // x, y, z, yaw, scale
   lightmap: { range: number };
   sun: { dir: [number, number, number]; strength: number; color: [number, number, number]; sky: number };
@@ -24,6 +25,7 @@ export interface GardenAssets {
   lightMap: THREE.Texture;
   willowLeaves: THREE.Texture;
   rosesMap: THREE.Texture;
+  bambooMap: THREE.Texture;
   meta: GardenMeta;
 }
 
@@ -38,8 +40,11 @@ export function loadGarden(): Promise<GardenAssets> {
     tex.loadAsync(`${BASE}lightmap.png`),
     tex.loadAsync(`${BASE}willow.png`),
     tex.loadAsync(`${BASE}roses.png`),
+    tex.loadAsync(`${BASE}bamboo.png`),
     fetch(`${BASE}meta.json`).then((r) => r.json() as Promise<GardenMeta>),
-  ]).then(([gltf, lightMap, willowLeaves, rosesMap, meta]) => {
+  ]).then(([gltf, lightMap, willowLeaves, rosesMap, bambooMap, meta]) => {
+    bambooMap.colorSpace = THREE.SRGBColorSpace;
+    bambooMap.flipY = false;
     rosesMap.colorSpace = THREE.SRGBColorSpace;
     rosesMap.flipY = false;
     lightMap.flipY = false;
@@ -49,10 +54,10 @@ export function loadGarden(): Promise<GardenAssets> {
     lightMap.minFilter = THREE.LinearMipmapLinearFilter;
     lightMap.anisotropy = 4;
     willowLeaves.colorSpace = THREE.SRGBColorSpace;
-    willowLeaves.wrapT = THREE.RepeatWrapping;
+    willowLeaves.wrapS = willowLeaves.wrapT = THREE.RepeatWrapping;
     willowLeaves.flipY = false;
     willowLeaves.anisotropy = 4;
-    return { scene: gltf.scene, lightMap, willowLeaves, rosesMap, meta };
+    return { scene: gltf.scene, lightMap, willowLeaves, rosesMap, bambooMap, meta };
   });
   return loading;
 }

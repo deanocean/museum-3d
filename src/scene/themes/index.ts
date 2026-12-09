@@ -69,6 +69,8 @@ export interface ThemeEntry {
    * visitor sets foot in the lobby.
    */
   warmViews?: readonly (readonly [number, number, number, number])[];
+  /** Set false where haze fills the room but the works should stay clear of it (they hang close to the visitor). */
+  canvasFog?: boolean;
   /** Look of the passage that leads into a room of this theme. */
   passage: { wall: string; floor: string; light: string };
 }
@@ -155,6 +157,7 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     ambience: 'quiet',
     footsteps: 'stone',
     fog: { color: MORNING.haze, density: 0.022 },
+    canvasFog: false,
     isolated: true,
     veil: MORNING.veil,
     warmViews: [

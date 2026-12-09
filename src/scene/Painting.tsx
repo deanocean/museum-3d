@@ -30,6 +30,12 @@ const gold = () =>
 
 const FRAMES: Record<FrameStyle, FrameSpec> = {
   gilded: { width: 0.095, depth: 0.07, material: gold },
+  // Old, worn gilding: darker and duller, for works seen out of doors where bright gold would glare.
+  antiqueGilt: {
+    width: 0.075,
+    depth: 0.055,
+    material: () => new THREE.MeshStandardMaterial({ color: '#8a6a3a', metalness: 0.75, roughness: 0.55, envMapIntensity: 0.7 }),
+  },
   darkWood: {
     width: 0.075,
     depth: 0.06,
@@ -133,6 +139,7 @@ export function Painting({ placed, theme }: PaintingProps) {
             normalScale={[reliefStrength, reliefStrength]}
             clearcoat={0.35}
             clearcoatRoughness={0.38}
+            fog={theme.canvasFog !== false}
             userData={{ envScale: 0.35 }}
           />
         </mesh>
