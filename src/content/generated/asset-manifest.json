@@ -203,6 +203,18 @@
       ],
       "source": "https://polyhaven.com/a/leafy_grass",
       "licence": "CC0"
+    },
+    "bark_willow": {
+      "res": "1k",
+      "process": 2,
+      "maps": [
+        "diff",
+        "nor_gl",
+        "rough",
+        "ao"
+      ],
+      "source": "https://polyhaven.com/a/bark_willow",
+      "licence": "CC0"
     }
   },
   "models": {
