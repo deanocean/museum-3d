@@ -1,5 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMuseum } from '../../../state/store';
 import * as THREE from 'three';
 import { GARDEN } from '../../../content/rooms/garden';
 import { LightDoor } from '../NightTheme';
@@ -41,7 +42,11 @@ export function GardenTheme({ room }: ThemeProps) {
     <group position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
       <GardenSky />
       <GardenWater />
-      {assets && <Built assets={assets} />}
+      {assets && (
+        <BuiltGuard>
+          <Built assets={assets} />
+        </BuiltGuard>
+      )}
       <primitive object={target} position={[6, 0, -9]} />
       <directionalLight
         ref={sun}
@@ -280,4 +285,19 @@ function Plants({ id, spots }: { id: string; spots: readonly (readonly number[])
     };
   }, [id, spots]);
   return group ? <primitive object={group} /> : null;
+}
+
+/** If building the garden from its files throws, say so on screen instead of leaving an empty pond. */
+class BuiltGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(e: unknown) {
+    console.error('[garden] build', e);
+    useMuseum.setState({ loadNotice: `光之花園建置失敗：${(e instanceof Error ? e.message : String(e)).slice(0, 120)}` });
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }

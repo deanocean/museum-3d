@@ -14,6 +14,7 @@ export function Overlay() {
   const resuming = useMuseum((s) => s.resuming);
   const veil = useMuseum((s) => s.veil);
   const veilTint = useMuseum((s) => s.veilTint);
+  const loadNotice = useMuseum((s) => s.loadNotice);
   const prepared = useMuseum((s) => s.prepared);
   const shotAt = useMuseum((s) => s.shotAt);
 
@@ -33,6 +34,7 @@ export function Overlay() {
       {shotAt > 0 && <ShotToast key={shotAt} />}
       {focused && <div className="focus-dim" />}
       {started && <SoundToggle />}
+      {started && prepared && loadNotice && <div className="load-notice">{loadNotice}</div>}
       {focused && <InfoCard paintingId={focused} />}
     </div>
   );

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { useMuseum } from '../../../state/store';
 
 /**
  * The garden built in Blender (scripts/blender/garden.py): one glTF with the
@@ -35,14 +36,41 @@ let loading: Promise<GardenAssets> | null = null;
 export function loadGarden(): Promise<GardenAssets> {
   if (loading) return loading;
   const tex = new THREE.TextureLoader();
+  // Each file is named, so a failure (or a file still not here after a while) says which one, on screen too.
+  const pending = new Set<string>();
+  const track = <T,>(name: string, p: Promise<T>) => {
+    pending.add(name);
+    return p.then(
+      (v) => {
+        pending.delete(name);
+        return v;
+      },
+      (e: unknown) => {
+        const why = e instanceof Error ? e.message : String(e);
+        useMuseum.setState({ loadNotice: `光之花園載入失敗：${name}（${why.slice(0, 120)}）` });
+        throw new Error(`${name}: ${why}`);
+      },
+    );
+  };
+  const slow = setTimeout(() => {
+    if (pending.size && !useMuseum.getState().loadNotice) useMuseum.setState({ loadNotice: `光之花園還在載入：${[...pending].join('、')}` });
+  }, 45000);
   loading = Promise.all([
-    new GLTFLoader().loadAsync(`${BASE}garden.gltf.json`),
-    tex.loadAsync(`${BASE}lightmap.png`),
-    tex.loadAsync(`${BASE}willow.png`),
-    tex.loadAsync(`${BASE}roses.png`),
-    tex.loadAsync(`${BASE}bamboo.png`),
-    fetch(`${BASE}meta.json`).then((r) => r.json() as Promise<GardenMeta>),
+    track('garden.gltf.json', new GLTFLoader().loadAsync(`${BASE}garden.gltf.json`)),
+    track('lightmap.png', tex.loadAsync(`${BASE}lightmap.png`)),
+    track('willow.png', tex.loadAsync(`${BASE}willow.png`)),
+    track('roses.png', tex.loadAsync(`${BASE}roses.png`)),
+    track('bamboo.png', tex.loadAsync(`${BASE}bamboo.png`)),
+    track(
+      'meta.json',
+      fetch(`${BASE}meta.json`).then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json() as Promise<GardenMeta>;
+      }),
+    ),
   ]).then(([gltf, lightMap, willowLeaves, rosesMap, bambooMap, meta]) => {
+    clearTimeout(slow);
+    if (useMuseum.getState().loadNotice?.startsWith('光之花園還在載入')) useMuseum.setState({ loadNotice: null });
     bambooMap.colorSpace = THREE.SRGBColorSpace;
     bambooMap.flipY = false;
     rosesMap.colorSpace = THREE.SRGBColorSpace;
