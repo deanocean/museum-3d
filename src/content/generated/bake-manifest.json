@@ -3,8 +3,8 @@
     "lobby": {
       "gltf": "bake/lobby.gltf.json",
       "lightMap": "bake/lobby.lightmap.png",
-      "scale": 4.221515128261284,
-      "input": "81c85792a9534db8"
+      "scale": 3.9515345095934116,
+      "input": "f81c49ebbe9ea35b"
     },
     "figurative-house": {
       "gltf": "bake/figurative-house.gltf.json",
