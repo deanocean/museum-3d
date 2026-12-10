@@ -258,7 +258,7 @@ def paint(tag, tris):
     out[..., 2] *= 1 - 0.05 * noise(H, W, 1.8 * ppm, rng)
 
     # Old limewash ghosts higher up: thin, flaking, mostly in joints.
-    if tone in ('red', 'dark', 'cool', 'warm'):
+    if tone in ('red', 'dark', 'cool', 'warm') and v1 - base > 2.5:
         for _ in range(int(rng.integers(0, 3))):
             cu = rng.uniform(u0, u1)
             cv = rng.uniform(base + 1.5, v1 - 0.8)

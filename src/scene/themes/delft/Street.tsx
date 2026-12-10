@@ -52,6 +52,8 @@ function materials() {
     brickWarm: weathered(std({ ...brickTile(), color: '#f0cdb2' }), { seed: 3, ground: G, mottle: 0.24 }),
     brickCool: weathered(std({ ...brickTile(), color: '#c9b6ae' }), { seed: 4, ground: G, bloom: 0.26, mottle: 0.4 }),
     water: new THREE.MeshStandardMaterial({ color: '#3a4636', roughness: 0.1, metalness: 0.5 }),
+    lead: new THREE.MeshStandardMaterial({ color: '#5d6062', roughness: 0.55, metalness: 0.4 }),
+    darkWater: new THREE.MeshStandardMaterial({ color: '#23261f', roughness: 0.9 }),
     oak: std({ map: tiled(planks, 1.2), color: '#8a6a4a', roughness: 0.7 }),
     limewash: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#efebe0', useColorMap: false, normalScale: 1.4 }, { color: '#efebe0' }),
     yellowBrick: std({ map: tiled(brickWall('yellow'), WALL_BRICK_TILE), color: '#e8dccb' }),
@@ -705,10 +707,11 @@ const bendFar: Opening[] = [
  * blued by distance. Not lit by the street's sun; it only stands in the sky.
  */
 function ChurchTower() {
-  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#a9a8a6', fog: false }), []);
-  const dark = useMemo(() => new THREE.MeshBasicMaterial({ color: '#8f8e8e', fog: false }), []);
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#a7adb3', fog: false }), []);
+  const dark = useMemo(() => new THREE.MeshBasicMaterial({ color: '#8b9198', fog: false }), []);
+  // Seen down the bend over its roofs (the camera's far plane is 80 m: it stands nearer, and smaller, than the real one).
   return (
-    <group position={[-14, 0, -78]} userData={{ kitSkip: true, bake: 'skip' }}>
+    <group position={[14, 0, -55]} scale={0.66} userData={{ kitSkip: true, bake: 'skip' }}>
       <mesh position-y={18} material={mat}>
         <boxGeometry args={[9, 36, 9]} />
       </mesh>
@@ -1378,7 +1381,7 @@ function HallFrontDetails({ mats }: { mats: Mats }) {
   return (
     <group>
       {/* The gable stone in its moulded frame, over the frame's head. */}
-      <mesh position={[X + 0.04, 3.55, 5]} rotation-y={Math.PI / 2} material={stone} castShadow receiveShadow>
+      <mesh position={[X + 0.052, 3.55, 5]} rotation-y={Math.PI / 2} material={stone} castShadow receiveShadow>
         <planeGeometry args={[1.05, 0.7]} />
       </mesh>
       <mesh position={[X + 0.02, 3.55, 5]} material={mats.stone} castShadow receiveShadow>
@@ -1421,22 +1424,22 @@ function HallFrontDetails({ mats }: { mats: Mats }) {
       {/* A bay tree in a clay pot either side of the frame. */}
       {[3.45, 6.55].map((z, i) => (
         <group key={z} position={[X + 0.32, G, z]}>
-          <Prop id="planter_pot_clay" scale={0.75} rotation-y={i * 1.3} />
-          <Prop id="shrub_04" position-y={0.32} scale={0.42} rotation-y={0.8 + i * 2.1} />
+          <Prop id="planter_pot_clay" scale={1.5} rotation-y={i * 1.3} />
+          <Prop id="shrub_03" position-y={0.3} scale={2.2} rotation-y={0.8 + i * 2.1} />
         </group>
       ))}
       {/* The downpipe between the hall's house and the right neighbour, a water butt under its shoe. */}
-      <mesh position={[X + 0.07, 3.2, 9.2]} material={mats.iron} castShadow>
-        <cylinderGeometry args={[0.045, 0.045, 6.4, 10]} />
+      <mesh position={[X + 0.07, 2.5, 9.2]} material={mats.lead} castShadow>
+        <cylinderGeometry args={[0.04, 0.04, 5.0, 10]} />
       </mesh>
       <group position={[X + 0.4, G, 9.55]}>
-        <mesh position-y={0.42} material={mats.darkWood} castShadow receiveShadow>
-          <cylinderGeometry args={[0.3, 0.27, 0.84, 18, 1, true]} />
+        <mesh position-y={0.34} material={mats.oak} castShadow receiveShadow>
+          <cylinderGeometry args={[0.3, 0.26, 0.68, 18, 1, true]} />
         </mesh>
-        <mesh position-y={0.8} rotation-x={-Math.PI / 2} material={mats.water}>
+        <mesh position-y={0.6} rotation-x={-Math.PI / 2} material={mats.darkWater}>
           <circleGeometry args={[0.29, 18]} />
         </mesh>
-        {[0.12, 0.72].map((y) => (
+        {[0.1, 0.58].map((y) => (
           <mesh key={y} position-y={y} material={mats.iron}>
             <torusGeometry args={[0.29 + (y > 0.4 ? 0.006 : -0.018), 0.012, 6, 24]} />
           </mesh>

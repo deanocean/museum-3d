@@ -725,7 +725,7 @@ function KitchenGarden({ mats }: { mats: Mats }) {
   const p1 = -0.6;
   const zc = (C.passageEnd + g.z) / 2;
   const len = C.passageEnd - g.z;
-  const linen = useMemo(() => new THREE.MeshStandardMaterial({ color: '#efeadb', roughness: 0.95, side: THREE.DoubleSide }), []);
+  const linen = useMemo(() => new THREE.MeshStandardMaterial({ color: '#d9d1bf', roughness: 0.95, side: THREE.DoubleSide }), []);
   const lineGeo = useMemo(() => {
     // A sheet hanging from the line, sagging a little between pegs and stirred out of flat.
     const geo = new THREE.PlaneGeometry(1.1, 0.8, 12, 8);
@@ -761,11 +761,17 @@ function KitchenGarden({ mats }: { mats: Mats }) {
         </mesh>
       ))}
       {/* Low clipped box along the path's edges. */}
-      {Array.from({ length: 9 }, (_, i) =>
-        [p0 - 0.2, p1 + 0.2].map((x, k) => (
-          <Prop key={`${i}-${k}`} id="shrub_03" position={[x, 0.08, C.passageEnd - 0.5 - i * 0.62]} rotation-y={i * 1.7 + k} scale={[0.28, 0.2, 0.28]} />
+      {Array.from({ length: 13 }, (_, i) =>
+        [p0 - 0.18, p1 + 0.18].map((x, k) => (
+          <Prop key={`${i}-${k}`} id="shrub_03" position={[x, 0.06, C.passageEnd - 0.45 - i * 0.41]} rotation-y={i * 1.7 + k} scale={[1.7, 0.75, 1.7]} />
         )),
       )}
+      {/* Fuller green in the beds: currant bushes, ferns in the shade of the left wall. */}
+      <Prop id="shrub_02" position={[-3.25, 0.08, -10.2]} rotation-y={0.6} scale={0.55} />
+      <Prop id="shrub_02" position={[1.2, 0.08, -7.4]} rotation-y={2.2} scale={0.45} />
+      {[-6.0, -6.9, -9.6].map((z, i) => (
+        <Prop key={z} id="fern_02" position={[-2.3 + (i % 2) * 0.3, 0.08, z]} rotation-y={i * 2.4} scale={0.8} />
+      ))}
       {/* The left bed: a young apple tree, herbs and greens in rows. */}
       <Pole from={[-2.85, 0, -8.6]} to={[-2.8, 1.7, -8.5]} r={0.06} material={mats.pole} />
       <Pole from={[-2.8, 1.5, -8.5]} to={[-3.2, 2.2, -8.8]} r={0.035} material={mats.pole} />
@@ -802,11 +808,11 @@ function KitchenGarden({ mats }: { mats: Mats }) {
         </mesh>
       </group>
       <Prop id="periwinkle_plant" position={[1.2, 0.08, -10.5]} rotation-y={0.4} scale={0.9} />
-      {/* Linen on a line across the garden, from a hook in the left wall to a post by the right one. */}
-      <Pole from={[g.x0 + 0.05, 1.95, -7.3]} to={[g.x1 - 0.25, 1.95, -7.6]} r={0.005} material={mats.lead} />
-      <Pole from={[g.x1 - 0.25, 0, -7.6]} to={[g.x1 - 0.25, 2.05, -7.6]} r={0.04} material={mats.pole} />
-      <mesh geometry={lineGeo} position={[-2.75, 1.54, -7.37]} rotation-y={-0.05} material={linen} castShadow receiveShadow />
-      <mesh geometry={lineGeo} position={[0.3, 1.6, -7.5]} rotation-y={-0.05} scale={[0.6, 0.75, 1]} material={linen} castShadow receiveShadow />
+      {/* Linen drying on a line along the left bed, from the passage's wall to a post by the apple tree. */}
+      <Pole from={[-3.35, 1.9, -5.6]} to={[-3.35, 1.9, -9.6]} r={0.005} material={mats.lead} />
+      <Pole from={[-3.35, 0, -9.6]} to={[-3.35, 1.98, -9.6]} r={0.035} material={mats.pole} />
+      <mesh geometry={lineGeo} position={[-3.37, 1.52, -6.6]} rotation-y={Math.PI / 2} scale={[0.85, 0.9, 1]} material={linen} castShadow receiveShadow />
+      <mesh geometry={lineGeo} position={[-3.37, 1.6, -7.7]} rotation-y={Math.PI / 2 + 0.06} scale={[0.5, 0.6, 1]} material={linen} castShadow receiveShadow />
       {/* The water butt in the back corner, a watering pail beside it. */}
       <group position={[g.x0 + 0.42, 0, g.z + 0.42]}>
         <mesh position-y={0.45} material={mats.plankDark} castShadow receiveShadow>
