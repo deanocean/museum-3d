@@ -14,11 +14,15 @@ import { THEMES } from './scene/themes';
 import { useMuseum } from './state/store';
 import { Overlay } from './ui/Overlay';
 
+const FORCE_MSAA = typeof location !== 'undefined' && new URLSearchParams(location.search).has('msaa');
+
 export function App() {
   const quality = useMuseum((s) => s.quality);
   // Painted rooms blur their own edges: no need for multisampling, ambient occlusion or extra pixels there.
   const painted = useMuseum((s) => s.currentRoomId === 'garden');
   const high = quality === 'high' && !painted;
+  // ?msaa keeps multisampling on in the painted garden too (to compare its edges with and without).
+  const msaa = high || (painted && FORCE_MSAA);
   useAudioFollowsRoom();
 
   return (
@@ -38,7 +42,7 @@ export function App() {
           <Prewarm />
           <ScreenshotKey />
         </Suspense>
-        <EffectComposer multisampling={high ? 4 : 0}>
+        <EffectComposer multisampling={msaa ? 4 : 0}>
           {/* Contact shadow where live objects (frames, benches, stanchions) meet walls and floors; kept light, as the bake already darkens the architecture. */}
           <>{high && <N8AO aoRadius={0.4} distanceFalloff={0.6} intensity={1} halfRes quality="medium" />}</>
           <Bloom mipmapBlur luminanceThreshold={0.9} luminanceSmoothing={0.2} intensity={0.6} />

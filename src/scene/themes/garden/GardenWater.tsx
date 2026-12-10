@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { GARDEN } from '../../../content/rooms/garden';
 import { waterRipples } from '../waterRipples';
-import { MORNING } from './GardenSky';
+import { DAY } from './daylight';
 
 /**
  * Monet's pond: a still mirror of sky, willows and bridge (three's
@@ -17,13 +17,16 @@ const shader = {
   uniforms: {
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
     color: { value: new THREE.Color('#ffffff') },
-    deep: { value: new THREE.Color('#3b4a34') },
+    deep: { value: DAY.deep },
+    uTint: { value: DAY.tint },
+    uNoon: { value: 0 },
+    uSky: { value: new THREE.Color('#8fa6d6') },
     tDiffuse: { value: null as THREE.Texture | null },
     textureMatrix: { value: new THREE.Matrix4() },
     tRipples: { value: null as THREE.Texture | null },
     uTime: { value: 0 },
-    uSunDir: { value: MORNING.sunDir },
-    uSunColor: { value: MORNING.sunColor },
+    uSunDir: { value: DAY.sunDir },
+    uSunColor: { value: DAY.sunColor },
   },
   vertexShader: /* glsl */ `
     uniform mat4 textureMatrix;
@@ -41,6 +44,9 @@ const shader = {
   fragmentShader: /* glsl */ `
     uniform vec3 color;
     uniform vec3 deep;
+    uniform vec3 uTint;
+    uniform float uNoon;
+    uniform vec3 uSky;
     uniform sampler2D tDiffuse;
     uniform sampler2D tRipples;
     uniform float uTime;
@@ -57,12 +63,15 @@ const shader = {
       vec3 view = normalize(cameraPosition - vWorld);
       float grazing = 1.0 - clamp(view.y, 0.0, 1.0);
       vec4 uv = vUv;
-      uv.xy += n * 0.012 * uv.w * (0.3 + grazing);
+      // At noon a breath of wind breaks up what the water mirrors: softer, more colour than shape.
+      uv.xy += n * 0.012 * uv.w * (0.3 + grazing) * (1.0 + 1.6 * uNoon);
       vec3 refl = texture2DProj(tDiffuse, uv).rgb;
       // Schlick, with water's 0.02 at normal incidence, softened: a pond is never a perfect mirror.
       float f = 0.58 + 0.38 * pow(grazing, 2.0);
-      // The pond's own green-brown runs through the mirror: never a perfect silver.
-      vec3 col = mix(deep * (0.9 + 0.2 * r1), refl * mix(vec3(1.0), vec3(0.72, 0.86, 0.66), 0.55), f);
+      // The pond's own colour runs through the mirror (green-brown at morning, blue at noon): never a perfect silver.
+      vec3 col = mix(deep * (0.9 + 0.2 * r1), refl * uTint, f);
+      // Noon: the sky's blue and lilac lie over everything the pond holds, as in the 1906 Water Lilies.
+      col = mix(col, uSky * (0.85 + 0.3 * r2), uNoon * 0.32);
       // Sun glitter where the breeze tilts the water toward it.
       vec2 q = vWorld.xz * 2.7;
       float g1 = texture2D(tRipples, q + vec2(uTime * 0.05, -uTime * 0.03)).r + texture2D(tRipples, q.yx * 1.31 - vec2(uTime * 0.04, 0.0)).r - 1.0;
@@ -101,7 +110,9 @@ export function GardenWater() {
   }, []);
   useEffect(() => () => water.dispose(), [water]);
   useFrame((_, delta) => {
-    (water.material as THREE.ShaderMaterial).uniforms.uTime.value += delta;
+    const u = (water.material as THREE.ShaderMaterial).uniforms;
+    u.uTime.value += delta;
+    u.uNoon.value = DAY.t;
   });
   return <primitive object={water} />;
 }

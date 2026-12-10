@@ -8,8 +8,8 @@ import type { GroundLevel, RoomDef, Vec2 } from '../types';
  * there to an island, and the first work floats at the island's edge, where
  * the real bridge stands beside its painting.
  *
- * This is the first slice: morning at the bridge. Noon among the lilies,
- * the boat on the afternoon river and the windy hill at dusk follow.
+ * Morning at the bridge, then noon among the lilies (GARDEN.noon); the boat
+ * on the afternoon river and the windy hill at dusk follow.
  *
  * Local plan (metres, north is −z), doorway in the south edge at z = 0:
  *
@@ -73,6 +73,51 @@ export const GARDEN = {
     { at: [-6.4, -14.6] as Vec2, height: 6.2, radius: 3.2, lean: 0.1, toward: 1.2 },
     { at: [-9.5, -12.5] as Vec2, height: 8.0, radius: 4.6, lean: 0.06, toward: 0.8 },
   ],
+  /**
+   * Noon among the lilies. From the island's east end a boardwalk runs under a
+   * pergola hung with wisteria (where the light turns from morning to noon), on
+   * over open water to a low deck in the middle of a second, wider pond: lilies
+   * in rafts all round it, the sky and its clouds lying in the water between
+   * them, two willows on islets letting their strands down to the water. The
+   * 1906 Water Lilies stands on an easel at the deck's far end, facing back.
+   */
+  noon: {
+    /** The second pond (an ellipse, as `pond`); the two meet in a low neck the pergola crosses. */
+    pond: { cx: 58, cz: -10, rx: 30, rz: 22 },
+    /** The boardwalk from the island to the deck, its boards x0 … x1, z0 … z1 (y = 0). */
+    walk: { x0: 16.4, x1: 36.1, z0: -10.3, z1: -8.7 },
+    /** The pergola over the walk: iron hoops from x0 to x1, `width` across, hung with wisteria. */
+    pergola: { x0: 18.4, x1: 27.4, width: 2.3, height: 2.55 },
+    /** The deck in the middle of the lilies. */
+    deck: { x0: 36, x1: 41.4, z0: -12.0, z1: -7.4 },
+    /** Islets of bank, each holding a willow leaning out over the water toward the deck. */
+    islets: [
+      [
+        [36.4, -17.6],
+        [38.6, -16.5],
+        [41.3, -17.1],
+        [42.2, -19.0],
+        [40.6, -20.8],
+        [37.6, -20.6],
+        [36.0, -19.2],
+      ],
+      [
+        [42.6, -2.6],
+        [44.8, -2.0],
+        [46.4, -3.2],
+        [45.9, -5.1],
+        [43.8, -5.6],
+        [42.2, -4.4],
+      ],
+    ] as Vec2[][],
+    willows: [
+      { at: [39.2, -18.8] as Vec2, height: 7.6, radius: 4.4, lean: 0.16, toward: 2.94 },
+      { at: [44.4, -3.8] as Vec2, height: 6.6, radius: 3.6, lean: 0.14, toward: -0.42 },
+    ],
+    easel: { at: [40.3, -9.35] as Vec2, view: [38.05, -10.0] as Vec2, yaw: -1.85, tilt: 0.1, centre: 1.3, canvas: [0.941, 0.899] as Vec2 },
+    /** Where the light has fully turned: local x at which morning starts to give way, and where noon is whole. */
+    light: { from: 19.5, to: 28.5 },
+  },
 } as const;
 
 /** The bridge deck's height above the lawn at x (a parabolic arch). */
@@ -100,6 +145,15 @@ export const GARDEN_OUTLINE: readonly Vec2[] = [
   [12.9, -13.1],
   [15.4, -12.8],
   [16.7, -10.5],
+  // The boardwalk under the wisteria, on to the deck among the lilies (GARDEN.noon).
+  [16.9, -10.15],
+  [36.25, -10.15],
+  [36.25, -11.8],
+  [41.2, -11.8],
+  [41.2, -7.6],
+  [36.25, -7.6],
+  [36.25, -8.85],
+  [16.9, -8.85],
   [16.4, -7.5],
   [14.3, -6.2],
   [11.7, -6.6],
@@ -148,6 +202,13 @@ export const garden: RoomDef = {
       offset: 0,
       centerHeight: GARDEN.easel.centre,
       easel: { at: GARDEN.easel.at, yaw: GARDEN.easel.yaw, tilt: GARDEN.easel.tilt },
+    },
+    {
+      paintingId: 'water-lilies-1906',
+      wall: 14,
+      offset: 0,
+      centerHeight: GARDEN.noon.easel.centre,
+      easel: { at: GARDEN.noon.easel.at, yaw: GARDEN.noon.easel.yaw, tilt: GARDEN.noon.easel.tilt },
     },
   ],
   levels: BRIDGE_LEVELS,

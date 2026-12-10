@@ -29,6 +29,7 @@ export interface GardenAssets {
   willowLeaves: THREE.Texture;
   rosesMap: THREE.Texture;
   bambooMap: THREE.Texture;
+  wisteriaMap: THREE.Texture;
   meta: GardenMeta;
 }
 
@@ -63,6 +64,7 @@ export function loadGarden(): Promise<GardenAssets> {
     track('willow.png', tex.loadAsync(`${BASE}willow.png`)),
     track('roses.png', tex.loadAsync(`${BASE}roses.png`)),
     track('bamboo.png', tex.loadAsync(`${BASE}bamboo.png`)),
+    track('wisteria.png', tex.loadAsync(`${BASE}wisteria.png`)),
     track(
       'meta.json',
       fetch(fresh(`${BASE}meta.json`)).then((r) => {
@@ -71,13 +73,16 @@ export function loadGarden(): Promise<GardenAssets> {
       }),
     ),
     simplifierReady,
-  ]).then(([gltf, lightMap, willowLeaves, rosesMap, bambooMap, meta]) => {
+  ]).then(([gltf, lightMap, willowLeaves, rosesMap, bambooMap, wisteriaMap, meta]) => {
     clearTimeout(slow);
     if (useMuseum.getState().loadNotice?.startsWith('光之花園還在載入')) useMuseum.setState({ loadNotice: null });
     bambooMap.colorSpace = THREE.SRGBColorSpace;
     bambooMap.flipY = false;
     rosesMap.colorSpace = THREE.SRGBColorSpace;
     rosesMap.flipY = false;
+    wisteriaMap.colorSpace = THREE.SRGBColorSpace;
+    wisteriaMap.flipY = false;
+    wisteriaMap.anisotropy = 4;
     lightMap.flipY = false;
     lightMap.channel = 1;
     lightMap.colorSpace = THREE.SRGBColorSpace;
@@ -88,7 +93,7 @@ export function loadGarden(): Promise<GardenAssets> {
     willowLeaves.wrapS = willowLeaves.wrapT = THREE.RepeatWrapping;
     willowLeaves.flipY = false;
     willowLeaves.anisotropy = 4;
-    return { scene: gltf.scene, lightMap, willowLeaves, rosesMap, bambooMap, meta };
+    return { scene: gltf.scene, lightMap, willowLeaves, rosesMap, bambooMap, wisteriaMap, meta };
   });
   return loading;
 }

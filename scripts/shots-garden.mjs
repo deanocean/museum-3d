@@ -23,9 +23,18 @@ const VIEWS = [
   ['05b-easel-side', 13.6, -11.6, 2.39, -0.12],
   ['06-easel-and-bridge', 15.6, -9.6, 1.5, -0.02],
   ['07-island-back', 15.5, -8.5, Math.PI / 2 - 0.2, 0.0],
+  // Noon among the lilies (GARDEN.noon): the pergola, the deck, the 1906 Water Lilies.
+  ['08-pergola-mouth', 15.6, -9.5, -Math.PI / 2, 0.0],
+  ['09-pergola-inside', 21.5, -9.5, -Math.PI / 2, 0.05],
+  ['10-noon-arrive', 28.5, -9.5, -Math.PI / 2 - 0.15, -0.05],
+  ['11-noon-easel-view', 38.05, -10.0, -1.855, -0.04],
+  ['12-noon-willow', 38.4, -11.4, -0.25, 0.05],
+  ['13-noon-south', 40.5, -8.0, Math.PI - 0.5, -0.08],
+  ['14-noon-back', 40.8, -7.9, Math.PI / 2 - 0.3, 0.0],
 ];
 
-const { page, errors, close } = await openMuseum();
+// QUERY=debug&msaa shoots the same views with multisampling on in the garden (to compare edges).
+const { page, errors, close } = await openMuseum({ query: process.env.QUERY ?? 'debug' });
 await page.waitForTimeout(Number(process.env.WAIT ?? 8000));
 const only = process.env.ONLY?.split(',');
 for (const [name, x, z, yaw, pitch] of VIEWS) {
