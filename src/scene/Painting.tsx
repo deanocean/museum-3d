@@ -192,8 +192,9 @@ export function Painting({ placed, theme }: PaintingProps) {
             />
           </mesh>
           {/* Stretcher depth: dark sides so the canvas reads as an object, not a decal. */}
-          <mesh position-z={(CANVAS_OFFSET - 0.004) / 2} userData={OCCLUDER}>
-            <boxGeometry args={[w, h, CANVAS_OFFSET - 0.004]} />
+          {/* A painter's stretcher is about 2 cm deep; a hung one sits out from the wall. */}
+          <mesh position-z={easel ? CANVAS_OFFSET - 0.013 : (CANVAS_OFFSET - 0.004) / 2} userData={OCCLUDER}>
+            <boxGeometry args={[w, h, easel ? 0.02 : CANVAS_OFFSET - 0.004]} />
             {[0, 1, 2, 3, 4].map((i) => (
               // A painter's canvas shows its tacked linen edges; a hung one, dark sides.
               <meshStandardMaterial

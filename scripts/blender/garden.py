@@ -532,8 +532,7 @@ def willow(index, spec):
             end = crown_c + out * reach + Vector((0, 0, H * rng.uniform(0.0, 0.18)))
             ctrl = tip + out * reach * 0.45 + Vector((0, 0, rng.uniform(0.05, 0.35)))
             pts = [bezier(tip, ctrl, end, t) for t in np.linspace(0, 1, 6)]
-            tube(bm, uv, pts, 0.035, 0.01, sides=4)
-            branches.append(pts)
+            branches.append(pts)  # drawn leafy, with the strands (below)
     me = bpy.data.meshes.new(f"willow:trunk-{index}")
     bm.to_mesh(me)
     bm.free()
@@ -553,7 +552,7 @@ def willow(index, spec):
     col = bm.loops.layers.color.new("Col")
     normals = {}
     # The dark inner mass, so the crown is never see-through at its heart.
-    for layer, (f_r, shade, hem) in enumerate(((0.62, 0.42, 1.6),)):
+    for layer, (f_r, shade, hem) in enumerate(((0.55, 0.42, 1.6),)):
         n = max(10, int(2 * math.pi * R * f_r / 0.6))
         a0 = rng.uniform(0, 6.283)
         for s in range(n):
@@ -563,7 +562,7 @@ def willow(index, spec):
             # Lobes: the crown bulges and dips round its rim, so no two willows are drums.
             lobe = 1 + 0.22 * noise.noise(Vector((math.cos(a) * 1.3 + seed, math.sin(a) * 1.3, layer * 0.7)))
             ring = R * f_r * lobe
-            top = z_peak - (1 - f_r) * 0.6 + rng.uniform(-0.25, 0.2) - 0.25 * layer
+            top = z_peak - 0.9 + rng.uniform(-0.35, 0.2)  # kept under the strands' roots
             dome_h = ring * rng.uniform(0.45, 0.65)
             shoulder_z = top - dome_h
             # Outer hem ragged: some strands nearly to the water, some a metre or two short.
@@ -608,6 +607,21 @@ def willow(index, spec):
                         loop[col] = (max(0.0, min(1.0, (tt - 0.25) / 0.75)), phase, min(1.0, shade * (0.72 + 0.28 * (1 - tt)) + lit), 1)
                 prev = (v0, v1, t, hw)
 
+    # The secondary branches themselves, clothed in leaves (the mass texture), so above
+    # the curtain they read as leafy sprays, not bare dark ribs.
+    bm.faces.ensure_lookup_table()
+    for pts in branches:
+        before = len(bm.faces)
+        tube(bm, uv, pts, 0.09, 0.05, sides=5)
+        bm.faces.ensure_lookup_table()
+        for f in bm.faces[before:]:
+            for loop in f.loops:
+                u_, v_ = loop[uv].uv
+                loop[uv].uv = (0.04 + 0.42 * (u_ % 1.0), 0.35 + 0.3 * min(1.0, v_ / 3.0))
+                loop[col] = (0.0, rng.random(), 0.85, 1)
+            for v in f.verts:
+                q = v.co - ell_c
+                normals[v] = Vector((q.x / ell_r.x ** 2, q.y / ell_r.y ** 2, max(q.z, -ell_r.z * 0.3) / ell_r.z ** 2)).normalized()
     # The curtain: strands hanging from the secondary branches, each a card of the
     # branchlet texture facing outward, the outer ones nearly to the water, so the
     # silhouette is ragged and light comes through between them.
@@ -917,12 +931,12 @@ def reed_clump():
         # Now and then a flag iris: a yellow or violet bloom on a stalk among the blades.
         if b % 29 == 0:
             top = root + Vector((0, 0, h * 0.95)) + lean * h * 0.6
-            hue = (0.45, 0.40, 0.58)  # violet only: the yellow ones read as scraps of paper
+            hue = (0.36, 0.32, 0.5)  # violet only: the yellow ones read as scraps of paper
             for k in range(3):
                 a2 = a + k * 2.094
                 d = Vector((math.cos(a2), math.sin(a2), 0))
-                vs = [bm.verts.new(top), bm.verts.new(top + d * 0.045 + Vector((0, 0, 0.035)) + Vector((-d.y, d.x, 0)) * 0.018),
-                      bm.verts.new(top + d * 0.065 - Vector((0, 0, 0.03))), bm.verts.new(top + d * 0.045 + Vector((0, 0, 0.035)) - Vector((-d.y, d.x, 0)) * 0.018)]
+                vs = [bm.verts.new(top), bm.verts.new(top + d * 0.03 + Vector((0, 0, 0.022)) + Vector((-d.y, d.x, 0)) * 0.012),
+                      bm.verts.new(top + d * 0.045 - Vector((0, 0, 0.025))), bm.verts.new(top + d * 0.03 + Vector((0, 0, 0.022)) - Vector((-d.y, d.x, 0)) * 0.012)]
                 f = bm.faces.new(vs)
                 for loop in f.loops:
                     loop[col] = (*hue, 1)
@@ -1037,6 +1051,24 @@ while z > -31:
         if rng.random() < 0.13:
             meta["flowers"].append([round(px + rng.uniform(-0.1, 0.1), 3), round(pz + rng.uniform(-0.1, 0.1), 3), round(rng.uniform(0.85, 1.25), 3), round(rng.uniform(0, 6.283), 3)])
     z -= 0.3
+
+# Layers between the drifts: a scatter of single small pads on the open water, and a few
+# rafts of big old pads near the boards and bridge with buds and full blooms, so near,
+# middle and far water each read differently.
+for _ in range(1400):
+    px, pz = rng.uniform(-19, 27), rng.uniform(-31, 1.5)
+    if lily_spot(px, pz) or rng.random() < 0.6 or on_boards(px, pz, 0.35) or bank_dist(px, pz) > -0.3 or math.hypot(px, pz) < 2.5:
+        continue
+    meta["lilies"].append([round(px, 3), round(pz, 3), round(rng.uniform(0.08, 0.2), 3), round(rng.uniform(0, 6.283), 3), rng.randrange(3)])
+for cx, cz in ((3.2, -6.0), (-3.0, -5.2), (6.5, -12.3), (12.0, -5.2), (1.5, -12.6), (9.0, -6.6)):
+    for _ in range(26):
+        a, rr = rng.uniform(0, 6.283), 1.3 * math.sqrt(rng.random())
+        px, pz = cx + math.cos(a) * rr, cz + math.sin(a) * rr
+        if on_boards(px, pz, 0.3) or bank_dist(px, pz) > -0.25:
+            continue
+        meta["lilies"].append([round(px, 3), round(pz, 3), round(rng.uniform(0.3, 0.52), 3), round(rng.uniform(0, 6.283), 3), rng.randrange(3)])
+        if rng.random() < 0.22:
+            meta["flowers"].append([round(px, 3), round(pz, 3), round(rng.choice((0.55, 1.1, 1.35)), 3), round(rng.uniform(0, 6.283), 3)])
 
 # Reeds and irises along the shores, thinning out toward the boards.
 for key, poly in BANKS.items():
@@ -1171,9 +1203,9 @@ def ring_spots(count, e0, e1, behind_door_clear=True):
 
 # Willows all round the shore, near ones big, the next row back lost in the haze.
 willow_ring = []
-for x, z in ring_spots(22, 1.06, 1.35):
+for x, z in ring_spots(34, 1.06, 1.35):
     willow_ring.append([round(x, 2), round(z, 2), round(rng.uniform(0.85, 1.25), 3), round(rng.uniform(0, 6.283), 3)])
-for x, z in ring_spots(26, 1.4, 2.0):
+for x, z in ring_spots(46, 1.4, 2.1):
     willow_ring.append([round(x, 2), round(z, 2), round(rng.uniform(1.0, 1.5), 3), round(rng.uniform(0, 6.283), 3)])
 meta["farWillows"] = willow_ring
 
