@@ -80,8 +80,9 @@ const shader = {
 export function GardenWater() {
   const water = useMemo(() => {
     const r = new Reflector(new THREE.PlaneGeometry(170, 170), {
-      textureWidth: 1024,
-      textureHeight: 1024,
+      // Half resolution: the garden's painted haze softens the reflection anyway.
+      textureWidth: 512,
+      textureHeight: 512,
       clipBias: 0.002,
       shader,
     });
