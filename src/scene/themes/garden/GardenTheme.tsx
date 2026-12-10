@@ -8,6 +8,7 @@ import type { ThemeProps } from '../types';
 import { loadGarden, loadModelParts, tilingMap, type GardenAssets } from './assets';
 import { GardenSky, MORNING } from './GardenSky';
 import { GardenWater } from './GardenWater';
+import { Scatter, simplified, updateScatters } from './scatter';
 import { swaying, WIND } from './wind';
 
 /**
@@ -37,9 +38,23 @@ export function GardenTheme({ room }: ThemeProps) {
   useFrame((_, delta) => {
     WIND.time += Math.min(delta, 0.1);
   });
+  // The scattered plants, pads and far willows are sorted for the visitor's eye just before each frame is drawn
+  // (once the eye has moved for it), so nothing out of view is drawn and far copies are lighter.
+  const root = useRef<THREE.Group>(null);
+  const scene = useThree((s) => s.scene);
+  useEffect(() => {
+    const prev = scene.onBeforeRender;
+    scene.onBeforeRender = function (renderer, sc, cam, ...rest) {
+      prev.call(this, renderer, sc, cam, ...rest);
+      if (cam === camera && root.current) updateScatters(root.current, cam);
+    };
+    return () => {
+      scene.onBeforeRender = prev;
+    };
+  }, [scene, camera]);
 
   return (
-    <group position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
+    <group ref={root} position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
       <GardenSky />
       <GardenWater />
       {assets && (
@@ -123,27 +138,27 @@ function Built({ assets }: { assets: GardenAssets }) {
     return { baked, live: liveMeshes, asset, willow, bark };
   }, [scene, lightMap, meta, willowLeaves, rosesMap]);
 
-  // Far willows round the pond: copies of the third willow.
+  // Far willows round the pond: copies of the three near ones, one instanced draw per part, only those in view (or in the pond's mirror).
   const far = useMemo(() => {
     const g = new THREE.Group();
-    meta.farWillows.forEach(([x, z, s, yaw], k) => {
-      const v = k % 3;
+    for (let v = 0; v < 3; v++) {
       const src = parts.live.filter((m) => (m.userData.mat === 'willow' || m.userData.mat === 'bark') && m.name.endsWith(String(v)) && m.name.includes('willow'));
       const foot = GARDEN.willows[v].at;
-      const holder = new THREE.Group();
-      holder.position.set(x, 0, z);
-      holder.rotation.y = yaw;
-      // Each a little different: some taller and narrower, some broad and low.
-      const tall = 0.8 + ((x * 7.13 + z * 3.71) % 1 + 1) % 1 * 0.45;
-      holder.scale.set(s, s * tall, s);
-      for (const m of src) {
-        const c = new THREE.Mesh(m.geometry, m.material);
-        c.matrixAutoUpdate = true;
-        c.position.set(-foot[0], 0, -foot[1]);
-        holder.add(c);
-      }
-      g.add(holder);
-    });
+      const toFoot = new THREE.Matrix4().makeTranslation(-foot[0], 0, -foot[1]);
+      const matrices = meta.farWillows
+        .filter((_, k) => k % 3 === v)
+        .map(([x, z, s, yaw]) => {
+          // Each a little different: some taller and narrower, some broad and low.
+          const tall = 0.8 + ((((x * 7.13 + z * 3.71) % 1) + 1) % 1) * 0.45;
+          return new THREE.Matrix4()
+            .compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(_up, yaw), new THREE.Vector3(s, s * tall, s))
+            .multiply(toFoot);
+        });
+      // The whole tree's bounds for every part, so a trunk and its crown come and go together.
+      const box = new THREE.Box3();
+      for (const m of src) box.union(new THREE.Box3().setFromBufferAttribute(m.geometry.getAttribute('position') as THREE.BufferAttribute));
+      for (const m of src) g.add(new Scatter([{ geometry: m.geometry, upTo: Infinity }], m.material as THREE.Material, matrices, { mirrorY: GARDEN.waterY, bounds: box.getBoundingSphere(new THREE.Sphere()) }));
+    }
     return g;
   }, [parts, meta]);
 
@@ -183,15 +198,6 @@ export const UNMIRRORED_LAYER = 9;
 /** The lightmap is the only light on baked surfaces: this is its exposure against the live sun. */
 const BAKE_GAIN = 1.55;
 
-function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, matrices: THREE.Matrix4[]) {
-  const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
-  matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
-  mesh.instanceMatrix.needsUpdate = true;
-  mesh.computeBoundingSphere();
-  mesh.frustumCulled = false;
-  return mesh;
-}
-
 const _q = new THREE.Quaternion();
 const _up = new THREE.Vector3(0, 1, 0);
 function at(x: number, y: number, z: number, yaw: number, s: number) {
@@ -209,45 +215,42 @@ function Lilies({ assets, pads }: { assets: GardenAssets; pads: Map<string, THRE
       const src = pads.get(`pad${v}`);
       if (!src) continue;
       const list = meta.lilies.filter((l) => l[4] === v).map(([x, z, s, yaw]) => at(x, y, z, yaw, s));
-      const padMesh = instanced(src.geometry, padMat, list);
       // Young pads fresher, old ones bronzed at the rim: a little hue and value per pad.
-      const tint = new THREE.Color();
-      list.forEach((_, i) => {
+      const colors = list.map((_, i) => {
         const h = Math.sin(i * 12.9898 + v * 78.233) * 43758.5453;
         const f = h - Math.floor(h);
         // Three families: fresh yellow-green, deep blue-green, and bronzed old pads.
         const g2 = Math.abs(h * 7.7) % 1;
-        if (g2 < 0.5) padMesh.setColorAt(i, tint.setRGB(0.9 + 0.35 * f, 1.0 + 0.15 * f, 0.7 + 0.1 * f));
-        else if (g2 < 0.85) padMesh.setColorAt(i, tint.setRGB(0.7 + 0.15 * f, 0.85 + 0.1 * f, 0.85 + 0.15 * f));
-        else padMesh.setColorAt(i, tint.setRGB(1.15 + 0.2 * f, 0.9 + 0.1 * f, 0.65));
+        if (g2 < 0.5) return new THREE.Color().setRGB(0.9 + 0.35 * f, 1.0 + 0.15 * f, 0.7 + 0.1 * f);
+        if (g2 < 0.85) return new THREE.Color().setRGB(0.7 + 0.15 * f, 0.85 + 0.1 * f, 0.85 + 0.15 * f);
+        return new THREE.Color().setRGB(1.15 + 0.2 * f, 0.9 + 0.1 * f, 0.65);
       });
       // Pads lie on the water: their mirror image would sit right under them, unseen, for a third of the pond's triangles.
-      padMesh.layers.set(UNMIRRORED_LAYER);
-      g.add(padMesh);
+      // Past a dozen metres a pad is a few pixels across: a coarser outline there.
+      g.add(new Scatter([{ geometry: src.geometry, upTo: 12 }, { geometry: simplified(src.geometry, 0.3), upTo: Infinity }], padMat, list, { layer: UNMIRRORED_LAYER, colors }));
     }
     const flower = pads.get('flower');
     if (flower) {
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide, emissive: '#3a2a2a', emissiveIntensity: 0.25 });
-      const blooms = instanced(flower.geometry, mat, meta.flowers.map(([x, z, s, yaw]) => at(x, y + 0.01, z, yaw, s)));
       // Mostly white, some pink and rose, as Monet planted them.
       const hue = [new THREE.Color(1, 1, 1), new THREE.Color(1, 0.78, 0.84), new THREE.Color(1, 0.62, 0.72), new THREE.Color(1, 0.96, 0.82)];
-      meta.flowers.forEach((_, i) => {
+      const colors = meta.flowers.map((_, i) => {
         const h = Math.sin(i * 7.31 + 1.7) * 43758.5453;
         const f = h - Math.floor(h);
-        blooms.setColorAt(i, hue[f < 0.5 ? 0 : f < 0.72 ? 1 : f < 0.88 ? 2 : 3]);
+        return hue[f < 0.5 ? 0 : f < 0.72 ? 1 : f < 0.88 ? 2 : 3];
       });
-      blooms.layers.set(UNMIRRORED_LAYER);
-      g.add(blooms);
+      const matrices = meta.flowers.map(([x, z, s, yaw]) => at(x, y + 0.01, z, yaw, s));
+      g.add(new Scatter([{ geometry: flower.geometry, upTo: 14 }, { geometry: simplified(flower.geometry, 0.35), upTo: Infinity }], mat, matrices, { layer: UNMIRRORED_LAYER, colors }));
     }
     const reeds = pads.get('reeds');
     if (reeds) {
       const mat = swaying(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), 'reeds');
-      g.add(instanced(reeds.geometry, mat, meta.reeds.map(([x, z, s, yaw]) => at(x, GARDEN.waterY + 0.05, z, yaw, s))));
+      g.add(new Scatter([{ geometry: reeds.geometry, upTo: Infinity }], mat, meta.reeds.map(([x, z, s, yaw]) => at(x, GARDEN.waterY + 0.05, z, yaw, s)), { mirrorY: GARDEN.waterY }));
     }
     const bamboo = pads.get('bamboo');
     if (bamboo && meta.bamboo) {
       const mat = swaying(new THREE.MeshStandardMaterial({ map: assets.bambooMap, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.8, color: '#e8ecd8' }), 'reeds');
-      g.add(instanced(bamboo.geometry, mat, meta.bamboo.map(([x, y, z, yaw, s]) => at(x, y, z, yaw, s))));
+      g.add(new Scatter([{ geometry: bamboo.geometry, upTo: Infinity }], mat, meta.bamboo.map(([x, y, z, yaw, s]) => at(x, y, z, yaw, s)), { mirrorY: GARDEN.waterY }));
     }
     return g;
   }, [meta, pads, assets.bambooMap]);
@@ -267,13 +270,29 @@ function Plants({ id, spots }: { id: string; spots: readonly (readonly number[])
         variants.forEach((parts, v) => {
           const matrices = spots.filter((_, k) => k % variants.length === v).map(([x, y, z, yaw, s]) => at(x, y, z, yaw, s));
           if (!matrices.length) return;
+          // The whole plant's bounds for each of its parts, so a plant never shows only some of its leaves.
+          const box = new THREE.Box3();
+          for (const p of parts) box.union(new THREE.Box3().setFromBufferAttribute(p.geometry.getAttribute('position') as THREE.BufferAttribute));
+          const bounds = box.getBoundingSphere(new THREE.Sphere());
           for (const p of parts) {
             const mat = (p.material as THREE.MeshStandardMaterial).clone();
             mat.side = THREE.DoubleSide;
-            const mesh = instanced(p.geometry, mat, matrices);
+            if (mat.transparent) {
+              // Blended grass leaves are drawn as cut-outs, edges softened by the multisampling:
+              // no back-to-front sorting, and nothing drawn a second time for the ambient occlusion's transparency pass.
+              mat.transparent = false;
+              mat.depthWrite = true;
+              mat.alphaTest = 0.4;
+              mat.alphaToCoverage = true;
+            }
+            // Full leaves near; past 12 m about a third of the triangles, past 28 m about a tenth.
+            const levels = [
+              { geometry: p.geometry, upTo: 12 },
+              { geometry: simplified(p.geometry, 0.3), upTo: 28 },
+              { geometry: simplified(p.geometry, 0.1, 0.05), upTo: Infinity },
+            ];
             // Small plants are left out of the pond's mirror: too many triangles for too little.
-            mesh.layers.set(UNMIRRORED_LAYER);
-            g.add(mesh);
+            g.add(new Scatter(levels, mat, matrices, { layer: UNMIRRORED_LAYER, bounds }));
           }
         });
         setGroup(g);
