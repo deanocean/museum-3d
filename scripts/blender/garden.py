@@ -398,60 +398,85 @@ for key, poly in BANKS.items():
 
 # ---- willows ---------------------------------------------------------------------------
 def willow_texture():
-    """Willow foliage as Monet painted it: a mass of short, hanging leaf strokes, 512 x 1024,
-    for a strip of crown about a metre wide. The upper three quarters are nearly opaque
-    (olive, yellow-green and deep green dabs over each other); the bottom quarter breaks into
-    a ragged fringe of single hanging tips, and the sides are uneven so strips overlap."""
-    w, h = 512, 2048
-    img = np.zeros((h, w, 4), np.float32)
+    """Willow foliage, 1024 x 2048, two halves:
+    left (u 0-0.5): the crown's dark inner mass, short hanging leaf strokes over each other,
+      nearly opaque, breaking into a ragged fringe at the bottom;
+    right (u 0.5-1): two hanging branchlets (u 0.5-0.75, 0.75-1), a wavy stem thick with
+      narrow leaves angled down, thinning to a loose tip: the strands of the curtain."""
+    W, h = 1024, 2048
+    img = np.zeros((h, W, 4), np.float32)
     r = np.random.default_rng(7)
     palette = np.array([
         (0.30, 0.36, 0.16), (0.38, 0.44, 0.20), (0.46, 0.50, 0.24), (0.22, 0.29, 0.14),
         (0.52, 0.55, 0.30), (0.34, 0.33, 0.17), (0.27, 0.34, 0.22), (0.58, 0.60, 0.34),
     ], np.float32)
-    # The fringe's tips: where each hanging strand ends, and its column.
-    tips_x = r.uniform(0, w, 110)
-    tips_end = h * r.uniform(0.86, 0.995, 110)
-    yy, xx = np.mgrid[0:7, 0:3]
 
-    def dab(cx, cy, ln, wd, rgb):
-        """An elongated leaf stroke hanging down, drawn as a filled ellipse."""
-        x0, x1 = int(cx - wd - 1), int(cx + wd + 2)
-        y0, y1 = int(cy - ln - 1), int(cy + ln + 2)
-        if x1 <= 0 or x0 >= w or y1 <= 0 or y0 >= h:
+    def dab(x_lo, x_hi, cx, cy, ln, wd, rgb, ang=0.0):
+        """A leaf: a filled ellipse ln long, wd wide, tilted ang from hanging straight down,
+        kept within columns x_lo..x_hi."""
+        ext = ln + wd + 2
+        x0, x1 = max(x_lo, int(cx - ext)), min(x_hi, int(cx + ext))
+        y0, y1 = max(0, int(cy - ext)), min(h, int(cy + ext))
+        if x1 <= x0 or y1 <= y0:
             return
-        x0c, x1c, y0c, y1c = max(0, x0), min(w, x1), max(0, y0), min(h, y1)
-        gy, gx = np.mgrid[y0c:y1c, x0c:x1c]
-        m = ((gx - cx) / wd) ** 2 + ((gy - cy) / ln) ** 2 <= 1.0
-        sl = img[y0c:y1c, x0c:x1c]
+        gy, gx = np.mgrid[y0:y1, x0:x1]
+        dx, dy = gx - cx, gy - cy
+        ca, sa = math.cos(ang), math.sin(ang)
+        a_ = dx * ca - dy * sa
+        b_ = dx * sa + dy * ca
+        m = (a_ / wd) ** 2 + (b_ / ln) ** 2 <= 1.0
+        sl = img[y0:y1, x0:x1]
         sl[m, :3] = rgb
         sl[m, 3] = 1.0
 
-    # Dense body: strokes everywhere above the fringe, uneven at the sides.
+    # Inner mass.
     for _ in range(26000):
         cy = r.uniform(-10, h * 0.9)
         edge = 0.06 + 0.08 * r.random()
-        cx = r.uniform(w * edge * r.random(), w * (1 - edge * r.random()))
+        cx = r.uniform(512 * edge * r.random(), 512 * (1 - edge * r.random()))
         k = r.integers(len(palette))
-        lift = 1.0 + 0.25 * (1 - cy / h)  # a little lighter toward the top, where the sun is
-        rgb = palette[k] * lift * r.uniform(0.85, 1.12)
-        dab(cx, cy, r.uniform(8, 15), r.uniform(2.6, 4.6), rgb)
-    # The fringe: strands of small leaves hanging on from the body to their tips.
-    for tx, te in zip(tips_x, tips_end):
-        y = h * 0.85
-        x = tx
+        lift = 1.0 + 0.25 * (1 - cy / h)
+        dab(0, 512, cx, cy, r.uniform(8, 15), r.uniform(2.6, 4.6), palette[k] * lift * r.uniform(0.85, 1.12))
+    for tx, te in zip(r.uniform(0, 512, 110), h * r.uniform(0.86, 0.995, 110)):
+        y, x = h * 0.85, tx
         while y < te:
             k = r.integers(len(palette))
-            dab(x + r.uniform(-4, 4), y, r.uniform(7, 12), r.uniform(1.8, 3.0), palette[k] * r.uniform(0.9, 1.15))
+            dab(0, 512, x + r.uniform(-4, 4), y, r.uniform(7, 12), r.uniform(1.8, 3.0), palette[k] * r.uniform(0.9, 1.15))
             y += r.uniform(9, 16)
             x += r.uniform(-1.5, 1.5)
+    # Two branchlets, each a bundle of three stems so a strand reads full, not a single line.
+    for slot in range(2):
+        lo, hi = 512 + slot * 256, 512 + (slot + 1) * 256
+        for stem in range(3):
+            x_c = lo + 128 + (stem - 1) * r.uniform(40, 60)
+            end = h * r.uniform(0.82, 0.99)
+            amp, freq, ph = r.uniform(4, 10), r.uniform(1.0, 2.5), r.uniform(0, 6.28)
+            tone = r.uniform(0.7, 1.15)
+            y = r.uniform(0, 60)
+            side = 1
+            while y < end:
+                t = y / end
+                sx = x_c + amp * math.sin(freq * t * 6.28 + ph)
+                if r.random() < 0.97 - 0.45 * t * t:
+                    k = r.integers(len(palette))
+                    ln = r.uniform(22, 34) * (1 - 0.35 * t)
+                    ang = side * math.radians(r.uniform(18, 40))
+                    off = math.sin(ang) * ln * 0.9
+                    dab(lo, hi, sx + off, y + math.cos(ang) * ln * 0.9, ln, r.uniform(4.0, 6.5), palette[k] * tone * r.uniform(0.85, 1.12), ang)
+                    side = -side
+                y += r.uniform(5, 9)
+            # The stem itself, thin and brownish-green.
+            for yy in range(int(end)):
+                sx = int(x_c + amp * math.sin(freq * yy / end * 6.28 + ph))
+                img[yy, max(lo, sx - 1):min(hi, sx + 2), :3] = (0.24, 0.26, 0.15)
+                img[yy, max(lo, sx - 1):min(hi, sx + 2), 3] = 1.0
     img = img[::-1]  # Blender images start at the bottom row
-    im = bpy.data.images.new("willow-leaves", w, h, alpha=True)
+    im = bpy.data.images.new("willow-leaves", W, h, alpha=True)
     im.pixels[:] = np.clip(img, 0, 1).ravel()
     im.filepath_raw = os.path.abspath(os.path.join(OUT, "willow.png"))
     im.file_format = "PNG"
     im.save()
-    print(f"willow texture: {float(img[..., 3].mean()):.2f} opaque", flush=True)
+    print(f"willow texture: mass {float(img[:, :512, 3].mean()):.2f}, strands {float(img[:, 512:, 3].mean()):.2f} opaque", flush=True)
     return im
 
 
@@ -485,6 +510,7 @@ def willow(index, spec):
         out = Vector((math.cos(a), math.sin(a), 0))
         tube(bm, uv, [foot + Vector((0, 0, 0.7)), foot + out * 0.35 + Vector((0, 0, 0.2)), foot + out * 0.7 + Vector((0, 0, -0.1))], 0.16, 0.05, sides=5)
     crown_c = top + Vector((0, 0, H * 0.18))
+    limb_tips, branches = [], []
     for k in range(7):
         a = 2 * math.pi * k / 7 + rng.uniform(-0.3, 0.3)
         out = Vector((math.cos(a), math.sin(a), 0))
@@ -492,6 +518,22 @@ def willow(index, spec):
         mid = top + out * R * 0.15 + Vector((0, 0, H * 0.3))
         pts = [bezier(top, mid, tip, t) for t in np.linspace(0, 1, 6)]
         tube(bm, uv, pts, 0.13, 0.04, sides=5)
+        limb_tips.append((tip, a))
+    # Secondary branches arch out from each limb over the dome, to a lobed, uneven rim:
+    # the strands of the curtain hang from them.
+    seed = rng.uniform(0, 100)
+    z_peak = crown_c.z + H * 0.5
+    for tip, a in limb_tips:
+        for j in range(rng.randint(3, 5)):
+            b = a + rng.uniform(-0.6, 0.6)
+            out = Vector((math.cos(b), math.sin(b), 0))
+            lobe = 1 + 0.25 * noise.noise(Vector((math.cos(b) * 1.4 + seed, math.sin(b) * 1.4, 0.3)))
+            reach = R * rng.uniform(0.75, 1.05) * lobe
+            end = crown_c + out * reach + Vector((0, 0, H * rng.uniform(0.0, 0.18)))
+            ctrl = tip + out * reach * 0.45 + Vector((0, 0, rng.uniform(0.05, 0.35)))
+            pts = [bezier(tip, ctrl, end, t) for t in np.linspace(0, 1, 6)]
+            tube(bm, uv, pts, 0.035, 0.01, sides=4)
+            branches.append(pts)
     me = bpy.data.meshes.new(f"willow:trunk-{index}")
     bm.to_mesh(me)
     bm.free()
@@ -510,9 +552,8 @@ def willow(index, spec):
     uv = bm.loops.layers.uv.new("UVMap")
     col = bm.loops.layers.color.new("Col")
     normals = {}
-    seed = rng.uniform(0, 100)
-    z_peak = crown_c.z + H * 0.5
-    for layer, (f_r, shade, hem) in enumerate(((0.6, 0.45, 2.2), (0.82, 0.68, 1.2), (1.0, 0.95, 0.35))):
+    # The dark inner mass, so the crown is never see-through at its heart.
+    for layer, (f_r, shade, hem) in enumerate(((0.62, 0.42, 1.6),)):
         n = max(10, int(2 * math.pi * R * f_r / 0.6))
         a0 = rng.uniform(0, 6.283)
         for s in range(n):
@@ -561,11 +602,64 @@ def willow(index, spec):
                         tt = prev[2] if lv in (prev[0], prev[1]) else t
                         w_here = prev[3] if lv in (prev[0], prev[1]) else hw
                         sgn = 1 if lv in (prev[1], v1) else -1
-                        loop[uv].uv = (u0 + 0.5 + sgn * w_here, 1 - tt)
+                        loop[uv].uv = (0.25 + sgn * 0.23, 1 - tt)
                         # Darker inside and low down, where little light gets in; lit on the dome.
                         lit = 0.12 if dd < dist[5] else 0.0
                         loop[col] = (max(0.0, min(1.0, (tt - 0.25) / 0.75)), phase, min(1.0, shade * (0.72 + 0.28 * (1 - tt)) + lit), 1)
                 prev = (v0, v1, t, hw)
+
+    # The curtain: strands hanging from the secondary branches, each a card of the
+    # branchlet texture facing outward, the outer ones nearly to the water, so the
+    # silhouette is ragged and light comes through between them.
+    n_strands = int(90 * R)
+    for _ in range(n_strands):
+        pts = rng.choice(branches)
+        t0 = rng.uniform(0.0, 1.0) ** 0.6
+        i0 = min(len(pts) - 2, int(t0 * (len(pts) - 1)))
+        f0 = t0 * (len(pts) - 1) - i0
+        root = pts[i0].lerp(pts[i0 + 1], f0) + Vector((rng.uniform(-0.15, 0.15), rng.uniform(-0.15, 0.15), 0))
+        rel = root - crown_c
+        rel.z = 0
+        d = rel.length
+        out = rel.normalized() if d > 0.05 else Vector((1, 0, 0))
+        if d > R * 0.65 and rng.random() < 0.8:
+            bottom = WATER + rng.uniform(0.15, 2.4)
+        else:
+            bottom = root.z - rng.uniform(1.2, 3.2)
+        length = max(0.8, root.z - bottom)
+        twist = rng.uniform(-0.55, 0.55)
+        side = Vector((-out.y, out.x, 0))
+        side = (side * math.cos(twist) + out * math.sin(twist)).normalized()
+        hw = rng.uniform(0.17, 0.28)
+        slot = rng.randrange(2)
+        u_lo, u_hi = 0.5 + slot * 0.25, 0.75 + slot * 0.25
+        phase = rng.random()
+        drift = rng.uniform(0.05, 0.35)
+        shade = min(1.0, 0.62 + 0.38 * d / R)
+        prev = None
+        segs = 7
+        for i in range(segs + 1):
+            t = i / segs
+            arch = min(1.0, t * length / 0.6)
+            p = root + out * (0.25 * math.sin(arch * math.pi * 0.5) + drift * t) + Vector((0, 0, 0.18 * math.sin(arch * math.pi) - length * t))
+            w_here = hw * (1 - 0.35 * t)
+            v0, v1 = bm.verts.new(p - side * w_here), bm.verts.new(p + side * w_here)
+            for v in (v0, v1):
+                q = v.co - ell_c
+                normals[v] = Vector((q.x / ell_r.x ** 2, q.y / ell_r.y ** 2, max(q.z, -ell_r.z * 0.3) / ell_r.z ** 2)).normalized()
+            if prev:
+                quad = [prev[0], prev[1], v1, v0]
+                gn = (prev[1].co - prev[0].co).cross(v0.co - prev[0].co)
+                if gn.dot(out) < 0:
+                    quad = list(reversed(quad))
+                f = bm.faces.new(quad)
+                for loop in f.loops:
+                    lv = loop.vert
+                    tt = prev[2] if lv in (prev[0], prev[1]) else t
+                    uu = u_hi if lv in (prev[1], v1) else u_lo
+                    loop[uv].uv = (uu, 1 - tt)
+                    loop[col] = (tt, phase, min(1.0, shade + (0.1 if tt < 0.15 else 0.0)), 1)
+            prev = (v0, v1, t)
     me = bpy.data.meshes.new(f"willow:strands-{index}")
     bm.to_mesh(me)
     vn = [normals[v] for v in bm.verts]
