@@ -10,12 +10,16 @@ import type { ThemeProps } from '../types';
 import { Courtyard, COURTYARD_SHADOW_LAYER } from './Courtyard';
 import { Kitchen, KITCHEN_WINDOW } from './Kitchen';
 import { Street, STREET_SHADOW_LAYER } from './Street';
-import { BeamedCeiling, CrossWindow, WindowGlow, faceOf, Footprint, PictureFrameDoor, Reveal, WallFace, WallGroup, type Opening } from './parts';
+import { BakePortal, SkyPortal, BeamedCeiling, CrossWindow, WindowGlow, faceOf, Footprint, PictureFrameDoor, Reveal, WallFace, WallGroup, type Opening } from './parts';
 import { Chandelier } from './Chandelier';
 import { Sunbeams, type WindowRect } from './Sunbeams';
 import { HallFurniture } from './HallFurniture';
 import { Decor } from './Decor';
-import { MARBLE_SQUARE, marbleChecker, marbleRoughness } from './textures';
+import { tiled } from './Courtyard';
+import { HallDetails } from './HallDetails';
+import { useGroupBake } from '../../bake/useGroupBake';
+import type { BakeSettings } from '../../bake/exportBake';
+import { DELFT_TILE, delftTiles, MARBLE_SQUARE, marbleChecker, marbleRoughness, PLASTER_STAIN_TILE, plasterStains, weatheredPlanks } from './textures';
 
 /** Height of the front hall and of the kitchen, metres. */
 export const HALL_HEIGHT = 4.2;
@@ -70,6 +74,13 @@ export interface DelftMaterials {
 function useDelftMaterials(): DelftMaterials {
   return useMemo(() => {
     const m = build();
+    // Age on the plaster: grime, patches, nail holes (WallFace UVs run in metres).
+    m.plaster.map = tiled(plasterStains(0.7), PLASTER_STAIN_TILE);
+    m.kitchenPlaster.map = tiled(plasterStains(0.85), PLASTER_STAIN_TILE * 0.75);
+    m.plaster.needsUpdate = m.kitchenPlaster.needsUpdate = true;
+    // Old oak takes little of the sky's reflection.
+    m.beam.envMapIntensity = 0.25;
+    m.beam.roughness = 0.95;
     // Daylight falls from the windows low in the walls: plaster darkens toward the ceiling.
     shadeTowardCeiling(m.plaster, 1.6, 4.2, 0.62);
     shadeTowardCeiling(m.kitchenPlaster, 1.4, 3.2, 0.7);
@@ -95,10 +106,10 @@ function build(): DelftMaterials {
     const gilt = new THREE.MeshStandardMaterial({ color: '#c9a259', metalness: 0.9, roughness: 0.35 });
     const ebony = scannedMaterial('dark_wood', { uvTile: 1, color: '#2b2522', roughness: 0.42, normalScale: 0.5 }, { color: '#16120f' });
     return {
-      plaster: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#e6dece', useColorMap: false, normalScale: 0.8, aoIntensity: 0.4 }, { color: '#e9e1d0' }),
-      kitchenPlaster: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#cdbfa6', useColorMap: false, normalScale: 1.3, aoIntensity: 0.7, sizeScale: 0.8 }, { color: '#d9ccb2' }),
+      plaster: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#e2d5bb', useColorMap: false, normalScale: 0.8, aoIntensity: 0.4 }, { color: '#e9e1d0' }),
+      kitchenPlaster: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#d8c9ab', useColorMap: false, normalScale: 1.3, aoIntensity: 0.7, sizeScale: 0.8 }, { color: '#d9ccb2' }),
       oak: scannedMaterial('medieval_wood', { uvTile: 1, color: '#a07a52', roughness: 0.85, normalScale: 0.5 }, { color: '#6a4c32' }),
-      beam: scannedMaterial('medieval_wood', { uvTile: 1, color: '#6b5038', roughness: 0.9 }, { color: '#4a3626' }),
+      beam: scannedMaterial('medieval_wood', { uvTile: 1, color: '#8a6a4a', roughness: 0.9 }, { color: '#4a3626' }),
       ebony,
       gilt,
       ebonyRipple: (() => {
@@ -163,7 +174,7 @@ function HouseLights({ room }: ThemeProps) {
     <group ref={group} position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
       <WallGroup wall={walls[2]}>
         {HALL_WINDOWS.map((o, i) => (
-          <WindowGlow key={i} o={o} intensity={9} />
+          <WindowGlow key={i} o={o} intensity={10} />
         ))}
       </WallGroup>
       <WallGroup wall={walls[4]}>
@@ -181,6 +192,8 @@ function House({ room }: ThemeProps) {
   const { placement, walls } = room;
   const m = useDelftMaterials();
   const root = useRef<THREE.Group>(null);
+  const baked = useRef<THREE.Group>(null);
+  useGroupBake(baked, HOUSE_BAKE, HOUSE_BAKE_GAIN);
   // Everything in the house casts shadows in the street's sun (see STREET_SHADOW_LAYER), again as models arrive.
   useEffect(() => {
     const mark = () => {
@@ -204,7 +217,7 @@ function House({ room }: ThemeProps) {
     rough.center.set(0.5, 0.5);
     rough.rotation = Math.PI / 4;
     rough.needsUpdate = true;
-    const mat = new THREE.MeshStandardMaterial({ map, roughnessMap: rough, roughness: 1, color: '#ffffff' });
+    const mat = new THREE.MeshStandardMaterial({ map, roughnessMap: rough, roughness: 1, color: '#e9e2d2', envMapIntensity: 0.55 });
     const hall: Vec2[] = [
       [-4, 1],
       [4, 1],
@@ -212,6 +225,14 @@ function House({ room }: ThemeProps) {
       [-4, 9],
     ];
     return { mat, geo: outlineGeometry(hall, MARBLE_SQUARE * 4) };
+  }, []);
+
+  // Oak boards between the beams, running across them (the plane's v runs along z).
+  const ceiling = useMemo(() => {
+    const map = weatheredPlanks().clone();
+    map.repeat.set(8 / 1.1, 8 / 2.4);
+    map.needsUpdate = true;
+    return new THREE.MeshStandardMaterial({ map, color: '#dcc0a0', roughness: 0.9, side: THREE.DoubleSide });
   }, []);
 
   // The shared wall between hall and kitchen, seen from each side.
@@ -223,6 +244,7 @@ function House({ room }: ThemeProps) {
 
   return (
     <group ref={root} position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
+      <group ref={baked} userData={{ bakeId: HOUSE_BAKE, bakeSettings: houseBakeSettings(room) }}>
       <mesh geometry={floor.geo} material={floor.mat} receiveShadow />
 
       {/* Hall walls. */}
@@ -234,13 +256,13 @@ function House({ room }: ThemeProps) {
       <WallFace wall={walls[7]} height={HALL_HEIGHT} material={m.plaster} />
       <WallFace wall={hallFace} height={HALL_HEIGHT} material={m.plaster} openings={[kitchenDoor]} />
 
-      {/* Black marble skirting round the hall, broken at the doors. */}
-      <Skirting wall={walls[0]} material={m.blackMarble} gaps={[{ offset: 0, width: FRAMES.courtyard.o.width }]} />
-      <Skirting wall={walls[1]} material={m.blackMarble} gaps={[{ offset: 0, width: FRAMES.street.o.width }]} />
-      <Skirting wall={walls[2]} material={m.blackMarble} gaps={[{ offset: 0, width: FRONT_DOOR.width }]} />
-      <Skirting wall={walls[3]} material={m.blackMarble} gaps={[]} />
-      <Skirting wall={walls[7]} material={m.blackMarble} gaps={[]} />
-      <Skirting wall={hallFace} material={m.blackMarble} gaps={[{ offset: kitchenDoor.offset, width: kitchenDoor.width + 0.6 }]} />
+      {/* A row of Delft tiles along the foot of the hall's walls, broken at the doors. */}
+      <Skirting wall={walls[0]} gaps={[{ offset: 0, width: FRAMES.courtyard.o.width }]} />
+      <Skirting wall={walls[1]} gaps={[{ offset: 0, width: FRAMES.street.o.width }]} />
+      <Skirting wall={walls[2]} gaps={[{ offset: 0, width: FRONT_DOOR.width }]} />
+      <Skirting wall={walls[3]} gaps={[]} />
+      <Skirting wall={walls[7]} gaps={[]} />
+      <Skirting wall={hallFace} gaps={[{ offset: kitchenDoor.offset, width: kitchenDoor.width + 0.6 }]} />
 
       {/* Street windows either side of the front door, and the door's own deep reveal. */}
       <WallGroup wall={walls[2]}>
@@ -268,12 +290,30 @@ function House({ room }: ThemeProps) {
         <PictureFrameDoor o={FRAMES.street.o} ebony={m.ebony} ripple={m.ebonyRipple} gilt={m.gilt} />
       </WallGroup>
 
+      {/* In the bake, daylight enters by the windows; the painted worlds beyond the frames give a softer light of their own. */}
+      <WallGroup wall={walls[FRAMES.courtyard.wall]}>
+        <BakePortal o={FRAMES.courtyard.o} light={{ color: '#f2dcb8', strength: 3 }} />
+      </WallGroup>
+      <WallGroup wall={walls[FRAMES.street.wall]}>
+        <BakePortal o={FRAMES.street.o} light={{ color: '#dfe3e6', strength: 2 }} />
+      </WallGroup>
+      <WallGroup wall={walls[4]}>
+        <SkyPortal o={KITCHEN_WINDOW} depth={WALL_DEPTH} />
+      </WallGroup>
+      <WallGroup wall={walls[2]}>
+        {HALL_WINDOWS.map((o, i) => (
+          <SkyPortal key={i} o={o} depth={WALL_DEPTH} />
+        ))}
+        <BakePortal o={FRONT_DOOR} />
+        <BakePortal o={FRONT_TRANSOM} />
+      </WallGroup>
+
       <WallGroup wall={walls[2]}>
         <Reveal o={FRONT_DOOR} depth={0.12} material={m.plaster} />
         <Reveal o={FRONT_TRANSOM} depth={0.12} material={m.plaster} />
       </WallGroup>
 
-      <BeamedCeiling x0={-4} x1={4} z0={1} z1={9} y={HALL_HEIGHT} spacing={0.95} beam={m.beam} plaster={m.plaster} />
+      <BeamedCeiling x0={-4} x1={4} z0={1} z1={9} y={HALL_HEIGHT} spacing={0.95} beam={m.beam} plaster={ceiling} />
       <Chandelier position={[0, HALL_HEIGHT, 5]} brass={m.brass} />
 
       {Object.entries(FOOTPRINTS).map(([id, f]) => (
@@ -281,34 +321,94 @@ function House({ room }: ThemeProps) {
       ))}
 
       <HallFurniture oak={m.oak} brass={m.brass} />
+      <HallDetails oak={m.oak} brass={m.brass} ebony={m.ebony} />
       <Decor oak={m.oak} ebony={m.ebony} brass={m.brass} />
       <Kitchen room={room} materials={m} />
-      <Courtyard m={m} />
-      <Street m={m} />
-      <Sunbeams windows={SUNLIT_WINDOWS} sunDir={SUN_DIR} density={0.065} />
+      </group>
+      <Courtyard m={m} bake={courtyardBakeSettings(room)} gain={COURTYARD_BAKE_GAIN} />
+      <Street m={m} bake={streetBakeSettings(room)} gain={STREET_BAKE_GAIN} />
+      <Sunbeams windows={SUNLIT_WINDOWS} sunDir={SUN_DIR} density={0.035} />
     </group>
   );
 }
 
-/** A low black marble skirting along a wall face, with gaps at openings (offset, width). */
-function Skirting({ wall, material, gaps }: { wall: ReturnType<typeof faceOf>; material: THREE.Material; gaps: { offset: number; width: number }[] }) {
+/** The hall and the kitchen have their daylight baked in Blender (scripts/blender/bake_room.py, mode 'full'). */
+export const HOUSE_BAKE = 'figurative-house';
+
+/**
+ * What Blender lights the house with: the sky seen through every opening and
+ * the sun, in the house's world frame. Linear RGB; the sky is radiance, the sun
+ * irradiance, in the units of three.js's physically based lights.
+ */
+function houseBakeSettings(room: ThemeProps['room']): BakeSettings {
+  const dir = SUN_DIR.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), room.placement.rotation);
+  return {
+    mode: 'full',
+    res: 2048,
+    samples: 160,
+    sky: new THREE.Color('#dfe6ee').multiplyScalar(BAKE_SKY).toArray(),
+    sun: { dir: dir.toArray(), color: new THREE.Color('#fff0d8').toArray(), strength: BAKE_SUN, angle: 2 },
+  };
+}
+const BAKE_SKY = 12;
+const BAKE_SUN = 8;
+/** Brightness of the baked light on screen (retunes without a rebake). */
+const HOUSE_BAKE_GAIN = 1.3;
+
+/** The courtyard (baked on its own, as COURTYARD_BAKE): out of doors under de Hooch's sun, high on the left, and an open sky. */
+/** The courtyard sun's direction, toward the sun, room-local: from the paving up to where CourtyardSun stands. */
+const COURTYARD_SUN_DIR = new THREE.Vector3(-4.2, 7.5, 3.15).normalize();
+function courtyardBakeSettings(room: ThemeProps['room']): BakeSettings {
+  const dir = COURTYARD_SUN_DIR.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), room.placement.rotation);
+  return {
+    mode: 'full',
+    res: 2048,
+    samples: 128,
+    sky: new THREE.Color('#cfdbe8').multiplyScalar(2).toArray(),
+    sun: { dir: dir.toArray(), color: new THREE.Color('#ffe2b4').toArray(), strength: 6, angle: 1.5 },
+  };
+}
+const COURTYARD_BAKE_GAIN = 1.25;
+
+/** Toward the street's sun, room-local: high on the left and behind the painter (as StreetSun). */
+const STREET_SUN_DIR = new THREE.Vector3(-0.3, 0.85, -0.45).normalize();
+function streetBakeSettings(room: ThemeProps['room']): BakeSettings {
+  const dir = STREET_SUN_DIR.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), room.placement.rotation);
+  return {
+    mode: 'full',
+    res: 2048,
+    samples: 128,
+    sky: new THREE.Color('#c8d6ea').multiplyScalar(2).toArray(),
+    sun: { dir: dir.toArray(), color: new THREE.Color('#ffe6c4').toArray(), strength: 7, angle: 1.5 },
+  };
+}
+const STREET_BAKE_GAIN = 0.7;
+
+/** A row of Delft tiles along a wall face, set 8 mm proud of it, with gaps at openings (offset, width). */
+function Skirting({ wall, gaps }: { wall: ReturnType<typeof faceOf>; gaps: { offset: number; width: number }[] }) {
   const spans = useMemo(() => {
     const cuts = gaps.map((g) => [g.offset - g.width / 2, g.offset + g.width / 2]).sort((a, b) => a[0] - b[0]);
-    const out: [number, number][] = [];
+    const out: { a: number; b: number; mat: THREE.MeshStandardMaterial }[] = [];
     let at = -wall.length / 2;
+    const push = (a: number, b: number) => {
+      // Whole tiles from the span's start; a cut tile at its end.
+      const map = delftTiles().clone();
+      map.repeat.set((b - a) / (8 * DELFT_TILE), 1);
+      map.needsUpdate = true;
+      out.push({ a, b, mat: new THREE.MeshStandardMaterial({ map, roughness: 0.22 }) });
+    };
     for (const [a, b] of cuts) {
-      if (a > at) out.push([at, a]);
+      if (a > at) push(at, a);
       at = Math.max(at, b);
     }
-    if (at < wall.length / 2) out.push([at, wall.length / 2]);
+    if (at < wall.length / 2) push(at, wall.length / 2);
     return out;
   }, [wall, gaps]);
   return (
     <WallGroup wall={wall}>
-      {spans.map(([a, b]) => (
-        // Its back stands 3 mm off the wall plane: flush, it would fight the far side of the wall (the gang's end wall) and flicker black there.
-        <mesh key={a} position={[(a + b) / 2, 0.07, 0.015]} material={material} receiveShadow castShadow>
-          <boxGeometry args={[b - a, 0.14, 0.024]} />
+      {spans.map(({ a, b, mat }) => (
+        <mesh key={a} position={[(a + b) / 2, DELFT_TILE / 2, 0.008]} material={mat} receiveShadow>
+          <planeGeometry args={[b - a, DELFT_TILE]} />
         </mesh>
       ))}
     </WallGroup>
@@ -326,7 +426,9 @@ function CourtyardSun() {
     t.position.set(-0.6, 0, -3.0);
     return t;
   }, []);
-  const pos = useMemo(() => new THREE.Vector3(-0.6, 0.66, 0.45).normalize().multiplyScalar(30).add(target.position), [target]);
+  // Close over the courtyard rather than far off: its cone starts just outside the hall's north wall and above its
+  // roof line, so no ray runs through the hall (whose walls cast no shadow in this light) to light its inside walls.
+  const pos = useMemo(() => new THREE.Vector3(-4.8, 7.5, 0.15), []);
   // Only the courtyard's own things cast shadows in this light: the hall's ceiling and walls stand between it and
   // the paving, but the picture has the sun on the stones.
   const light = useRef<THREE.SpotLight>(null);
@@ -343,14 +445,14 @@ function CourtyardSun() {
         color="#ffe2b4"
         intensity={4.6}
         decay={0}
-        angle={0.25}
+        angle={0.5}
         penumbra={0.3}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0008}
-        shadow-normalBias={0.06}
-        shadow-camera-near={20}
-        shadow-camera-far={42}
+        shadow-normalBias={0.04}
+        shadow-camera-near={2}
+        shadow-camera-far={25}
       />
       {/* Skylight: a broad soft panel high over the courtyard facing down, and one facing the house front. */}
       <rectAreaLight position={[-0.6, 7, -1.8]} rotation-x={-Math.PI / 2} width={7} height={5} intensity={1.0} color="#dfe6f0" />
@@ -382,8 +484,8 @@ function Sun() {
         color="#fff1d8"
         intensity={2.6}
         decay={0}
-        angle={0.27}
-        penumbra={0.25}
+        angle={0.36}
+        penumbra={0.15}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0004}
@@ -415,7 +517,7 @@ function StreetSun() {
   const sky = useRef<THREE.RectAreaLight>(null);
   useEffect(() => {
     light.current?.shadow.camera.layers.set(STREET_SHADOW_LAYER);
-    sky.current?.lookAt(9, STREET.groundY, 5);
+    sky.current?.lookAt(20, STREET.groundY + 1.5, 5);
   }, []);
   return (
     <>
@@ -425,7 +527,7 @@ function StreetSun() {
         position={pos}
         target={target}
         color="#fff0d6"
-        intensity={2.4}
+        intensity={1.8}
         decay={0}
         angle={0.3}
         penumbra={0.5}
@@ -437,8 +539,9 @@ function StreetSun() {
         shadow-camera-near={22}
         shadow-camera-far={60}
       />
-      {/* Open sky over the street, looking down at it and across at the house fronts. */}
-      <rectAreaLight ref={sky} position={[6, 6, 5]} width={16} height={12} intensity={2.2} color="#e6e8ea" />
+      {/* Open sky behind the painter: a panel along the hall's house front, facing across at the house fronts. Standing
+          in that wall's plane, it throws no light into the hall behind it (an area light casts no shadow). */}
+      <rectAreaLight ref={sky} position={[STREET.houseX + 2.4, STREET.groundY + 4.5, 5]} width={22} height={9} intensity={2.4} color="#e6e8ea" />
     </>
   );
 }

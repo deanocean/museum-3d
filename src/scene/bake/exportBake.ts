@@ -14,7 +14,13 @@ import { bakeKey, bakeRole } from './bakeKey';
  * emitters, its emitted radiance, so Blender can light the scene as the page does.
  */
 export interface BakeLight {
-  type: 'spot' | 'point';
+  type: 'spot' | 'point' | 'area';
+  /** Area lamps: size, and the way they face. */
+  width?: number;
+  height?: number;
+  normal?: number[];
+  /** An area that only guides Cycles to the sky outside a window (a light portal), giving no light of its own. */
+  portal?: boolean;
   position: number[];
   target?: number[];
   angle?: number;
@@ -25,7 +31,23 @@ export interface BakeLight {
   intensity: number;
 }
 
-export async function exportBake(scene: THREE.Scene, bakeId: string): Promise<{ glb: string; lights: BakeLight[]; counts: Record<string, number> }> {
+/**
+ * Per-group bake settings, set on the group's root as userData.bakeSettings.
+ * mode 'bounce' (default): the bake holds glow and the bounce of the live lights, which stay live.
+ * mode 'full': the bake holds all diffuse light (sky through the openings, sun, bounce);
+ * live lights then add only their specular highlights on baked meshes (see bakedLighting).
+ */
+export interface BakeSettings {
+  mode?: 'bounce' | 'full';
+  res?: number;
+  samples?: number;
+  /** Sky seen through every opening, linear RGB radiance. */
+  sky?: number[];
+  /** Sun: direction toward the sun (three.js world space), linear RGB irradiance (W/m², as Blender's sun strength), soft angle in degrees. */
+  sun?: { dir: number[]; color: number[]; strength: number; angle: number };
+}
+
+export async function exportBake(scene: THREE.Scene, bakeId: string): Promise<{ glb: string; lights: BakeLight[]; counts: Record<string, number>; settings: BakeSettings | null }> {
   scene.updateMatrixWorld(true);
   const groups: THREE.Object3D[] = [];
   scene.traverse((o) => o.userData.bakeId === bakeId && groups.push(o));
@@ -37,7 +59,29 @@ export async function exportBake(scene: THREE.Scene, bakeId: string): Promise<{ 
   const seen = new Set<string>();
 
   for (const g of groups) {
-    g.traverse((obj) => {
+    // A nested group with a bake of its own is left to that bake.
+    const walk = (obj: THREE.Object3D) => {
+      if (obj !== g && obj.userData.bakeId && obj.userData.bakeId !== bakeId) return;
+      visit(obj);
+      obj.children.forEach(walk);
+    };
+    const visit = (obj: THREE.Object3D) => {
+      // A lamp for the bake only (BakePortal): a rectangle facing along its local +Z; intensity is its radiance.
+      const area = obj.userData.bakeArea as { width: number; height: number; color: string; strength: number; portal?: boolean } | undefined;
+      if (area) {
+        const q = obj.getWorldQuaternion(new THREE.Quaternion());
+        lights.push({
+          type: 'area',
+          position: obj.getWorldPosition(new THREE.Vector3()).toArray(),
+          normal: new THREE.Vector3(0, 0, 1).applyQuaternion(q).toArray(),
+          width: area.width,
+          height: area.height,
+          color: new THREE.Color(area.color).toArray(),
+          intensity: area.strength,
+          ...(area.portal ? { portal: true } : {}),
+        });
+        return;
+      }
       const light = obj as THREE.SpotLight;
       if (light.isSpotLight || (obj as THREE.PointLight).isPointLight) {
         if (light.intensity > 0 && light.visible) lights.push(liveLight(light));
@@ -63,7 +107,8 @@ export async function exportBake(scene: THREE.Scene, bakeId: string): Promise<{ 
       copy.userData = { role, key, albedo: albedoOf(mesh.material as THREE.Material).toArray(), ...(role === 'emitter' ? { emit: emitOf(mesh).toArray() } : {}) };
       out.add(copy);
       counts[role]++;
-    });
+    };
+    walk(g);
   }
 
   // Painting lights live in a shared pool; take the ones belonging to this group's paintings.
@@ -77,7 +122,8 @@ export async function exportBake(scene: THREE.Scene, bakeId: string): Promise<{ 
   let bin = '';
   const bytes = new Uint8Array(glb);
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return { glb: btoa(bin), lights, counts };
+  const settings = (groups.find((g) => g.userData.bakeSettings)?.userData.bakeSettings as BakeSettings | undefined) ?? null;
+  return { glb: btoa(bin), lights, counts, settings };
 }
 
 function liveLight(l: THREE.SpotLight | THREE.PointLight): BakeLight {

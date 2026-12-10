@@ -76,7 +76,7 @@ const DISABLED = typeof location !== 'undefined' && new URLSearchParams(location
  * a mesh that shares the material but found no match is never lightmapped
  * with UVs it does not have.
  */
-export async function applyBake(id: string, root: THREE.Object3D, envScale: number, gain = 1): Promise<number> {
+export async function applyBake(id: string, root: THREE.Object3D, envScale: number, gain = 1, full = false): Promise<number> {
   if (DISABLED || !hasBake(id)) return 0;
   const baked = await load(id);
   root.updateMatrixWorld(true);
@@ -110,6 +110,7 @@ export async function applyBake(id: string, root: THREE.Object3D, envScale: numb
       copy.userData.envScale = (source.userData.envScale ?? 1) * envScale;
       copy.envMap = source.envMap;
       copy.envMapIntensity = source.envMapIntensity * envScale;
+      if (full) bakedDiffuseOnly(copy, source);
       copies.set(source, copy);
     }
     mesh.material = copy;
@@ -118,3 +119,66 @@ export async function applyBake(id: string, root: THREE.Object3D, envScale: numb
   if (missed) console.warn(`[bake] ${id}: ${missed} meshes changed since the bake and keep live light; re-run scripts/export-bake.mjs`);
   return applied;
 }
+
+/**
+ * For a full bake (BakeSettings.mode 'full'): the lightmap is all the diffuse
+ * light the surface gets, sun and sky through the windows and their bounce. Live
+ * lights then add only their specular highlights, and the environment only its
+ * reflections, so nothing is lit twice.
+ */
+/** three.js's light loop without its area lights (three writes the light counts into the source, so a #define cannot drop them). */
+const LIGHTS_BEGIN_NO_AREA = THREE.ShaderChunk.lights_fragment_begin.replace(/#if \( NUM_RECT_AREA_LIGHTS > 0 \)[\s\S]*?#pragma unroll_loop_end\s*#endif/, '');
+if (LIGHTS_BEGIN_NO_AREA === THREE.ShaderChunk.lights_fragment_begin) console.warn('[bake] could not drop area lights from the light loop');
+
+function bakedDiffuseOnly(mat: THREE.MeshStandardMaterial, source: THREE.Material) {
+  // A material's own shader edits (e.g. weathering) are kept: clone() does not carry them over.
+  const own = source.onBeforeCompile.bind(source);
+  const ownKey = source.customProgramCacheKey();
+  mat.onBeforeCompile = (shader, renderer) => {
+    own(shader, renderer);
+    shader.fragmentShader = shader.fragmentShader
+      // Area lights stand for daylight the bake already holds, and pass through walls: none of their light, not even a sheen.
+      .replace('#include <lights_fragment_begin>', LIGHTS_BEGIN_NO_AREA)
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#ifdef USE_LIGHTMAP\n  irradiance = lightMapIrradiance;\n#endif\n  reflectedLight.directDiffuse = vec3(0.0);')
+      // Kept dim rather than none: it only feeds the specular's multiple-scattering term.
+      .replace('#include <lights_fragment_end>', 'iblIrradiance *= 0.25;\n#include <lights_fragment_end>');
+  };
+  mat.customProgramCacheKey = () => 'baked-full|' + ownKey;
+  mat.needsUpdate = true;
+}
+
+/**
+ * In a fully baked room, the things left out of the bake (small and scanned
+ * models, see tooFineToBake) keep live light; but the room's area lights pass
+ * through walls and cast no shadow, so they would light these brighter than
+ * anything around them. Their area light is cut to a share (the window's
+ * light still reaches the table under it, the bake's walls stay the brighter).
+ */
+export function liveWithDimAreaLights(root: THREE.Object3D): number {
+  let n = 0;
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh || obj.userData.baked || obj.userData.noAreaLights || bakeRole(obj) !== 'occluder') return;
+    const mat = mesh.material as THREE.MeshStandardMaterial;
+    if (Array.isArray(mesh.material) || !mat.isMeshStandardMaterial) return;
+    let copy = noAreaCopies.get(mat);
+    if (!copy) {
+      copy = mat.clone();
+      followMaps(mat, copy);
+      const own = mat.onBeforeCompile.bind(mat);
+      const ownKey = mat.customProgramCacheKey();
+      copy.onBeforeCompile = (shader, renderer) => {
+        own(shader, renderer);
+        shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', LIGHTS_BEGIN_DIM_AREA);
+      };
+      copy.customProgramCacheKey = () => 'dim-area-lights|' + ownKey;
+      noAreaCopies.set(mat, copy);
+    }
+    mesh.material = copy;
+    obj.userData.noAreaLights = true;
+    n++;
+  });
+  return n;
+}
+const LIGHTS_BEGIN_DIM_AREA = THREE.ShaderChunk.lights_fragment_begin.replace('rectAreaLight = rectAreaLights[ i ];', 'rectAreaLight = rectAreaLights[ i ];\n\t\trectAreaLight.color *= 0.45;');
+const noAreaCopies = new WeakMap<THREE.Material, THREE.MeshStandardMaterial>();

@@ -70,16 +70,8 @@ export const STREET = {
   landing: { x1: 5.3, z0: 3.7, z1: 6.6 },
   /** The stair runs down from the landing toward +z. */
   stairEnd: 12,
-  /** How far along the street one may walk, and how close to the house fronts. */
-  walk: { z0: -4, z1: 15, x1: 12.55 },
-  /**
-   * A canal between the two rows of houses, as on Delft's streets: the stair
-   * comes down to a strip of quay, a footbridge crosses to the street. All of
-   * it lies under the frame's lower edge, out of the picture.
-   */
-  canal: { x0: 5.3, x1: 8.7, water: -0.5 },
-  quay: { z1: 15 },
-  bridge: { z0: 13.2, z1: 15 },
+  /** How far along the street one may walk (it is closed at both ends by houses across it), and how close to the house fronts. */
+  walk: { z0: -2.6, z1: 14.4, x1: 12.55 },
 } as const;
 
 export const KITCHEN_DOOR = { z0: 4.0, z1: 5.8, height: 2.0 } as const;
@@ -96,6 +88,11 @@ export const KITCHEN_TABLE = { center: [-4.95, 5.72] as Vec2, width: 1.1, depth:
 
 /** The carpet-covered table against the hall's north wall, left of the courtyard frame. */
 export const HALL_TABLE = { center: [-2.65, 1.52] as Vec2, width: 1.4, depth: 0.75, height: 0.76, yaw: 0 } as const;
+
+/** The small table under the hall's west street window (wall 2, x −2.7), with a jug, a plate and a letter. */
+export const WINDOW_TABLE = { center: [-2.7, 8.6] as Vec2, width: 0.95, depth: 0.55, height: 0.74 } as const;
+/** The virginal against the north wall, under the courtyard original, right of the frame. */
+export const HALL_VIRGINAL = { center: [2.55, 1.3] as Vec2, length: 1.6, depth: 0.5, height: 0.92 } as const;
 
 /** The rest of the furnishings (see src/scene/themes/delft/Decor.tsx), local plan positions. */
 export const DECOR = {
@@ -182,20 +179,17 @@ export const figurative: RoomDef = {
       ],
     },
     {
-      // Through the east frame: the landing, the stair down along the house front to the quay, the bridge, the street.
+      // Through the east frame: the landing, the stair down along the house front, the street.
       opening: { wall: 1, offset: 0, width: STREET.frame.width },
       outline: [
         [4, 5 - STREET.frame.width / 2],
         [STREET.houseX, 5 - STREET.frame.width / 2],
         [STREET.houseX, STREET.landing.z0],
         [STREET.landing.x1, STREET.landing.z0],
-        // Down the stair's open side (a drop to the canal), round the quay, over the bridge.
+        // Down the stair's open side (its rail), then out onto the street at its foot.
         [STREET.landing.x1, STREET.stairEnd],
-        [STREET.canal.x0 + 0.25, STREET.stairEnd],
-        [STREET.canal.x0 + 0.25, STREET.bridge.z0],
-        [STREET.canal.x1, STREET.bridge.z0],
-        // Along the canal's edge on the street side, and round the street.
-        [STREET.canal.x1, STREET.walk.z0],
+        [STREET.landing.x1 + 0.15, STREET.stairEnd],
+        [STREET.landing.x1 + 0.15, STREET.walk.z0],
         [STREET.walk.x1, STREET.walk.z0],
         [STREET.walk.x1, STREET.walk.z1],
         [STREET.houseX, STREET.walk.z1],
@@ -221,12 +215,17 @@ export const figurative: RoomDef = {
     { kind: 'wall', outline: wallPiece(KITCHEN_DOOR.z1, 6.4) },
     { kind: 'furniture', outline: rotatedRect(KITCHEN_TABLE.center, KITCHEN_TABLE.width, KITCHEN_TABLE.depth, KITCHEN_TABLE.yaw, 0.12) },
     { kind: 'furniture', outline: rotatedRect(HALL_TABLE.center, HALL_TABLE.width, HALL_TABLE.depth, HALL_TABLE.yaw, 0.1) },
+    { kind: 'furniture', outline: rotatedRect(WINDOW_TABLE.center, WINDOW_TABLE.width, WINDOW_TABLE.depth, 0, 0.1) },
+    { kind: 'furniture', outline: rotatedRect(HALL_VIRGINAL.center, HALL_VIRGINAL.length, HALL_VIRGINAL.depth + 0.15, 0, 0.08) },
+    // The chair before the virginal, with the lute on it.
+    { kind: 'furniture', outline: rotatedRect([HALL_VIRGINAL.center[0] - 0.2, HALL_VIRGINAL.center[1] + 0.85], 0.55, 0.5, 0.35, 0.05) },
     // The Spanish chair beside it, and the kitchen stool.
     { kind: 'furniture', outline: rotatedRect([-2.4, 2.47], 0.55, 0.5, 2.7, 0.05) },
     { kind: 'furniture', outline: rotatedRect([-5.85, 6.05], 0.3, 0.25, 0, 0.05) },
     { kind: 'furniture', outline: [[3.4, 1.4], [4, 1.4], [4, 3.0], [3.4, 3.0]] },
     { kind: 'furniture', outline: [[-4, 7.5], [-3.6, 7.5], [-3.6, 9.0], [-4, 9.0]] },
     { kind: 'furniture', outline: rotatedRect([-4.75, 3.35], 0.4, 0.4, 0, 0.02) },
+    { kind: 'furniture', outline: rotatedRect([-6.38, 3.75], 0.5, 0.5, 0, 0.02) },
     // The foot warmer by the back wall.
     { kind: 'furniture', outline: [[-6.8, 4.0], [-6.3, 4.0], [-6.3, 4.55], [-6.8, 4.55]] },
   ],
