@@ -1,3 +1,4 @@
+import { fresh } from '../../../lib/fresh';
 import * as THREE from 'three';
 import { loadGltf } from '../../../lib/loadGltf';
 import { useMuseum } from '../../../state/store';
@@ -64,7 +65,7 @@ export function loadGarden(): Promise<GardenAssets> {
     track('bamboo.png', tex.loadAsync(`${BASE}bamboo.png`)),
     track(
       'meta.json',
-      fetch(`${BASE}meta.json`).then((r) => {
+      fetch(fresh(`${BASE}meta.json`)).then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json() as Promise<GardenMeta>;
       }),
