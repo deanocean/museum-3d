@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fresh } from './fresh';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 /**
@@ -14,7 +15,7 @@ export async function loadGltf(url: string): Promise<GLTF> {
   const manager = THREE.DefaultLoadingManager;
   manager.itemStart(url);
   try {
-    const res = await fetch(url);
+    const res = await fetch(fresh(url));
     if (!res.ok) throw new Error(`HTTP ${res.status} ${url}`);
     const json = await res.json();
     const base = url.slice(0, url.lastIndexOf('/') + 1);

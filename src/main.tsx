@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import './lib/fresh';
 import { App } from './App';
 import { PAINTINGS } from './content/paintings';
 import { ROOMS } from './content/rooms';
