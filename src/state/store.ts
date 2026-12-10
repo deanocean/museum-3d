@@ -56,6 +56,8 @@ interface MuseumState {
    * own mist, so the visitor never blinks from light into black and back.
    */
   veilTint: string | null;
+  /** A line about a gallery that has not loaded (what failed, or is still coming), shown over the view; null when all is well. */
+  loadNotice: string | null;
   quality: Quality;
   muted: boolean;
   /** 'lock' = pointer lock (mouse look); 'drag' = fallback where the page may not lock the pointer. */
@@ -94,6 +96,7 @@ export const useMuseum = create<MuseumState>((set) => ({
   outdoors: false,
   veil: false,
   veilTint: null,
+  loadNotice: null,
   quality: 'high',
   muted: false,
   lookMode: 'lock',

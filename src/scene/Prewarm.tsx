@@ -88,6 +88,11 @@ export function Prewarm() {
       await settled(400, 8000);
       if (cancelled || useMuseum.getState().prepared) return;
       if (home) playerRig.teleport?.(...home);
+      // Back in the lobby, the last gallery visited (the garden) must be off screen before the
+      // loading screen lifts, or it flashes up for a moment: wait for the world to switch back.
+      const t0 = performance.now();
+      await frames(2);
+      while (useMuseum.getState().isolatedShown !== null && performance.now() - t0 < 3000) await frames(1);
       await frames(6);
       ambience.setMuted(useMuseum.getState().muted);
       useMuseum.setState({ prepared: true, prepareProgress: 1 });
