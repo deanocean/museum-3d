@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { loadGltf } from '../../../lib/loadGltf';
 import { useMuseum } from '../../../state/store';
+import { simplifierReady } from './scatter';
 
 /**
  * The garden built in Blender (scripts/blender/garden.py): one glTF with the
@@ -68,6 +69,7 @@ export function loadGarden(): Promise<GardenAssets> {
         return r.json() as Promise<GardenMeta>;
       }),
     ),
+    simplifierReady,
   ]).then(([gltf, lightMap, willowLeaves, rosesMap, bambooMap, meta]) => {
     clearTimeout(slow);
     if (useMuseum.getState().loadNotice?.startsWith('光之花園還在載入')) useMuseum.setState({ loadNotice: null });
@@ -103,7 +105,7 @@ const models = new Map<string, Promise<ModelVariant[]>>();
 export function loadModelParts(id: string) {
   let p = models.get(id);
   if (!p) {
-    p = loadGltf(`models/${id}.gltf.json`).then((g) => {
+    p = Promise.all([loadGltf(`models/${id}.gltf.json`), simplifierReady]).then(([g]) => {
       g.scene.updateMatrixWorld(true);
       const tops = [...g.scene.children].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
       const at = new THREE.Vector3();
