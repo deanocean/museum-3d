@@ -6,6 +6,8 @@ import type { Passage as PassageData } from '../../world/world';
 import type { VeilLook } from '../ThresholdVeil';
 import { DelftHouse } from './delft/DelftHouse';
 import { DelftGang } from './delft/Gang';
+import { GardenTheme } from './garden/GardenTheme';
+import { MORNING } from './garden/GardenSky';
 import { LobbyTheme } from './LobbyTheme';
 import { NightTheme } from './NightTheme';
 import { SublimeTheme } from './sublime/SublimeTheme';
@@ -67,6 +69,8 @@ export interface ThemeEntry {
    * visitor sets foot in the lobby.
    */
   warmViews?: readonly (readonly [number, number, number, number])[];
+  /** Set false where haze fills the room but the works should stay clear of it (they hang close to the visitor). */
+  canvasFog?: boolean;
   /** Look of the passage that leads into a room of this theme. */
   passage: { wall: string; floor: string; light: string };
 }
@@ -142,5 +146,25 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     isolated: true,
     veil: SUMMIT_VEIL,
     passage: { wall: '#b8ac9b', floor: '#4a443c', light: '#ffe6c4' },
+  },
+  garden: {
+    Component: GardenTheme,
+    // Open morning light: only a soft key, so the work reads like the pond round it.
+    spot: { color: '#fff4e2', intensity: 6, distance: 4, belowCeiling: 3, fixture: false },
+    label: 'dark',
+    labels: false,
+    environment: { zenith: '#c9d8e6', horizon: '#e9dfc9', ground: '#4c5a36', intensity: 0.5 },
+    ambience: 'quiet',
+    footsteps: 'stone',
+    fog: { color: MORNING.haze, density: 0.022 },
+    canvasFog: false,
+    isolated: true,
+    veil: MORNING.veil,
+    warmViews: [
+      [0, -1, 0, 0],
+      [0, -7, 0.6, 0],
+      [13.5, -9.5, 0.9, 0],
+    ],
+    passage: { wall: '#cfc6b2', floor: '#3d3a30', light: '#fff3dc' },
   },
 };

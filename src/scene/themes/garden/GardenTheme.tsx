@@ -1,0 +1,276 @@
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { GARDEN } from '../../../content/rooms/garden';
+import { LightDoor } from '../NightTheme';
+import type { ThemeProps } from '../types';
+import { loadGarden, loadModelParts, tilingMap, type GardenAssets } from './assets';
+import { GardenSky, MORNING } from './GardenSky';
+import { GardenWater } from './GardenWater';
+import { swaying, WIND } from './wind';
+
+/**
+ * Gallery III, the garden of light: Monet's pond on a summer morning. The
+ * boards, the bridge and the banks are Blender's, lit there by the sun and
+ * sky (a lightmap); willows, reeds, lilies and plants are lit live by the
+ * same sun, so the two agree. The pond's mirror, the sky and the haze that
+ * dissolves the far shore are drawn here.
+ */
+export function GardenTheme({ room }: ThemeProps) {
+  const { def, placement } = room;
+  const [assets, setAssets] = useState<GardenAssets | null>(null);
+  useEffect(() => {
+    let alive = true;
+    loadGarden().then((a) => alive && setAssets(a), (e) => console.warn('[garden]', e));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const camera = useThree((s) => s.camera);
+  useEffect(() => {
+    camera.layers.enable(UNMIRRORED_LAYER);
+  }, [camera]);
+  const sun = useRef<THREE.DirectionalLight>(null);
+  const target = useMemo(() => new THREE.Object3D(), []);
+  useFrame((_, delta) => {
+    WIND.time += Math.min(delta, 0.1);
+  });
+
+  return (
+    <group position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
+      <GardenSky />
+      <GardenWater />
+      {assets && <Built assets={assets} />}
+      <primitive object={target} position={[6, 0, -9]} />
+      <directionalLight
+        ref={sun}
+        target={target}
+        position={[MORNING.sunDir.x * 40 + 6, MORNING.sunDir.y * 40, MORNING.sunDir.z * 40 - 9]}
+        color={MORNING.sunColor}
+        intensity={MORNING.sunStrength * Math.PI * 0.8}
+      />
+      <hemisphereLight args={[MORNING.skyFill, MORNING.groundFill, MORNING.fill]} />
+      {def.doorways.map((door, i) => (
+        <LightDoor key={i} roomId={def.id} wall={room.walls[door.wall]} offset={door.offset} width={door.width} height={door.height} look={MORNING.veil} line={false} clearFrom={2.8} />
+      ))}
+    </group>
+  );
+}
+
+/** The Blender garden: baked surfaces, willows, and everything scattered from meta.json. */
+function Built({ assets }: { assets: GardenAssets }) {
+  const { scene, lightMap, meta, willowLeaves, rosesMap } = assets;
+  const parts = useMemo(() => {
+    const baked: THREE.Mesh[] = [];
+    const liveMeshes: THREE.Mesh[] = [];
+    const asset = new Map<string, THREE.Mesh>();
+    const gain = meta.lightmap.range * Math.PI * BAKE_GAIN;
+    const planks = tilingMap('oak_veneer_01');
+    const ground = tilingMap('leafy_grass');
+    const iron = new THREE.MeshStandardMaterial({ color: '#3f6b45', roughness: 0.55, metalness: 0.3 });
+    // Willow bark (Poly Haven), wrapped twice round each trunk, its furrows running up it.
+    const barkMap = new THREE.TextureLoader().load('textures/bark_willow/diff.jpg');
+    barkMap.wrapS = barkMap.wrapT = THREE.RepeatWrapping;
+    barkMap.colorSpace = THREE.SRGBColorSpace;
+    barkMap.repeat.set(2, 1);
+    const bark = new THREE.MeshStandardMaterial({ map: barkMap, color: '#8a8070', roughness: 0.95 });
+    const willow = swaying(
+      new THREE.MeshStandardMaterial({ map: willowLeaves, alphaTest: 0.3, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.75, color: '#c4cba8' }),
+      'willow',
+    );
+    const roses = new THREE.MeshStandardMaterial({ map: rosesMap, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.8 });
+    const shoreMap = tilingMap('leafy_grass');
+    const shore = new THREE.MeshStandardMaterial({ map: shoreMap, vertexColors: true, roughness: 0.95, color: new THREE.Color().setRGB(2.2, 2.2, 2.2) });
+    calmGround(shore);
+    // The painter's things: an old walnut easel and a palette of wet colours.
+    const easelWood = new THREE.MeshStandardMaterial({ map: planks, color: new THREE.Color('#5c4a3a'), roughness: 0.75 });
+    const palette = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 });
+    const live = { willow, iron, roses, shore, easel: easelWood, palette } as Record<string, THREE.Material>;
+    scene.updateMatrixWorld(true);
+    scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const role = (mesh.userData.mat as string | undefined) ?? '';
+      const name = mesh.name;
+      if (name.includes('lily-pad') || name.includes('lily-flower') || name.includes('reeds') || name.includes('bamboo')) {
+        asset.set(name.includes('lily-pad') ? `pad${name.slice(-1)}` : name.includes('flower') ? 'flower' : name.includes('bamboo') ? 'bamboo' : 'reeds', mesh);
+        return;
+      }
+      const m = mesh.clone();
+      m.matrix.copy(mesh.matrixWorld);
+      m.matrixAutoUpdate = false;
+      if (role === 'planks' || role === 'paint' || role === 'ground') {
+        m.material = new THREE.MeshBasicMaterial({
+          map: role === 'ground' ? ground : role === 'paint' ? null : planks,
+          vertexColors: role === 'ground',
+          color: role === 'paint' ? new THREE.Color('#8a9e7c') : role === 'ground' ? new THREE.Color().setRGB(1.45, 1.42, 1.3) : new THREE.Color().setRGB(0.82, 0.8, 0.74),
+          lightMap,
+          lightMapIntensity: gain,
+        });
+        if (role === 'ground') calmGround(m.material as THREE.MeshBasicMaterial);
+        baked.push(m);
+      } else {
+        m.material = live[role] ?? bark;
+        liveMeshes.push(m);
+      }
+    });
+    return { baked, live: liveMeshes, asset, willow, bark };
+  }, [scene, lightMap, meta, willowLeaves, rosesMap]);
+
+  // Far willows round the pond: copies of the third willow.
+  const far = useMemo(() => {
+    const g = new THREE.Group();
+    meta.farWillows.forEach(([x, z, s, yaw], k) => {
+      const v = k % 3;
+      const src = parts.live.filter((m) => (m.userData.mat === 'willow' || m.userData.mat === 'bark') && m.name.endsWith(String(v)) && m.name.includes('willow'));
+      const foot = GARDEN.willows[v].at;
+      const holder = new THREE.Group();
+      holder.position.set(x, 0, z);
+      holder.rotation.y = yaw;
+      // Each a little different: some taller and narrower, some broad and low.
+      const tall = 0.8 + ((x * 7.13 + z * 3.71) % 1 + 1) % 1 * 0.45;
+      holder.scale.set(s, s * tall, s);
+      for (const m of src) {
+        const c = new THREE.Mesh(m.geometry, m.material);
+        c.matrixAutoUpdate = true;
+        c.position.set(-foot[0], 0, -foot[1]);
+        holder.add(c);
+      }
+      g.add(holder);
+    });
+    return g;
+  }, [parts, meta]);
+
+  return (
+    <>
+      {parts.baked.map((m) => (
+        <primitive key={m.uuid} object={m} />
+      ))}
+      {parts.live.map((m) => (
+        <primitive key={m.uuid} object={m} />
+      ))}
+      <primitive object={far} />
+      <Lilies assets={assets} pads={parts.asset} />
+      {Object.entries(meta.plants).map(([id, spots]) => (
+        <Plants key={id} id={id} spots={spots} />
+      ))}
+    </>
+  );
+}
+
+/** The grass photo's speckle, quietened: mostly its light and shade, its colour from the banks' own broad patches (Blender vertex colours). */
+function calmGround(m: THREE.Material) {
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+      diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, 0.25) / max(0.05, 0.42);`,
+    );
+  };
+  m.customProgramCacheKey = () => 'garden-ground';
+}
+
+/** Drawn by the visitor's camera but not by the pond's reflection camera. */
+export const UNMIRRORED_LAYER = 9;
+
+/** The lightmap is the only light on baked surfaces: this is its exposure against the live sun. */
+const BAKE_GAIN = 1.55;
+
+function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, matrices: THREE.Matrix4[]) {
+  const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
+  matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.computeBoundingSphere();
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+const _q = new THREE.Quaternion();
+const _up = new THREE.Vector3(0, 1, 0);
+function at(x: number, y: number, z: number, yaw: number, s: number) {
+  return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _q.setFromAxisAngle(_up, yaw), new THREE.Vector3(s, s, s));
+}
+
+/** Lily pads, water lilies and reeds, one instanced mesh each. */
+function Lilies({ assets, pads }: { assets: GardenAssets; pads: Map<string, THREE.Mesh> }) {
+  const { meta } = assets;
+  const group = useMemo(() => {
+    const g = new THREE.Group();
+    const y = GARDEN.waterY + 0.006;
+    const padMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide });
+    for (let v = 0; v < 3; v++) {
+      const src = pads.get(`pad${v}`);
+      if (!src) continue;
+      const list = meta.lilies.filter((l) => l[4] === v).map(([x, z, s, yaw]) => at(x, y, z, yaw, s));
+      const padMesh = instanced(src.geometry, padMat, list);
+      // Young pads fresher, old ones bronzed at the rim: a little hue and value per pad.
+      const tint = new THREE.Color();
+      list.forEach((_, i) => {
+        const h = Math.sin(i * 12.9898 + v * 78.233) * 43758.5453;
+        const f = h - Math.floor(h);
+        // Three families: fresh yellow-green, deep blue-green, and bronzed old pads.
+        const g2 = Math.abs(h * 7.7) % 1;
+        if (g2 < 0.5) padMesh.setColorAt(i, tint.setRGB(0.9 + 0.35 * f, 1.0 + 0.15 * f, 0.7 + 0.1 * f));
+        else if (g2 < 0.85) padMesh.setColorAt(i, tint.setRGB(0.7 + 0.15 * f, 0.85 + 0.1 * f, 0.85 + 0.15 * f));
+        else padMesh.setColorAt(i, tint.setRGB(1.15 + 0.2 * f, 0.9 + 0.1 * f, 0.65));
+      });
+      g.add(padMesh);
+    }
+    const flower = pads.get('flower');
+    if (flower) {
+      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide, emissive: '#3a2a2a', emissiveIntensity: 0.25 });
+      const blooms = instanced(flower.geometry, mat, meta.flowers.map(([x, z, s, yaw]) => at(x, y + 0.01, z, yaw, s)));
+      // Mostly white, some pink and rose, as Monet planted them.
+      const hue = [new THREE.Color(1, 1, 1), new THREE.Color(1, 0.78, 0.84), new THREE.Color(1, 0.62, 0.72), new THREE.Color(1, 0.96, 0.82)];
+      meta.flowers.forEach((_, i) => {
+        const h = Math.sin(i * 7.31 + 1.7) * 43758.5453;
+        const f = h - Math.floor(h);
+        blooms.setColorAt(i, hue[f < 0.5 ? 0 : f < 0.72 ? 1 : f < 0.88 ? 2 : 3]);
+      });
+      g.add(blooms);
+    }
+    const reeds = pads.get('reeds');
+    if (reeds) {
+      const mat = swaying(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), 'reeds');
+      g.add(instanced(reeds.geometry, mat, meta.reeds.map(([x, z, s, yaw]) => at(x, GARDEN.waterY + 0.05, z, yaw, s))));
+    }
+    const bamboo = pads.get('bamboo');
+    if (bamboo && meta.bamboo) {
+      const mat = swaying(new THREE.MeshStandardMaterial({ map: assets.bambooMap, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.8, color: '#e8ecd8' }), 'reeds');
+      g.add(instanced(bamboo.geometry, mat, meta.bamboo.map(([x, y, z, yaw, s]) => at(x, y, z, yaw, s))));
+    }
+    return g;
+  }, [meta, pads, assets.bambooMap]);
+  return <primitive object={group} />;
+}
+
+/** One Poly Haven plant, instanced wherever meta.json puts it. */
+function Plants({ id, spots }: { id: string; spots: readonly (readonly number[])[] }) {
+  const [group, setGroup] = useState<THREE.Group | null>(null);
+  useEffect(() => {
+    let alive = true;
+    loadModelParts(id).then(
+      (parts) => {
+        if (!alive) return;
+        const g = new THREE.Group();
+        const matrices = spots.map(([x, y, z, yaw, s]) => at(x, y, z, yaw, s));
+        for (const p of parts) {
+          const mat = (p.material as THREE.MeshStandardMaterial).clone();
+          mat.side = THREE.DoubleSide;
+          const mesh = instanced(p.geometry, mat, matrices);
+          // Small plants are left out of the pond's mirror: too many triangles for too little.
+          mesh.layers.set(UNMIRRORED_LAYER);
+          g.add(mesh);
+        }
+        setGroup(g);
+      },
+      (e) => console.warn(`[garden] ${id}:`, e),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [id, spots]);
+  return group ? <primitive object={group} /> : null;
+}

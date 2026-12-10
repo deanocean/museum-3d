@@ -155,6 +155,66 @@
       ],
       "source": "https://polyhaven.com/a/rock_boulder_dry",
       "licence": "CC0"
+    },
+    "weathered_planks": {
+      "res": "2k",
+      "process": 2,
+      "maps": [
+        "diff",
+        "nor_gl",
+        "rough",
+        "ao"
+      ],
+      "source": "https://polyhaven.com/a/weathered_planks",
+      "licence": "CC0"
+    },
+    "forest_ground_04": {
+      "res": "2k",
+      "process": 2,
+      "maps": [
+        "diff",
+        "nor_gl",
+        "rough",
+        "ao"
+      ],
+      "source": "https://polyhaven.com/a/forest_ground_04",
+      "licence": "CC0"
+    },
+    "brown_mud_02": {
+      "res": "2k",
+      "process": 2,
+      "maps": [
+        "diff",
+        "nor_gl",
+        "rough",
+        "ao"
+      ],
+      "source": "https://polyhaven.com/a/brown_mud_02",
+      "licence": "CC0"
+    },
+    "leafy_grass": {
+      "res": "2k",
+      "process": 2,
+      "maps": [
+        "diff",
+        "nor_gl",
+        "rough",
+        "ao"
+      ],
+      "source": "https://polyhaven.com/a/leafy_grass",
+      "licence": "CC0"
+    },
+    "bark_willow": {
+      "res": "1k",
+      "process": 2,
+      "maps": [
+        "diff",
+        "nor_gl",
+        "rough",
+        "ao"
+      ],
+      "source": "https://polyhaven.com/a/bark_willow",
+      "licence": "CC0"
     }
   },
   "models": {
@@ -208,6 +268,56 @@
       "source": "https://polyhaven.com/a/wooden_candlestick",
       "licence": "CC0"
     },
+    "grass_medium_01": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/grass_medium_01",
+      "licence": "CC0"
+    },
+    "grass_medium_02": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/grass_medium_02",
+      "licence": "CC0"
+    },
+    "fern_02": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/fern_02",
+      "licence": "CC0"
+    },
+    "shrub_02": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/shrub_02",
+      "licence": "CC0"
+    },
+    "shrub_03": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/shrub_03",
+      "licence": "CC0"
+    },
+    "shrub_04": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/shrub_04",
+      "licence": "CC0"
+    },
+    "periwinkle_plant": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/periwinkle_plant",
+      "licence": "CC0"
+    },
+    "nettle_plant": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/nettle_plant",
+      "licence": "CC0"
+    },
+    "rock_moss_set_02": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/rock_moss_set_02",
+      "licence": "CC0"
+    },
+    "folding_wooden_stool": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/folding_wooden_stool",
+      "licence": "CC0"
+    },
     "brass_pan_01": {
       "res": "1k",
       "source": "https://polyhaven.com/a/brass_pan_01",
@@ -226,16 +336,6 @@
     "planter_pot_clay": {
       "res": "1k",
       "source": "https://polyhaven.com/a/planter_pot_clay",
-      "licence": "CC0"
-    },
-    "nettle_plant": {
-      "res": "1k",
-      "source": "https://polyhaven.com/a/nettle_plant",
-      "licence": "CC0"
-    },
-    "periwinkle_plant": {
-      "res": "1k",
-      "source": "https://polyhaven.com/a/periwinkle_plant",
       "licence": "CC0"
     },
     "metal_jug": {

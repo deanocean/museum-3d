@@ -121,8 +121,11 @@ async function fetchModels() {
         const inc = include[image.uri];
         if (!inc) throw new Error(`missing ${image.uri}`);
         const buf = Buffer.from(await (await politeFetch(inc.url)).arrayBuffer());
-        const name = path.basename(image.uri).replace(/\.[a-z]+$/i, '.jpg');
-        await sharp(buf).jpeg({ quality: 86, mozjpeg: true }).toFile(path.join(dir, name));
+        // Leaves and grass blades are cut out by the colour map's alpha: keep those as PNG.
+        const { hasAlpha } = await sharp(buf).metadata();
+        const name = path.basename(image.uri).replace(/\.[a-z]+$/i, hasAlpha ? '.png' : '.jpg');
+        const img = sharp(buf);
+        await (hasAlpha ? img.png({ compressionLevel: 9, palette: false }) : img.jpeg({ quality: 86, mozjpeg: true })).toFile(path.join(dir, name));
         image.uri = `${id}/${name}`;
         delete image.mimeType;
         await new Promise((r) => setTimeout(r, 300));

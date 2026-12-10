@@ -78,6 +78,36 @@
       "res": "1k",
       "sizeM": 1.8,
       "use": "sublime: boulders on the brink"
+    },
+    {
+      "id": "weathered_planks",
+      "res": "2k",
+      "sizeM": 2.0,
+      "use": "garden: boardwalk and bridge deck"
+    },
+    {
+      "id": "forest_ground_04",
+      "res": "2k",
+      "sizeM": 2.0,
+      "use": "garden: pond banks"
+    },
+    {
+      "id": "brown_mud_02",
+      "res": "2k",
+      "sizeM": 2.0,
+      "use": "garden: pond bed under shallow water"
+    },
+    {
+      "id": "leafy_grass",
+      "res": "2k",
+      "sizeM": 2.0,
+      "use": "garden: grassy banks"
+    },
+    {
+      "id": "bark_willow",
+      "res": "1k",
+      "sizeM": 1.0,
+      "use": "garden: willow trunks"
     }
   ],
   "models": [
@@ -132,6 +162,56 @@
       "use": "candlestick on the hall table"
     },
     {
+      "id": "grass_medium_01",
+      "res": "1k",
+      "use": "garden: bank grass"
+    },
+    {
+      "id": "grass_medium_02",
+      "res": "1k",
+      "use": "garden: bank grass"
+    },
+    {
+      "id": "fern_02",
+      "res": "1k",
+      "use": "garden: shade under the willows"
+    },
+    {
+      "id": "shrub_02",
+      "res": "1k",
+      "use": "garden: bank shrubs"
+    },
+    {
+      "id": "shrub_03",
+      "res": "1k",
+      "use": "garden: low cover"
+    },
+    {
+      "id": "shrub_04",
+      "res": "1k",
+      "use": "garden: low cover"
+    },
+    {
+      "id": "periwinkle_plant",
+      "res": "1k",
+      "use": "garden: flowers at the water"
+    },
+    {
+      "id": "nettle_plant",
+      "res": "1k",
+      "use": "garden: tall weeds on the banks"
+    },
+    {
+      "id": "rock_moss_set_02",
+      "res": "1k",
+      "use": "garden: stones at the bridge feet"
+    },
+    {
+      "id": "folding_wooden_stool",
+      "res": "1k",
+      "use": "garden: the painter's stool by the easel"
+    },
+    {
       "id": "brass_pan_01",
       "res": "1k",
       "use": "milkmaid: brass pan hanging on the kitchen wall"
@@ -150,16 +230,6 @@
       "id": "planter_pot_clay",
       "res": "1k",
       "use": "courtyard: clay pots"
-    },
-    {
-      "id": "nettle_plant",
-      "res": "1k",
-      "use": "courtyard/street: weeds at the wall foot"
-    },
-    {
-      "id": "periwinkle_plant",
-      "res": "1k",
-      "use": "courtyard: plants in the bed"
     },
     {
       "id": "metal_jug",
