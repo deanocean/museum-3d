@@ -4,7 +4,7 @@
       "gltf": "bake/lobby.gltf.json",
       "lightMap": "bake/lobby.lightmap.png",
       "scale": 4.221515128261284,
-      "input": "2950c0deaba6d084"
+      "input": "81c85792a9534db8"
     },
     "figurative-house": {
       "gltf": "bake/figurative-house.gltf.json",
