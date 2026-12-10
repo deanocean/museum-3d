@@ -174,6 +174,17 @@ export function PlayerController() {
       info() {
         return { programs: gl.info.programs?.length ?? 0, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries };
       },
+      /** One whole frame's draw calls and triangles (every pass: reflection, scene, post), counted over the next frame. */
+      async frameStats() {
+        const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
+        await frame();
+        gl.info.autoReset = false;
+        gl.info.reset();
+        await frame();
+        const { calls, triangles, points, lines } = gl.info.render;
+        gl.info.autoReset = true;
+        return { calls, triangles, points, lines, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries, programs: gl.info.programs?.length ?? 0 };
+      },
       /** What lies under a screen point (normalised −1…1), for scripts: the first visible hits and their ancestry. */
       pick(nx: number, ny: number) {
         const ray = new THREE.Raycaster();
