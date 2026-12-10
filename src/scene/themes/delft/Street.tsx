@@ -12,6 +12,7 @@ import { KitModel } from '../../kit/KitModel';
 import type { BakeSettings } from '../../bake/exportBake';
 import { useGroupBake } from '../../bake/useGroupBake';
 import { weathered } from './weathering';
+import { FacadeMesh, NO_FACADE } from './facade';
 import { brickWall, cobbles, vermeerSky, glassTint, leadCames, vineLeaves, WALL_BRICK_TILE, weatheredPlanks, whiteStone, yellowPavers } from './textures';
 
 /** ?nokit: the page's own simple parts only (scripts/export-kit.mjs lays the kit out from them). */
@@ -337,7 +338,8 @@ export function Street({ m, bake, gain }: { m: DelftMaterials; bake: BakeSetting
     const a = YARD.arch;
     const r = (a.z1 - a.z0) / 2;
     const yardHoles = [archPath(a.z0, a.z1, a.y1 - r - G), rectPath(YARD.gang.z0, YARD.gang.z1, 0, YARD.gang.y1 - G)];
-    return { front: g, holes, yard: yard.map(([z, y]) => [z, y - G] as [number, number]), yardHoles };
+    const yardOutline = yard.map(([z, y]) => [z, y - G] as [number, number]);
+    return { front: g, holes, yardGeo: shapeGeo(yardOutline, yardHoles) };
   }, []);
 
   const kitMaterial = useMemo(() => {
@@ -380,7 +382,7 @@ export function Street({ m, bake, gain }: { m: DelftMaterials; bake: BakeSetting
 
       {/* The yard wall, its arched door shut, the gang's door open. */}
       <group position-y={G}>
-        <Wall outline={geo.yard} holes={geo.yardHoles} x={F} facing={-1} material={mats.brickDark} />
+        <FacadeMesh tag={{ id: 'street-yard', tone: 'dark', base: 0, seed: 11 }} geometry={geo.yardGeo} fallback={mats.brickDark} position-x={F} rotation-y={-Math.PI / 2} castShadow receiveShadow />
       </group>
       <YardWall mats={mats} />
       <Gang mats={mats} />
@@ -435,10 +437,10 @@ function StreetEnds({ mats }: { mats: Mats }) {
   return (
     <>
       <group position={[cx, 0, S.walk.z0 - 1.6]} rotation-y={Math.PI / 2}>
-        <GabledHouse x={0} z0={-w / 2} z1={w / 2} eave={G + 5.6} ridge={G + 9.4} depth={7} mats={mats} openings={open(9.4)} tone="brickCool" />
+        <GabledHouse x={0} z0={-w / 2} z1={w / 2} eave={G + 5.6} ridge={G + 9.4} depth={7} mats={mats} openings={open(9.4)} tone="brickCool" fid="street-end-s" />
       </group>
       <group position={[cx, 0, S.walk.z1 + 1.6]} rotation-y={-Math.PI / 2}>
-        <GabledHouse x={0} z0={-w / 2} z1={w / 2} eave={G + 5.0} ridge={G + 8.6} depth={7} mats={mats} openings={open(8.6)} tone="brickWarm" />
+        <GabledHouse x={0} z0={-w / 2} z1={w / 2} eave={G + 5.0} ridge={G + 8.6} depth={7} mats={mats} openings={open(8.6)} tone="brickWarm" fid="street-end-n" />
       </group>
     </>
   );
@@ -545,8 +547,8 @@ function HouseBody({ mats }: { mats: Mats }) {
   }, [mats]);
   return (
     <>
-      <mesh geometry={geo.side} material={mats.brick} position={[F + depth, 0, HOUSE.left]} rotation-y={Math.PI} castShadow receiveShadow />
-      <mesh geometry={geo.side} material={mats.brick} position={[F, 0, HOUSE.right]} castShadow receiveShadow />
+      <FacadeMesh tag={{ id: 'street-body-l', tone: 'red', base: G, seed: 21 }} geometry={geo.side} fallback={mats.brick} position={[F + depth, 0, HOUSE.left]} rotation-y={Math.PI} castShadow receiveShadow />
+      <FacadeMesh tag={{ id: 'street-body-r', tone: 'red', base: G, seed: 22 }} geometry={geo.side} fallback={mats.brick} position={[F, 0, HOUSE.right]} castShadow receiveShadow />
       <mesh geometry={geo.roof} material={roofMat} userData={{ kit: { type: 'roof', tris: true } }} castShadow receiveShadow />
     </>
   );
@@ -773,10 +775,10 @@ function LeftHouse({ mats }: { mats: Mats }) {
   }, [z1, eave, ridge]);
   return (
     <group>
-      <mesh geometry={geo.front} material={mats.brickDark} position-x={F} rotation-y={-Math.PI / 2} castShadow receiveShadow />
-      <mesh geometry={geo.side} material={mats.brickDark} position={[F, 0, z1]} castShadow receiveShadow />
-      {/* Limewashed foot, up to the window sills. */}
-      <mesh position={[F - 0.006, (G + win.y0) / 2, (z0 + z1) / 2]} rotation-y={-Math.PI / 2} material={mats.limewash} receiveShadow>
+      <FacadeMesh tag={{ id: 'street-left', tone: 'dark', base: G, socle: win.y0 - G - 0.02, seed: 31 }} geometry={geo.front} fallback={mats.brickDark} position-x={F} rotation-y={-Math.PI / 2} castShadow receiveShadow />
+      <FacadeMesh tag={{ id: 'street-left-side', tone: 'dark', base: G, seed: 32 }} geometry={geo.side} fallback={mats.brickDark} position={[F, 0, z1]} castShadow receiveShadow />
+      {/* Limewashed foot, up to the window sills (painted in the wall's own texture). */}
+      <mesh visible={NO_FACADE} position={[F - 0.006, (G + win.y0) / 2, (z0 + z1) / 2]} rotation-y={-Math.PI / 2} material={mats.limewash} receiveShadow>
         <planeGeometry args={[z1 - z0, win.y0 - G - 0.02]} />
       </mesh>
       <Window o={win} x={F} m={mats} />
@@ -814,6 +816,8 @@ function Beyond({ mats }: { mats: Mats }) {
   );
 }
 
+const TONE = { brick: 'red', brickDark: 'dark', brickWarm: 'warm', brickCool: 'cool' } as const;
+
 /** A plain brick house with its gable to the street (front at x, facing −x), and a chimney. */
 function GabledHouse({
   x,
@@ -826,6 +830,7 @@ function GabledHouse({
   haze = false,
   openings = [],
   tone = 'brickDark',
+  fid,
 }: {
   x: number;
   z0: number;
@@ -837,6 +842,8 @@ function GabledHouse({
   haze?: boolean;
   openings?: readonly Opening[];
   tone?: 'brick' | 'brickDark' | 'brickWarm' | 'brickCool';
+  /** Its front's own painted texture (see facade.tsx); the limewashed foot is painted in it. */
+  fid?: string;
 }) {
   const zc = (z0 + z1) / 2;
   const geo = useMemo(() => {
@@ -871,7 +878,11 @@ function GabledHouse({
   const wall = haze ? mats.hazeBrick : mats[tone];
   return (
     <group>
-      <mesh geometry={geo.front} material={wall} position-x={x} rotation-y={-Math.PI / 2} castShadow receiveShadow={!haze} />
+      {fid && !haze ? (
+        <FacadeMesh tag={{ id: fid, tone: TONE[tone], base: G, socle: 0.8, seed: Math.round(z0 * 7) }} geometry={geo.front} fallback={wall} position-x={x} rotation-y={-Math.PI / 2} castShadow receiveShadow />
+      ) : (
+        <mesh geometry={geo.front} material={wall} position-x={x} rotation-y={-Math.PI / 2} castShadow receiveShadow={!haze} />
+      )}
       {openings.map((o, i) =>
         o.y0 <= G + 0.01 ? (
           // A door: plank leaf set back in the opening.
@@ -898,6 +909,7 @@ function GabledHouse({
       )}
       {/* A limewashed foot, as on every house in the painting, broken at doors. */}
       {!haze &&
+        (!fid || NO_FACADE) &&
         socle(z0, z1, openings).map(([a, b]) => (
           <MPlane key={a} w={b - a} h={0.8} position={[x - 0.012, G + 0.4, (a + b) / 2]} rotation-y={-Math.PI / 2} material={mats.limewash} receiveShadow />
         ))}
@@ -936,8 +948,8 @@ function RightHouses({ mats }: { mats: Mats }) {
   ];
   return (
     <>
-      <GabledHouse x={F} z0={z0} z1={z0 + 2.9} eave={G + 6.4} ridge={G + 9.6} depth={8} mats={mats} openings={a} tone="brickWarm" />
-      <GabledHouse x={F} z0={z0 + 2.9} z1={18} eave={G + 4.6} ridge={G + 7.6} depth={8} mats={mats} openings={b} />
+      <GabledHouse x={F} z0={z0} z1={z0 + 2.9} eave={G + 6.4} ridge={G + 9.6} depth={8} mats={mats} openings={a} tone="brickWarm" fid="street-right1" />
+      <GabledHouse x={F} z0={z0 + 2.9} z1={18} eave={G + 4.6} ridge={G + 7.6} depth={8} mats={mats} openings={b} fid="street-right2" />
     </>
   );
 }
@@ -1016,14 +1028,14 @@ function HallFront({ mats, m }: { mats: Mats; m: DelftMaterials }) {
   // ceiling keep that light out of the house.
   return (
     <group userData={{ noStreetShadow: true }}>
-      <mesh geometry={geo.hall} material={mats.brickDark} position-x={X} rotation-y={Math.PI / 2} castShadow receiveShadow />
-      <mesh geometry={geo.left} material={mats.brickCool} position-x={X} rotation-y={Math.PI / 2} castShadow receiveShadow />
-      <mesh geometry={geo.right} material={mats.brick} position-x={X} rotation-y={Math.PI / 2} castShadow receiveShadow />
+      <FacadeMesh tag={{ id: 'street-hall', tone: 'dark', base: G, socle: 0.8, seed: 41 }} geometry={geo.hall} fallback={mats.brickDark} position-x={X} rotation-y={Math.PI / 2} castShadow receiveShadow />
+      <FacadeMesh tag={{ id: 'street-hall-l', tone: 'cool', base: G, socle: 0.8, seed: 42 }} geometry={geo.left} fallback={mats.brickCool} position-x={X} rotation-y={Math.PI / 2} castShadow receiveShadow />
+      <FacadeMesh tag={{ id: 'street-hall-r', tone: 'red', base: G, socle: 0.8, seed: 43 }} geometry={geo.right} fallback={mats.brick} position-x={X} rotation-y={Math.PI / 2} castShadow receiveShadow />
       {wins.map((o, i) => (
         <Window key={i} o={o} x={X} facing={1} m={mats} split={o.y0 < 0 ? (o.y0 + o.y1) / 2 : undefined} shutter={i % 2 ? mats.green : mats.red} />
       ))}
       {/* A limewashed foot along the house, as on every house in the street. */}
-      <MPlane w={24.5} h={0.8} position={[X + 0.012, G + 0.4, 4.75]} rotation-y={Math.PI / 2} material={mats.limewash} receiveShadow />
+      <MPlane visible={NO_FACADE} w={24.5} h={0.8} position={[X + 0.012, G + 0.4, 4.75]} rotation-y={Math.PI / 2} material={mats.limewash} receiveShadow />
       {/* The frame's opening through the wall's thickness. */}
       {[fz0, fz1].map((z, i) => (
         <mesh key={z} position={[(4 + X) / 2, S.frame.height / 2, z]} rotation-y={i === 0 ? 0 : Math.PI} material={m.plaster}>

@@ -9,6 +9,7 @@ import { useGroupBake } from '../../bake/useGroupBake';
 import { Prop } from './parts';
 import { KitModel } from '../../kit/KitModel';
 import { weathered } from './weathering';
+import { FacadeMesh, FacadePlane, NO_FACADE } from './facade';
 import { brickBand, brickWall, dutchSky, PLASTER_STAIN_TILE, plasterStains, treeCrown, vineLeaves, WALL_BRICK_TILE, weatheredPlanks, whiteStone, yellowPavers } from './textures';
 import { scannedMaterial } from '../../../lib/scannedMaterial';
 
@@ -221,7 +222,7 @@ export function Courtyard({ m, bake, gain }: { m: DelftMaterials; bake: BakeSett
       {/* Arch, quoins, windows, doors, shutter and shed boards modelled in Blender (scripts/blender/kit.py); the simple parts stand in until it loads. */}
       {!NO_KIT && <KitModel url="models/courtyard-kit/kit.gltf.json" root={root} material={kitMaterial} />}
       {/* The side of the next house, closing the gap west of the courtyard between the hall and the arch house. */}
-      <MPlane w={C.houseZ - f.z} h={f.height} position={[f.x0, f.height / 2, (C.houseZ + f.z) / 2]} rotation-y={Math.PI / 2} material={mats.yellow} receiveShadow />
+      <FacadePlane tag={{ id: 'court-west', tone: 'yellow', base: 0, seed: 51 }} fallback={mats.yellow} w={C.houseZ - f.z} h={f.height} position={[f.x0, f.height / 2, (C.houseZ + f.z) / 2]} rotation-y={Math.PI / 2} receiveShadow />
       <group userData={{ bake: 'occluder' }}>
         {/* Its cornice, carried round from the arch house; a lead downpipe in the corner with its shoe over a drain stone. */}
         <mesh position={[f.x0 + 0.1, f.height + 0.08, (C.houseZ + f.z) / 2]} material={mats.whiteStone} castShadow>
@@ -252,7 +253,7 @@ export function Courtyard({ m, bake, gain }: { m: DelftMaterials; bake: BakeSett
       <MPlane w={C.garden.x1 - C.garden.x0} h={C.passageEnd - C.garden.z} rotation-x={-Math.PI / 2} position={[(C.garden.x0 + C.garden.x1) / 2, 0.002, (C.passageEnd + C.garden.z) / 2]} material={mats.pavers} receiveShadow />
 
       {/* The hall's back wall seen from the courtyard: yellow brick round the frame. It casts no shadow, so the sun reaches the paving. */}
-      <mesh geometry={geo.hallBack} material={mats.yellow} position-z={C.houseZ} rotation-y={Math.PI} receiveShadow />
+      <FacadeMesh tag={{ id: 'court-hallback', tone: 'yellow', base: 0, seed: 52 }} geometry={geo.hallBack} fallback={mats.yellow} position-z={C.houseZ} rotation-y={Math.PI} receiveShadow />
       {/* The opening's reveal through the wall's thickness. */}
       {[-1, 1].map((s) => (
         <mesh key={s} position={[(s * C.frame.width) / 2, C.frame.height / 2, (C.houseZ + 1) / 2]} rotation-y={(-s * Math.PI) / 2} material={m.plaster}>
@@ -267,8 +268,8 @@ export function Courtyard({ m, bake, gain }: { m: DelftMaterials; bake: BakeSett
       <Shed mats={mats} depth={shedDepth} />
 
       {/* The garden wall on the right: red brick, limewashed to shoulder height with a ragged edge, a coping on top. */}
-      <MPlane w={4.9} h={4.2} position={[C.wallX, 2.1, -1.6]} rotation-y={-Math.PI / 2} material={mats.red} castShadow receiveShadow />
-      <mesh geometry={geo.lime} position={[C.wallX - 0.01, 0, -1.6]} rotation-y={-Math.PI / 2} material={mats.whitewash} receiveShadow />
+      <FacadePlane tag={{ id: 'court-garden-wall', tone: 'warm', base: 0, socle: 2.1, seed: 55 }} fallback={mats.red} w={4.9} h={4.2} position={[C.wallX, 2.1, -1.6]} rotation-y={-Math.PI / 2} castShadow receiveShadow />
+      <mesh visible={NO_FACADE} geometry={geo.lime} position={[C.wallX - 0.01, 0, -1.6]} rotation-y={-Math.PI / 2} material={mats.whitewash} receiveShadow />
       <mesh position={[C.wallX + 0.12, 4.25, -1.6]} material={mats.red} castShadow>
         <boxGeometry args={[0.3, 0.1, 4.9]} />
       </mesh>
@@ -366,7 +367,7 @@ function ArchHouse({ geo, mats, passageLen }: { geo: { front: THREE.ShapeGeometr
   const jambs = [...blocks(a.x0 - 0.17, 0.32, a.spring, true), ...blocks(f.x1 - 0.17, 0.34, f.height, true)];
   return (
     <group>
-      <mesh geometry={geo.front} material={mats.yellow} position-z={f.z} castShadow receiveShadow />
+      <FacadeMesh tag={{ id: 'court-front', tone: 'yellow', base: 0, seed: 53 }} geometry={geo.front} fallback={mats.yellow} position-z={f.z} castShadow receiveShadow />
       <group position-z={f.z} userData={{ kit: { type: 'voussoirs', cx, spring: a.spring, r0: r, r1: r + 0.26, n: 17 } }}>
         {voussoirs.map((v, i) => (
           <mesh key={i} geometry={v.geo} material={v.red ? mats.redBrickShape : mats.whiteStone} position-z={0.025} castShadow receiveShadow />
@@ -407,7 +408,7 @@ function ArchHouse({ geo, mats, passageLen }: { geo: { front: THREE.ShapeGeometr
         <boxGeometry args={[a.x1 - a.x0 - 0.2, 0.05, 0.05]} />
       </mesh>
       {/* The garden beyond: its back wall in yellow plaster with a red-and-white arched door and a window. */}
-      <mesh geometry={geo.back} material={mats.yellowPlaster} position-z={C.garden.z} receiveShadow />
+      <FacadeMesh tag={{ id: 'court-garden-back', tone: 'plaster', base: 0, seed: 56 }} geometry={geo.back} fallback={mats.yellowPlaster} position-z={C.garden.z} receiveShadow />
       <mesh position={[-1.1, 0.95, C.garden.z - 0.05]} material={mats.plankDark} userData={HIDDEN}>
         <planeGeometry args={[0.7, 1.9]} />
       </mesh>
@@ -441,7 +442,7 @@ function ArchHouse({ geo, mats, passageLen }: { geo: { front: THREE.ShapeGeometr
         ))}
       </group>
       {[C.garden.x0, C.garden.x1].map((x, i) => (
-        <MPlane w={C.passageEnd - C.garden.z} h={3.2} key={x} position={[x, 1.6, (C.passageEnd + C.garden.z) / 2]} rotation-y={i === 0 ? Math.PI / 2 : -Math.PI / 2} material={mats.yellowPlaster} receiveShadow />
+        <FacadePlane tag={{ id: `court-garden-${i}`, tone: 'plaster', base: 0, seed: 57 + i }} fallback={mats.yellowPlaster} w={C.passageEnd - C.garden.z} h={3.2} key={x} position={[x, 1.6, (C.passageEnd + C.garden.z) / 2]} rotation-y={i === 0 ? Math.PI / 2 : -Math.PI / 2} receiveShadow />
       ))}
 
       {/* Green things: periwinkle in the bed by the wall, a clay pot on the crate, nettles at the garden's wall foot. */}
@@ -502,7 +503,7 @@ function ArchHouse({ geo, mats, passageLen }: { geo: { front: THREE.ShapeGeometr
         ))}
       </group>
       {/* The house's side (the shed's left wall), its cornice and roof. */}
-      <MPlane w={f.z - C.passageEnd} h={f.height} position={[f.x1, f.height / 2, (f.z + C.passageEnd) / 2]} rotation-y={Math.PI / 2} material={mats.yellow} castShadow receiveShadow />
+      <FacadePlane tag={{ id: 'court-side', tone: 'yellow', base: 0, seed: 54 }} fallback={mats.yellow} w={f.z - C.passageEnd} h={f.height} position={[f.x1, f.height / 2, (f.z + C.passageEnd) / 2]} rotation-y={Math.PI / 2} castShadow receiveShadow />
       <mesh position={[(f.x0 + f.x1) / 2, f.height + 0.08, f.z - 0.05]} material={mats.whiteStone} castShadow>
         <boxGeometry args={[f.x1 - f.x0 + 0.2, 0.16, 0.22]} />
       </mesh>

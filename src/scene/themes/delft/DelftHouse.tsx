@@ -378,8 +378,8 @@ function streetBakeSettings(room: ThemeProps['room']): BakeSettings {
     mode: 'full',
     res: 2048,
     samples: 128,
-    sky: new THREE.Color('#d3dde8').multiplyScalar(2).toArray(),
-    sun: { dir: dir.toArray(), color: new THREE.Color('#fff0d6').toArray(), strength: 6, angle: 1.5 },
+    sky: new THREE.Color('#c8d6ea').multiplyScalar(2).toArray(),
+    sun: { dir: dir.toArray(), color: new THREE.Color('#ffe6c4').toArray(), strength: 7, angle: 1.5 },
   };
 }
 const STREET_BAKE_GAIN = 0.7;

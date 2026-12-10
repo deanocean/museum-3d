@@ -23,6 +23,8 @@ export interface KitExport {
   parts: KitPart[];
   /** Everything else, root space, as flat triangle soups per mesh. */
   context: { name: string; material: string; tris: number[] }[];
+  /** Walls given a texture of their own (userData.facade): their tag and their triangles in UV space (metres). */
+  facades: { tag: Record<string, unknown>; uvTris: number[] }[];
 }
 
 const round = (v: number) => Math.round(v * 1e4) / 1e4;
@@ -43,6 +45,19 @@ function triangles(mesh: THREE.Mesh, toRoot: THREE.Matrix4): number[] {
   return out;
 }
 
+function uvTriangles(mesh: THREE.Mesh): number[] {
+  const g = mesh.geometry;
+  const uv = g.getAttribute('uv');
+  const idx = g.getIndex();
+  const n = idx ? idx.count : uv.count;
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const k = idx ? idx.getX(i) : i;
+    out.push(round(uv.getX(k)), round(uv.getY(k)));
+  }
+  return out;
+}
+
 export function exportKit(scene: THREE.Scene, id: string): KitExport {
   scene.updateMatrixWorld(true);
   let root: THREE.Object3D | undefined;
@@ -53,6 +68,7 @@ export function exportKit(scene: THREE.Scene, id: string): KitExport {
   const toRoot = root.matrixWorld.clone().invert();
   const parts: KitPart[] = [];
   const context: KitExport['context'] = [];
+  const facades: KitExport['facades'] = [];
 
   const walk = (o: THREE.Object3D, inPart: boolean) => {
     if (!o.visible) return;
@@ -65,6 +81,7 @@ export function exportKit(scene: THREE.Scene, id: string): KitExport {
     }
     const inside = inPart || !!tag;
     const mesh = o as THREE.Mesh;
+    if (mesh.isMesh && o.userData.facade) facades.push({ tag: o.userData.facade, uvTris: uvTriangles(mesh) });
     if (!inside && mesh.isMesh && !o.userData.kitSkip) {
       const mat = mesh.material as THREE.Material;
       if (!(mat as THREE.MeshStandardMaterial).alphaTest) context.push({ name: o.name, material: mat.name, tris: triangles(mesh, toRoot) });
@@ -72,5 +89,5 @@ export function exportKit(scene: THREE.Scene, id: string): KitExport {
     for (const c of o.children) walk(c, inside);
   };
   walk(root, false);
-  return { parts, context };
+  return { parts, context, facades };
 }

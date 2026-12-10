@@ -10,7 +10,7 @@ import { openMuseum } from './lib/headless.mjs';
 
 const id = process.argv[2] ?? 'street';
 await mkdir('bake/input', { recursive: true });
-const { page, errors, close } = await openMuseum({ query: 'debug&nobake&nokit' });
+const { page, errors, close } = await openMuseum({ query: 'debug&nobake&nokit&nofacade' });
 await page.evaluate(() => window.__museum.teleportLocal('figurative', 0, 5, 0, 0));
 await page.waitForTimeout(20000);
 const kit = await page.evaluate((id) => window.__museum.exportKit(id), id);
