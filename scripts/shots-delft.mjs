@@ -32,10 +32,17 @@ const VIEWS = [
   ['12-ceiling', 0, 7.5, 0, 0.7],
   ['13-hall-sw-corner', 2.5, 3.5, Math.PI * 0.75, 0.02],
   ['14-hall-kast', -1.5, 3.5, -Math.PI / 2 - 0.5, 0.02],
+  ['15-footprint-courtyard', 0, 4.1, 0, 0],
+  ['16-courtyard-in', 0.3, 0.2, 0.3, 0],
+  ['17-courtyard-deep', -1.1, -3, 0, 0],
+  ['18-courtyard-back', 0.3, -0.5, Math.PI, 0.05],
 ];
 
 const { page, errors, close } = await openMuseum();
 const only = process.env.ONLY?.split(',');
+// Models load slowly in the headless browser: wait in the house first.
+await page.evaluate(() => window.__museum.teleportLocal('figurative', 0, 5, 0, 0));
+await page.waitForTimeout(22000);
 for (const [name, x, z, yaw, pitch] of VIEWS) {
   if (only && !only.some((o) => name.startsWith(o))) continue;
   await page.evaluate(([x, z, yaw, pitch]) => window.__museum.teleportLocal('figurative', x, z, yaw, pitch), [x, z, yaw, pitch]);

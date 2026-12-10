@@ -2,8 +2,8 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { BlendFunction, Effect, EffectAttribute } from 'postprocessing';
 import { forwardRef, useImperativeHandle, useMemo } from 'react';
 import * as THREE from 'three';
-import { FOOTPRINTS } from '../../content/rooms/figurative';
-import { toWorld } from '../../lib/geometry';
+import { COURTYARD, FOOTPRINTS, STREET } from '../../content/rooms/figurative';
+import { toLocal, toWorld } from '../../lib/geometry';
 import { useMuseum } from '../../state/store';
 import { WORLD } from '../../world/world';
 import { gangProgress } from '../themes/delft/Gang';
@@ -124,8 +124,9 @@ class PainterlyEffect extends Effect {
 }
 
 /** Where each painter stood, world space. */
+const ROOM = WORLD.rooms.find((r) => r.def.id === 'figurative');
 const SPOTS = (() => {
-  const room = WORLD.rooms.find((r) => r.def.id === 'figurative');
+  const room = ROOM;
   if (!room) return [];
   return Object.values(FOOTPRINTS).map((f) => toWorld(f.at, room.placement));
 })();
@@ -140,7 +141,13 @@ export const Painterly = forwardRef<PainterlyEffect>(function Painterly(_, ref) 
   const size = useThree((s) => s.size);
   useFrame((state, dt) => {
     const s = useMuseum.getState();
-    const inside = s.isolatedShown === 'figurative' && s.insideRoom && s.currentRoomId === 'figurative';
+    let inside = s.isolatedShown === 'figurative' && s.insideRoom && s.currentRoomId === 'figurative';
+    // Out in the street or the courtyard the walls carry their own brushwork (painted into their textures), so the
+    // screen filter is off there: it smeared leaves into blocks and blurred the brick.
+    if (inside && ROOM) {
+      const [lx, lz] = toLocal([state.camera.position.x, state.camera.position.z], ROOM.placement);
+      if (lx > STREET.houseX - 0.05 || lz < COURTYARD.houseZ - 0.05) inside = false;
+    }
     let near = 0;
     if (inside) {
       const p = state.camera.position;

@@ -517,12 +517,32 @@ export function wallMap(): THREE.CanvasTexture {
     ctx.lineTo(934, 90);
     ctx.closePath();
     ctx.fill();
-    // Provinces: faint coloured patches and rivers.
-    for (let k = 0; k < 14; k++) {
-      ctx.fillStyle = `hsla(${[10, 40, 100, 200][k % 4]}, 30%, 55%, 0.25)`;
+    // Provinces: ink borders and a faint wash along them, as on a coloured Visscher map.
+    for (let k = 0; k < 9; k++) {
+      ctx.strokeStyle = `rgba(${[150, 110, 120][k % 3]},${[80, 100, 70][k % 3]},40,0.35)`;
+      ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.arc(560 + random() * 340, 130 + random() * 520, 40 + random() * 50, 0, Math.PI * 2);
-      ctx.fill();
+      let x = 470 + random() * 440;
+      let y = 100 + random() * 560;
+      ctx.moveTo(x, y);
+      for (let s2 = 0; s2 < 10; s2++) {
+        x += (random() - 0.5) * 70;
+        y += (random() - 0.5) * 70;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(60,45,25,0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+    // Hatching on the sea.
+    ctx.strokeStyle = 'rgba(70,60,40,0.12)';
+    ctx.lineWidth = 1;
+    for (let y = 100; y < 670; y += 6) {
+      ctx.beginPath();
+      ctx.moveTo(95, y);
+      ctx.lineTo(400, y);
+      ctx.stroke();
     }
     ctx.strokeStyle = 'rgba(70,60,40,0.6)';
     ctx.lineWidth = 2;
@@ -589,6 +609,9 @@ export function wallMap(): THREE.CanvasTexture {
     ctx.moveTo(0, 384);
     ctx.lineTo(1024, 384);
     ctx.stroke();
+    // Old varnish over all.
+    ctx.fillStyle = 'rgba(120,85,35,0.22)';
+    ctx.fillRect(0, 0, 1024, 768);
   });
 }
 
@@ -954,5 +977,102 @@ export function vermeerSky(): THREE.CanvasTexture {
         if (lit > 0.75) blob(x - size * 0.15, y - size * 0.1, size * 0.18, '255,248,228', 0.5);
       }
     }
+  });
+}
+
+/**
+ * Age on limewashed plaster, as a colour map to multiply (white = clean):
+ * broad faint clouds of grime, darker toward the floor where hands, brooms
+ * and damp reach, a few patched repairs, and nail holes with rust tails.
+ * One repeat covers `PLASTER_STAIN_TILE` metres.
+ */
+export const PLASTER_STAIN_TILE = 3.2;
+export function plasterStains(strength = 1): THREE.CanvasTexture {
+  return canvasTexture(`plaster-stains-${strength}`, 1024, 1024, (ctx) => {
+    const random = rng(211);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 1024, 1024);
+    const blot = (x: number, y: number, r: number, color: string, a: number) => {
+      // Drawn at the three wrap offsets as well, so the repeat has no seam.
+      for (const dx of [-1024, 0, 1024])
+        for (const dy of [-1024, 0, 1024]) {
+          const g = ctx.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+          g.addColorStop(0, color.replace('A', String(a * strength)));
+          g.addColorStop(1, color.replace('A', '0'));
+          ctx.fillStyle = g;
+          ctx.fillRect(x + dx - r, y + dy - r, r * 2, r * 2);
+        }
+    };
+    // Broad, uneven grime and yellowing.
+    for (let i = 0; i < 60; i++) blot(random() * 1024, random() * 1024, 60 + random() * 220, random() < 0.5 ? 'rgba(120,100,70,A)' : 'rgba(150,130,95,A)', 0.04 + random() * 0.06);
+    // Brighter fresh limewash patches.
+    for (let i = 0; i < 10; i++) blot(random() * 1024, random() * 1024, 40 + random() * 90, 'rgba(255,252,240,A)', 0.25);
+    // Small chips and repairs: hard-edged, slightly greyer.
+    for (let i = 0; i < 5; i++) {
+      const x = random() * 1024;
+      const y = random() * 1024;
+      ctx.fillStyle = `rgba(140,128,108,${(0.03 + random() * 0.04) * strength})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 6 + random() * 26, 4 + random() * 14, random() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Nail holes, a few with a rust tail running down.
+    for (let i = 0; i < 9; i++) {
+      const x = random() * 1024;
+      const y = random() * 1024;
+      ctx.fillStyle = `rgba(50,40,30,${0.7 * strength})`;
+      ctx.beginPath();
+      ctx.arc(x, y, 1.6 + random() * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+      if (random() < 0.5) {
+        const g = ctx.createLinearGradient(x, y, x, y + 40);
+        g.addColorStop(0, `rgba(120,70,30,${0.25 * strength})`);
+        g.addColorStop(1, 'rgba(120,70,30,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x - 1.5, y, 3, 40);
+      }
+    }
+  });
+}
+
+/** Grime rising from the floor: a vertical strip (V = height), darker at the foot. Use with V in metres / 1. */
+export function footGrime(): THREE.CanvasTexture {
+  return canvasTexture('foot-grime', 4, 256, (ctx) => {
+    const g = ctx.createLinearGradient(0, 256, 0, 0);
+    g.addColorStop(0, 'rgb(205,192,170)');
+    g.addColorStop(0.18, 'rgb(236,228,214)');
+    g.addColorStop(0.45, 'rgb(255,255,255)');
+    g.addColorStop(1, 'rgb(255,255,255)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 4, 256);
+  });
+}
+
+/** Plain square terracotta floor tiles, 5 × 5 to a metre, each fired a little differently, worn pale along the joints. */
+export function terracottaFloor(): THREE.CanvasTexture {
+  return canvasTexture('terracotta-floor', 1024, 1024, (ctx) => {
+    const random = rng(97);
+    ctx.fillStyle = '#6e4a36';
+    ctx.fillRect(0, 0, 1024, 1024);
+    const n = 5;
+    const s = 1024 / n;
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) {
+        const l = 36 + random() * 12;
+        ctx.fillStyle = `hsl(${14 + random() * 8}, ${38 + random() * 12}%, ${l}%)`;
+        ctx.fillRect(i * s + 4, j * s + 4, s - 8, s - 8);
+        // Wear: a paler bloom in the middle, a few dark spots.
+        const g = ctx.createRadialGradient(i * s + s / 2, j * s + s / 2, 4, i * s + s / 2, j * s + s / 2, s * 0.6);
+        g.addColorStop(0, `rgba(230,190,150,${0.06 + random() * 0.08})`);
+        g.addColorStop(1, 'rgba(230,190,150,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(i * s, j * s, s, s);
+        for (let k = 0; k < 6; k++) {
+          ctx.fillStyle = `rgba(40,20,10,${0.08 + random() * 0.1})`;
+          ctx.beginPath();
+          ctx.arc(i * s + random() * s, j * s + random() * s, 1 + random() * 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
   });
 }

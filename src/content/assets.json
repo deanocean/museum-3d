@@ -210,6 +210,36 @@
       "id": "folding_wooden_stool",
       "res": "1k",
       "use": "garden: the painter's stool by the easel"
+    },
+    {
+      "id": "brass_pan_01",
+      "res": "1k",
+      "use": "milkmaid: brass pan hanging on the kitchen wall"
+    },
+    {
+      "id": "ceramic_pot",
+      "res": "1k",
+      "use": "milkmaid: earthenware pot on the floor"
+    },
+    {
+      "id": "wooden_bucket_01",
+      "res": "1k",
+      "use": "street: bucket by the gang"
+    },
+    {
+      "id": "planter_pot_clay",
+      "res": "1k",
+      "use": "courtyard: clay pots"
+    },
+    {
+      "id": "metal_jug",
+      "res": "1k",
+      "use": "hall: pewter jug on the window table"
+    },
+    {
+      "id": "carved_wooden_plate",
+      "res": "1k",
+      "use": "hall: plate on the window table"
     }
   ]
 }

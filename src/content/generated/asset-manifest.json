@@ -317,6 +317,36 @@
       "res": "1k",
       "source": "https://polyhaven.com/a/folding_wooden_stool",
       "licence": "CC0"
+    },
+    "brass_pan_01": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/brass_pan_01",
+      "licence": "CC0"
+    },
+    "ceramic_pot": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/ceramic_pot",
+      "licence": "CC0"
+    },
+    "wooden_bucket_01": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/wooden_bucket_01",
+      "licence": "CC0"
+    },
+    "planter_pot_clay": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/planter_pot_clay",
+      "licence": "CC0"
+    },
+    "metal_jug": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/metal_jug",
+      "licence": "CC0"
+    },
+    "carved_wooden_plate": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/carved_wooden_plate",
+      "licence": "CC0"
     }
   }
 }

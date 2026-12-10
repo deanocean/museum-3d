@@ -13,12 +13,12 @@ import { delftPlate, wallMap } from './textures';
 export function Decor({ oak, ebony, brass }: { oak: THREE.Material; ebony: THREE.Material; brass: THREE.Material }) {
   const mats = useMemo(() => {
     const map = new THREE.MeshStandardMaterial({ map: wallMap(), roughness: 0.85 });
-    const mirror = new THREE.MeshStandardMaterial({ color: '#8c8676', metalness: 1, roughness: 0.12 });
+    const mirror = new THREE.MeshStandardMaterial({ color: '#77736a', metalness: 0.35, roughness: 0.3 });
     const slipper = new THREE.MeshStandardMaterial({ color: '#7a2a20', roughness: 0.55 });
     const sole = new THREE.MeshStandardMaterial({ color: '#2a2018', roughness: 0.8 });
     const plate = new THREE.MeshStandardMaterial({ map: delftPlate(), roughness: 0.2 });
-    const cloth = new THREE.MeshStandardMaterial({ color: '#2c2a30', roughness: 0.95, side: THREE.DoubleSide });
-    const felt = new THREE.MeshStandardMaterial({ color: '#141214', roughness: 0.9 });
+    const cloth = new THREE.MeshStandardMaterial({ color: '#4d4540', roughness: 0.95, side: THREE.DoubleSide });
+    const felt = new THREE.MeshStandardMaterial({ color: '#2e2926', roughness: 0.85 });
     return { map, mirror, slipper, sole, plate, cloth, felt };
   }, []);
   const slipperGeo = useMemo(() => {

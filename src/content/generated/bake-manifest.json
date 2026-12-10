@@ -4,7 +4,25 @@
       "gltf": "bake/lobby.gltf.json",
       "lightMap": "bake/lobby.lightmap.png",
       "scale": 4.221515128261284,
-      "input": "2950c0deaba6d084"
+      "input": "81c85792a9534db8"
+    },
+    "figurative-house": {
+      "gltf": "bake/figurative-house.gltf.json",
+      "lightMap": "bake/figurative-house.lightmap.png",
+      "scale": 35.34291735288517,
+      "input": "d780aed23c96aebb"
+    },
+    "figurative-courtyard": {
+      "gltf": "bake/figurative-courtyard.gltf.json",
+      "lightMap": "bake/figurative-courtyard.lightmap.png",
+      "scale": 8.786641953008953,
+      "input": "9d56dbbbe7de1787"
+    },
+    "figurative-street": {
+      "gltf": "bake/figurative-street.gltf.json",
+      "lightMap": "bake/figurative-street.lightmap.png",
+      "scale": 9.47386534598172,
+      "input": "4d2806e29c10f0d7"
     }
   }
 }

@@ -24,9 +24,14 @@ from mathutils import Vector
 
 args = sys.argv[sys.argv.index("--") + 1:]
 ROOM = args[0]
-RES = int(args[1]) if len(args) > 1 else 1024
-SAMPLES = int(args[2]) if len(args) > 2 else 128
 SRC = os.path.join("bake", "input")
+# Optional per-group settings (scripts/export-bake.mjs writes them from the group's userData.bakeSettings);
+# they win over the command line, so CI bakes every group as the group asks.
+_settings_path = os.path.join(SRC, f"{ROOM}.settings.json")
+SETTINGS = json.load(open(_settings_path)) if os.path.exists(_settings_path) else {}
+FULL = SETTINGS.get("mode") == "full"
+RES = int(SETTINGS.get("res") or (args[1] if len(args) > 1 else 1024))
+SAMPLES = int(SETTINGS.get("samples") or (args[2] if len(args) > 2 else 128))
 OUT = os.path.join("public", "bake")
 os.makedirs(OUT, exist_ok=True)
 
@@ -56,6 +61,23 @@ world = bpy.data.worlds.new("black")
 world.use_nodes = True
 world.node_tree.nodes["Background"].inputs["Color"].default_value = (0, 0, 0, 1)
 scene.world = world
+if FULL:
+    # Full bake: daylight comes in through the openings as the sky (the world) and the sun.
+    sky = SETTINGS.get("sky") or (1, 1, 1)
+    peak = max(sky) or 1.0
+    bg = world.node_tree.nodes["Background"]
+    bg.inputs["Color"].default_value = (*[c / peak for c in sky], 1)
+    bg.inputs["Strength"].default_value = peak
+    sun_spec = SETTINGS.get("sun")
+    if sun_spec:
+        sun = bpy.data.lights.new("sun", "SUN")
+        sun.energy = sun_spec["strength"]
+        sun.color = sun_spec["color"][:3]
+        sun.angle = math.radians(sun_spec.get("angle", 1.0))
+        sun_obj = bpy.data.objects.new("sun", sun)
+        scene.collection.objects.link(sun_obj)
+        # A sun lamp shines along its -Z; point -Z away from the sun.
+        sun_obj.rotation_euler = (-to_blender(sun_spec["dir"])).to_track_quat("-Z", "Y").to_euler()
 
 receivers, emitters = [], []
 for obj in list(scene.objects):
@@ -86,10 +108,18 @@ for obj in list(scene.objects):
 
 lights = []
 for spec in json.load(open(os.path.join(SRC, f"{ROOM}.lights.json"))):
-    kind = "SPOT" if spec["type"] == "spot" else "POINT"
+    kind = {"spot": "SPOT", "area": "AREA"}.get(spec["type"], "POINT")
     data = bpy.data.lights.new(f"light{len(lights)}", kind)
-    # three.js candela to Blender watts: Blender's radiant intensity is W / (4 pi) per steradian.
-    data.energy = spec["intensity"] * 4 * math.pi
+    if kind == "AREA":
+        # Radiance (as the world's strength) to watts: an area lamp's radiance is W / (area * pi).
+        data.shape = "RECTANGLE"
+        data.size, data.size_y = spec["width"], spec["height"]
+        data.energy = spec["intensity"] * spec["width"] * spec["height"] * math.pi
+        if spec.get("portal"):
+            data.cycles.is_portal = True
+    else:
+        # three.js candela to Blender watts: Blender's radiant intensity is W / (4 pi) per steradian.
+        data.energy = spec["intensity"] * 4 * math.pi
     data.color = spec["color"][:3]
     data.shadow_soft_size = 0.05
     if kind == "SPOT":
@@ -101,6 +131,10 @@ for spec in json.load(open(os.path.join(SRC, f"{ROOM}.lights.json"))):
     if kind == "SPOT":
         direction = to_blender(spec["target"]) - obj.location
         obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+    elif kind == "AREA":
+        # The rectangle's width runs across the opening: keep the lamp's local X horizontal.
+        normal = to_blender(spec["normal"])
+        obj.rotation_euler = normal.to_track_quat("-Z", "Z").to_euler()
     lights.append(data)
 print(f"{ROOM}: {len(receivers)} receivers, {len(emitters)} emitters, {len(lights)} lights", flush=True)
 
@@ -141,18 +175,22 @@ def bake(pass_filter):
     return np.array(image.pixels[:], dtype=np.float32).reshape(RES, RES, 4)
 
 
-# Glowing surfaces, direct and bounced; spotlights off.
-energies = [l.energy for l in lights]
-for l in lights:
-    l.energy = 0
-glow = bake({"DIRECT", "INDIRECT"})
-# Spotlight bounce only; glowing surfaces off.
-for l, e in zip(lights, energies):
-    l.energy = e
-for _, node, _ in emitters:
-    node.inputs["Strength"].default_value = 0
-bounce = bake({"INDIRECT"}) if lights else np.zeros_like(glow)
-total = glow + bounce
+if FULL:
+    # Everything at once: sky, sun, glowing surfaces and lamps, direct and bounced.
+    total = bake({"DIRECT", "INDIRECT"})
+else:
+    # Glowing surfaces, direct and bounced; spotlights off.
+    energies = [l.energy for l in lights]
+    for l in lights:
+        l.energy = 0
+    glow = bake({"DIRECT", "INDIRECT"})
+    # Spotlight bounce only; glowing surfaces off.
+    for l, e in zip(lights, energies):
+        l.energy = e
+    for _, node, _ in emitters:
+        node.inputs["Strength"].default_value = 0
+    bounce = bake({"INDIRECT"}) if lights else np.zeros_like(glow)
+    total = glow + bounce
 total[..., 3] = 1
 image.pixels[:] = total.ravel()
 
@@ -164,23 +202,35 @@ image.save()
 
 def denoise():
     """Runs the atlas through Open Image Denoise in the compositor."""
-    scene.render.engine = "BLENDER_WORKBENCH"
+    # Any engine drives the compositor; Cycles at one sample needs no GPU (Workbench does, and aborts without one).
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = 1
+    if hasattr(scene.render, "compositor_device"):
+        scene.render.compositor_device = "CPU"
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     scene.collection.objects.link(cam)
     scene.camera = cam
     scene.render.resolution_x = scene.render.resolution_y = RES
     scene.render.resolution_percentage = 100
     scene.view_settings.view_transform = "Standard"
-    scene.use_nodes = True
-    tree = scene.node_tree
-    tree.nodes.clear()
+    if hasattr(scene, "compositing_node_group"):
+        # Blender 5: the compositor is a node group with a group output.
+        tree = bpy.data.node_groups.new("denoise", "CompositorNodeTree")
+        tree.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+        scene.compositing_node_group = tree
+        out = tree.nodes.new("NodeGroupOutput")
+    else:
+        scene.use_nodes = True
+        tree = scene.node_tree
+        tree.nodes.clear()
+        out = tree.nodes.new("CompositorNodeComposite")
     src = tree.nodes.new("CompositorNodeImage")
     src.image = image
     dn = tree.nodes.new("CompositorNodeDenoise")
-    dn.use_hdr = True
-    out = tree.nodes.new("CompositorNodeComposite")
+    if "use_hdr" in dn.bl_rna.properties:
+        dn.use_hdr = True
     tree.links.new(src.outputs["Image"], dn.inputs["Image"])
-    tree.links.new(dn.outputs["Image"], out.inputs["Image"])
+    tree.links.new(dn.outputs["Image"], out.inputs[0])
     scene.render.image_settings.file_format = "HDR"
     scene.render.filepath = raw_path
     bpy.ops.render.render(write_still=True)

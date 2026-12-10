@@ -16,6 +16,9 @@ const manifest = JSON.parse(await readFile(PATH, 'utf8').catch(() => '{"bakes":{
 const inputHash = async (id) => {
   const h = createHash('sha256');
   for (const f of [`bake/input/${id}.glb`, `bake/input/${id}.lights.json`, 'scripts/blender/bake_room.py']) h.update(await readFile(f));
+  // Optional per-group settings (mode, resolution, sky and sun); absent for the older bounce-only groups.
+  const settings = await readFile(`bake/input/${id}.settings.json`).catch(() => null);
+  if (settings) h.update(settings);
   return h.digest('hex').slice(0, 16);
 };
 

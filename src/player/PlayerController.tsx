@@ -125,6 +125,11 @@ export function PlayerController() {
         const { exportBake } = await import('../scene/bake/exportBake');
         return exportBake(scene, bakeId);
       },
+      /** Lays out a Blender kit for scripts/export-kit.mjs (see scene/kit/exportKit). */
+      async exportKit(id: string) {
+        const { exportKit } = await import('../scene/kit/exportKit');
+        return exportKit(scene, id);
+      },
       /** Stands at a point given in a room's own plan (yaw 0 faces the room's north wall). */
       teleportLocal(roomId: string, x: number, z: number, yawRad = 0, pitchRad = 0) {
         const room = WORLD.rooms.find((r) => r.def.id === roomId)!;
@@ -168,6 +173,24 @@ export function PlayerController() {
       /** Shader programs and GPU textures so far: a new one mid-walk is a stall. */
       info() {
         return { programs: gl.info.programs?.length ?? 0, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries };
+      },
+      /** What lies under a screen point (normalised −1…1), for scripts: the first visible hits and their ancestry. */
+      pick(nx: number, ny: number) {
+        const ray = new THREE.Raycaster();
+        ray.setFromCamera(new THREE.Vector2(nx, ny), camera);
+        return ray
+          .intersectObjects(scene.children, true)
+          .filter((h) => {
+            for (let o: THREE.Object3D | null = h.object; o; o = o.parent) if (!o.visible) return false;
+            return true;
+          })
+          .slice(0, 4)
+          .map((h) => {
+            const path: string[] = [];
+            for (let o: THREE.Object3D | null = h.object; o && path.length < 8; o = o.parent) path.push(`${o.type}${o.name ? ':' + o.name : ''}`);
+            const g = (h.object as THREE.Mesh).geometry;
+            return { d: h.distance.toFixed(2), geo: g?.type, params: JSON.stringify((g as unknown as { parameters?: unknown })?.parameters ?? {}).slice(0, 120), mat: ((h.object as THREE.Mesh).material as THREE.Material)?.name || ((h.object as THREE.Mesh).material as THREE.MeshStandardMaterial)?.color?.getHexString?.(), path: path.join(' < ') };
+          });
       },
       /** The scene graph, for inspection from scripts. */
       scene() {
