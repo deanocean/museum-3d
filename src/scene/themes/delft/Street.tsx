@@ -59,7 +59,7 @@ function materials() {
     yellowBrick: std({ map: tiled(brickWall('yellow'), WALL_BRICK_TILE), color: '#e8dccb' }),
     stone: std({ map: whiteStone(), color: '#b3ab9c', roughness: 0.8 }),
     blueStone: std({ map: whiteStone(), color: '#686d72', roughness: 0.7 }),
-    cobbles: std({ map: tiled(cobbles(), 1.2), color: '#e4dccd', roughness: 0.95 }),
+    cobbles: std({ map: tiled(cobbles(), 0.75), color: '#e4dccd', roughness: 0.95 }),
     gutter: std({ map: tiled(yellowPavers(), 0.5), color: '#b3a68d', roughness: 0.9 }),
     sidewalk: std({ map: tiled(whiteStone(), 0.6), color: '#a9a294', roughness: 0.85 }),
     green: std({ color: '#8d9a84', roughness: 0.8 }),
