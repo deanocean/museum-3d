@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadGltf } from '../../../lib/loadGltf';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import type { Vec2 } from '../../../content/types';
 import type { Wall } from '../../../lib/geometry';
@@ -349,7 +349,6 @@ export function Footprint({ at, yaw, brass }: { at: Vec2; yaw: number; brass: TH
   );
 }
 
-const gltfLoader = new GLTFLoader();
 const gltfCache = new Map<string, Promise<THREE.Group>>();
 
 /** A scanned CC0 prop (see scripts/fetch-assets.mjs), cloned per use; shows nothing until loaded. */
@@ -370,7 +369,7 @@ export function Prop({
     let alive = true;
     let p = gltfCache.get(id);
     if (!p) {
-      p = gltfLoader.loadAsync(`models/${id}.gltf.json`).then((g) => g.scene);
+      p = loadGltf(`models/${id}.gltf.json`).then((g) => g.scene);
       gltfCache.set(id, p);
     }
     p.then(
