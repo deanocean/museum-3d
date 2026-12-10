@@ -517,7 +517,13 @@ function StreetSun() {
   const sky = useRef<THREE.RectAreaLight>(null);
   useEffect(() => {
     light.current?.shadow.camera.layers.set(STREET_SHADOW_LAYER);
-    sky.current?.lookAt(20, STREET.groundY + 1.5, 5);
+    // lookAt takes a world point, and the room is placed rotated in the world: aim at the house fronts given in the
+    // room's own plan. (Aimed at the raw point, the panel faced the gang and the lobby and lit their walls white.)
+    const panel = sky.current;
+    if (panel?.parent) {
+      panel.parent.updateWorldMatrix(true, false);
+      panel.lookAt(panel.parent.localToWorld(new THREE.Vector3(20, STREET.groundY + 1.5, 5)));
+    }
   }, []);
   return (
     <>
