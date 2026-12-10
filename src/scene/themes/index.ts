@@ -156,7 +156,7 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     environment: { zenith: '#c9d8e6', horizon: '#e9dfc9', ground: '#4c5a36', intensity: 0.5 },
     ambience: 'quiet',
     footsteps: 'stone',
-    fog: { color: MORNING.haze, density: 0.022 },
+    fog: { color: MORNING.haze, density: 0.018 },
     canvasFog: false,
     isolated: true,
     veil: MORNING.veil,

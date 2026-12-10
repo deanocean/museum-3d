@@ -8,6 +8,7 @@ import type { ThemeProps } from '../types';
 import { loadGarden, loadModelParts, tilingMap, type GardenAssets } from './assets';
 import { GardenSky, MORNING } from './GardenSky';
 import { GardenWater } from './GardenWater';
+import { PaintedShore } from './PaintedShore';
 import { Scatter, simplified, updateScatters } from './scatter';
 import { swaying, WIND } from './wind';
 
@@ -57,6 +58,7 @@ export function GardenTheme({ room }: ThemeProps) {
     <group ref={root} position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
       <GardenSky />
       <GardenWater />
+      <PaintedShore />
       {assets && (
         <BuiltGuard>
           <Built assets={assets} />
@@ -141,12 +143,17 @@ function Built({ assets }: { assets: GardenAssets }) {
   // Far willows round the pond: copies of the three near ones, one instanced draw per part, only those in view (or in the pond's mirror).
   const far = useMemo(() => {
     const g = new THREE.Group();
+    // Seen through the haze, far crowns are light, not shadow: paler and warmer, lit a little from within, as Monet lays in a far bank.
+    const farLeaves = swaying(parts.willow.clone(), 'willow');
+    farLeaves.color.set('#e4ecb4');
+    farLeaves.emissive.set('#56683a');
+    farLeaves.emissiveIntensity = 0.55;
     for (let v = 0; v < 3; v++) {
       const src = parts.live.filter((m) => (m.userData.mat === 'willow' || m.userData.mat === 'bark') && m.name.endsWith(String(v)) && m.name.includes('willow'));
       const foot = GARDEN.willows[v].at;
       const toFoot = new THREE.Matrix4().makeTranslation(-foot[0], 0, -foot[1]);
       const matrices = meta.farWillows
-        .filter((_, k) => k % 3 === v)
+        .filter((w, k) => k % 3 === v && keepFarWillow(w, k))
         .map(([x, z, s, yaw]) => {
           // Each a little different: some taller and narrower, some broad and low.
           const tall = 0.8 + ((((x * 7.13 + z * 3.71) % 1) + 1) % 1) * 0.45;
@@ -157,7 +164,7 @@ function Built({ assets }: { assets: GardenAssets }) {
       // The whole tree's bounds for every part, so a trunk and its crown come and go together.
       const box = new THREE.Box3();
       for (const m of src) box.union(new THREE.Box3().setFromBufferAttribute(m.geometry.getAttribute('position') as THREE.BufferAttribute));
-      for (const m of src) g.add(new Scatter([{ geometry: m.geometry, upTo: Infinity }], m.material as THREE.Material, matrices, { mirrorY: GARDEN.waterY, bounds: box.getBoundingSphere(new THREE.Sphere()) }));
+      for (const m of src) g.add(new Scatter([{ geometry: m.geometry, upTo: Infinity }], m.userData.mat === 'willow' ? farLeaves : (m.material as THREE.Material), matrices, { mirrorY: GARDEN.waterY, bounds: box.getBoundingSphere(new THREE.Sphere()) }));
     }
     return g;
   }, [parts, meta]);
@@ -173,7 +180,7 @@ function Built({ assets }: { assets: GardenAssets }) {
       <primitive object={far} />
       <Lilies assets={assets} pads={parts.asset} />
       {Object.entries(meta.plants).map(([id, spots]) => (
-        <Plants key={id} id={id} spots={spots} />
+        <Plants key={id} id={id} spots={spots} keep={PLANT_KEEP[id] ?? 1} />
       ))}
     </>
   );
@@ -258,7 +265,7 @@ function Lilies({ assets, pads }: { assets: GardenAssets; pads: Map<string, THRE
 }
 
 /** One Poly Haven plant model, a variant instanced at each spot meta.json gives. */
-function Plants({ id, spots }: { id: string; spots: readonly (readonly number[])[] }) {
+function Plants({ id, spots, keep }: { id: string; spots: readonly (readonly number[])[]; keep: number }) {
   const [group, setGroup] = useState<THREE.Group | null>(null);
   useEffect(() => {
     let alive = true;
@@ -268,7 +275,7 @@ function Plants({ id, spots }: { id: string; spots: readonly (readonly number[])
         const g = new THREE.Group();
         // Spot k shows variant k mod n (as the bake's shadows do).
         variants.forEach((parts, v) => {
-          const matrices = spots.filter((_, k) => k % variants.length === v).map(([x, y, z, yaw, s]) => at(x, y, z, yaw, s));
+          const matrices = spots.filter((_, k) => k % variants.length === v && unit(k * 1.618 + id.length) < keep).map(([x, y, z, yaw, s]) => at(x, y, z, yaw, s));
           if (!matrices.length) return;
           // The whole plant's bounds for each of its parts, so a plant never shows only some of its leaves.
           const box = new THREE.Box3();
@@ -302,9 +309,29 @@ function Plants({ id, spots }: { id: string; spots: readonly (readonly number[])
     return () => {
       alive = false;
     };
-  }, [id, spots]);
+  }, [id, spots, keep]);
   return group ? <primitive object={group} /> : null;
 }
+
+/** A steady pseudo-random number in [0, 1) for a seed. */
+function unit(seed: number) {
+  const h = Math.sin(seed * 12.9898) * 43758.5453;
+  return h - Math.floor(h);
+}
+
+/**
+ * Fewer things, more air: the painted haze carries the distance, so only the
+ * first ring of far willows is modelled (fewer than half of it), and the
+ * ground cover is thinned where it was densest. The far shore beyond is
+ * PaintedShore's one soft band of trees.
+ */
+function keepFarWillow([x, z]: readonly number[], k: number) {
+  const { cx, cz, rx, rz } = GARDEN.pond;
+  return Math.hypot((x - cx) / rx, (z - cz) / rz) < 1.4 && unit(k * 3.1 + 0.5) < 0.45;
+}
+
+/** Share of each plant's spots that stay (the rest of the list is left out). */
+const PLANT_KEEP: Record<string, number> = { grass_medium_02: 0.45, grass_medium_01: 0.7, shrub_03: 0.6, shrub_04: 0.7, nettle_plant: 0.6 };
 
 /** If building the garden from its files throws, say so on screen instead of leaving an empty pond. */
 class BuiltGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
