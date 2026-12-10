@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadGltf } from '../../../lib/loadGltf';
 import { useMuseum } from '../../../state/store';
 
 /**
@@ -56,7 +56,7 @@ export function loadGarden(): Promise<GardenAssets> {
     if (pending.size && !useMuseum.getState().loadNotice) useMuseum.setState({ loadNotice: `光之花園還在載入：${[...pending].join('、')}` });
   }, 45000);
   loading = Promise.all([
-    track('garden.gltf.json', new GLTFLoader().loadAsync(`${BASE}garden.gltf.json`)),
+    track('garden.gltf.json', loadGltf(`${BASE}garden.gltf.json`)),
     track('lightmap.png', tex.loadAsync(`${BASE}lightmap.png`)),
     track('willow.png', tex.loadAsync(`${BASE}willow.png`)),
     track('roses.png', tex.loadAsync(`${BASE}roses.png`)),
@@ -103,7 +103,7 @@ const models = new Map<string, Promise<ModelVariant[]>>();
 export function loadModelParts(id: string) {
   let p = models.get(id);
   if (!p) {
-    p = new GLTFLoader().loadAsync(`models/${id}.gltf.json`).then((g) => {
+    p = loadGltf(`models/${id}.gltf.json`).then((g) => {
       g.scene.updateMatrixWorld(true);
       const tops = [...g.scene.children].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
       const at = new THREE.Vector3();
