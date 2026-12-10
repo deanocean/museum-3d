@@ -1,5 +1,7 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
+import { playerRig } from '../player/PlayerController';
 import { useMuseum } from '../state/store';
 import { PASSAGES } from '../world/layout';
 import { WORLD } from '../world/world';
@@ -45,6 +47,7 @@ export function Museum() {
       })}
       {/* The paintings one can walk into, each a world of its own far from the museum. */}
       <WorldTransition />
+      <ThresholdTint />
       <PaintingLights />
       <Atmosphere />
     </>
@@ -147,7 +150,7 @@ function WorldTransition() {
           }, VEIL_OUT);
         }, 60);
       }, VEIL_IN);
-      useMuseum.setState({ veil: true });
+      useMuseum.setState({ veil: true, veilTint: paleVeil(target(s) ?? s.isolatedShown)?.base ?? null });
     };
     check();
     const unsubscribe = useMuseum.subscribe(check);
@@ -156,5 +159,52 @@ function WorldTransition() {
       if (timer) clearTimeout(timer);
     };
   }, []);
+  return null;
+}
+
+/** The look of a gallery's threshold veil when it is pale mist rather than the starry dark, else null. */
+function paleVeil(roomId: string | null) {
+  const room = roomId ? WORLD.rooms.find((r) => r.def.id === roomId) : undefined;
+  const look = room ? THEMES[room.def.theme].veil : undefined;
+  return look && !look.stars ? look : null;
+}
+
+/** The pale-veiled gallery whose passage the visitor stands in (world x, z), if any. */
+function paleThresholdAt(x: number, z: number): string | null {
+  for (const p of WORLD.passages) {
+    if (!paleVeil(p.leadsTo.def.id)) continue;
+    const dx = p.b[0] - p.a[0];
+    const dz = p.b[1] - p.a[1];
+    const len2 = dx * dx + dz * dz;
+    const t = ((x - p.a[0]) * dx + (z - p.a[1]) * dz) / len2;
+    const side = Math.abs((x - p.a[0]) * dz - (z - p.a[1]) * dx) / Math.sqrt(len2);
+    if (t > -0.05 && t < 1.05 && side < p.width / 2 + 0.3) return p.leadsTo.def.id;
+  }
+  return null;
+}
+
+/**
+ * Behind the last slice of a pale veil there is nothing yet: the gallery is
+ * put on screen only once the visitor has stepped through its door. Paint
+ * that nothing in the veil's own mist instead of the night-dark background,
+ * so walking through the slices reads as one continuous haze.
+ */
+function ThresholdTint() {
+  const scene = useThree((s) => s.scene);
+  const dark = useMemo(() => (scene.background instanceof THREE.Color ? scene.background.clone() : new THREE.Color('#05070d')), [scene]);
+  const tints = useMemo(() => new Map<string, THREE.Color>(), []);
+  useFrame(() => {
+    const bg = scene.background;
+    if (!(bg instanceof THREE.Color)) return;
+    const pose = playerRig.pose?.();
+    const s = useMuseum.getState();
+    let id = pose ? paleThresholdAt(pose[0], pose[1]) : null;
+    // Through the door but the gallery not yet on screen (the fade is running).
+    if (!id && s.insideRoom && s.currentRoomId && s.isolatedShown !== s.currentRoomId && paleVeil(s.currentRoomId)) id = s.currentRoomId;
+    if (!id) return void bg.copy(dark);
+    let c = tints.get(id);
+    if (!c) tints.set(id, (c = new THREE.Color(paleVeil(id)!.base)));
+    bg.copy(c);
+  });
   return null;
 }
