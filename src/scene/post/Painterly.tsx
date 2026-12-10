@@ -131,6 +131,9 @@ const SPOTS = (() => {
   return Object.values(FOOTPRINTS).map((f) => toWorld(f.at, room.placement));
 })();
 
+/** The filter's strength out of doors (street, courtyard): enough to soften edges into paint, not to blur the brick. */
+const OUTDOOR_STRENGTH = 0.38;
+
 /**
  * The effect, driven each frame: on inside the hall of forms (0.7), full at
  * a painter's footprint, off everywhere else. Eases so it never pops.
@@ -141,21 +144,23 @@ export const Painterly = forwardRef<PainterlyEffect>(function Painterly(_, ref) 
   const size = useThree((s) => s.size);
   useFrame((state, dt) => {
     const s = useMuseum.getState();
-    let inside = s.isolatedShown === 'figurative' && s.insideRoom && s.currentRoomId === 'figurative';
+    const inside = s.isolatedShown === 'figurative' && s.insideRoom && s.currentRoomId === 'figurative';
     // Out in the street or the courtyard the walls carry their own brushwork (painted into their textures), so the
-    // screen filter is off there: it smeared leaves into blocks and blurred the brick.
+    // screen filter is only a light touch there: at full strength it smeared leaves into blocks and blurred the brick,
+    // and with none the scene lost the picture's hand.
+    let outdoors = false;
     if (inside && ROOM) {
       const [lx, lz] = toLocal([state.camera.position.x, state.camera.position.z], ROOM.placement);
-      if (lx > STREET.houseX - 0.05 || lz < COURTYARD.houseZ - 0.05) inside = false;
+      if (lx > STREET.houseX - 0.05 || lz < COURTYARD.houseZ - 0.05) outdoors = true;
     }
     let near = 0;
-    if (inside) {
+    if (inside && !outdoors) {
       const p = state.camera.position;
       for (const [x, z] of SPOTS) near = Math.max(near, 1 - Math.min(1, Math.hypot(p.x - x, p.z - z) / 1.6));
     }
     // Down the gang the look deepens step by step, so stepping through the door changes nothing at once.
     const gang = THREE.MathUtils.smoothstep(gangProgress.value, 0.15, 1);
-    const target = inside ? 0.85 + 0.15 * near * near : 0.85 * gang;
+    const target = outdoors ? OUTDOOR_STRENGTH : inside ? 0.85 + 0.15 * near * near : 0.85 * gang;
     const u = effect.uniforms.get('uStrength')!;
     u.value += (target - u.value) * Math.min(1, dt * 3);
     if (target === 0 && u.value < 0.002) u.value = 0;

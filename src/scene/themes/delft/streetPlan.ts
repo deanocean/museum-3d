@@ -7,20 +7,24 @@ import { STREET } from '../../../content/rooms/figurative';
  * the Blender model of the main house front) can read it too. Room-local metres.
  */
 const S = STREET;
-const F = S.facadeX;
 const G = S.groundY;
 const EYE = 1.65;
-/** How much larger things at the house fronts are than their image on the frame. */
-const K = (F - S.eye[0]) / (4 - S.eye[0]);
+/**
+ * How much larger things at the house fronts are than their image on the frame. Fixed at the scale of Vermeer's own
+ * view (house fronts 12 m from the eye, the frame 2.9 m), so the houses keep their true size in the narrower street.
+ */
+const K = 12 / 2.9;
+/** Where that view puts the cobbles (Vermeer's eye 4.7 m up): the plan is lifted from there to the street's ground. */
+const LIFT = G - (EYE - 4.7);
 
 /**
  * Where a point of the painting lies on the house fronts across the street:
  * `u` across the canvas (0 left … 1 right), `v` down it (0 top … 1 bottom).
- * Returns [z, y], room-local. Seen from the footprint through the frame, the
- * point lands exactly there in the picture.
+ * Returns [z, y], room-local: where it stood for Vermeer's eye at his upper
+ * window, set down on this street's ground.
  */
 export function paintingToFacade(u: number, v: number): [number, number] {
-  return [S.eye[1] + (u - 0.5) * S.frame.width * K, EYE + (S.frame.height * (1 - v) - EYE) * K];
+  return [S.eye[1] + (u - 0.5) * S.frame.width * K, LIFT + EYE + (S.frame.height * (1 - v) - EYE) * K];
 }
 const P = paintingToFacade;
 const Z = (u: number) => P(u, 0)[0];

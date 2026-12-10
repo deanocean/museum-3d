@@ -51,27 +51,23 @@ export const COURTYARD = {
 } as const;
 
 /**
- * Vermeer's *Little Street* behind the east frame, room-local metres. Vermeer
- * painted it from an upper window across the way, his eye about 4.7 m over
- * the cobbles; so the hall stands that high over the street, and the frame
- * opens onto a stone landing (a Dutch *bordes*) with a stair down along the
- * house front. From the footprint the house opposite falls exactly where it
- * lies in the painting (see the theme's `paintingToFacade`):
- *  - the frame: 2.3 × 2.85 on wall 1 (x = 4, z 3.85…6.15), the eye 2.9 m back;
- *  - the house fronts across the street at x 13.1, the cobbles at y −3.05.
+ * Vermeer's *Little Street* behind the east frame, room-local metres. The
+ * frame is a door at floor level: one steps through it straight onto the
+ * cobbles (Dean, 12/10: no stair down). The street is narrow, as Delft's are:
+ * the house fronts across it stand at x 10, under six metres from the hall's
+ * house. Vermeer painted from an upper window, so from the footprint the view
+ * through the frame is close to the picture but looks a little up at the house.
+ * The houses keep the size the painting gives them (see `paintingToFacade`).
  */
 export const STREET = {
   frame: { width: 2.3, height: 2.85 },
   /** Outer face of the hall's east wall. */
   houseX: 4.15,
   eye: [1.1, 5] as Vec2,
-  facadeX: 13.1,
-  groundY: -3.05,
-  landing: { x1: 5.3, z0: 3.7, z1: 6.6 },
-  /** The stair runs down from the landing toward +z. */
-  stairEnd: 12,
+  facadeX: 10.0,
+  groundY: 0,
   /** How far along the street one may walk (it is closed at both ends by houses across it), and how close to the house fronts. */
-  walk: { z0: -2.6, z1: 14.4, x1: 12.55 },
+  walk: { z0: -2.6, z1: 14.4, x1: 9.45 },
 } as const;
 
 export const KITCHEN_DOOR = { z0: 4.0, z1: 5.8, height: 2.0 } as const;
@@ -80,7 +76,7 @@ export const KITCHEN_DOOR = { z0: 4.0, z1: 5.8, height: 2.0 } as const;
 export const FOOTPRINTS = {
   milkmaid: { at: [-2.3, 4.9] as Vec2, yaw: Math.PI / 2 },
   'delft-courtyard': { at: [0, 4.1] as Vec2, yaw: 0 },
-  'little-street': { at: [1.1, 5] as Vec2, yaw: -Math.PI / 2 },
+  'little-street': { at: [2.0, 5] as Vec2, yaw: -Math.PI / 2 },
 } as const;
 
 /** The kitchen table: centre, size and turn, shared by the theme (draws it) and the plan (walks round it). */
@@ -179,17 +175,12 @@ export const figurative: RoomDef = {
       ],
     },
     {
-      // Through the east frame: the landing, the stair down along the house front, the street.
+      // Through the east frame, straight out onto the street.
       opening: { wall: 1, offset: 0, width: STREET.frame.width },
       outline: [
         [4, 5 - STREET.frame.width / 2],
         [STREET.houseX, 5 - STREET.frame.width / 2],
-        [STREET.houseX, STREET.landing.z0],
-        [STREET.landing.x1, STREET.landing.z0],
-        // Down the stair's open side (its rail), then out onto the street at its foot.
-        [STREET.landing.x1, STREET.stairEnd],
-        [STREET.landing.x1 + 0.15, STREET.stairEnd],
-        [STREET.landing.x1 + 0.15, STREET.walk.z0],
+        [STREET.houseX, STREET.walk.z0],
         [STREET.walk.x1, STREET.walk.z0],
         [STREET.walk.x1, STREET.walk.z1],
         [STREET.houseX, STREET.walk.z1],
@@ -197,15 +188,6 @@ export const figurative: RoomDef = {
         [4, 5 + STREET.frame.width / 2],
       ],
     },
-  ],
-  levels: [
-    { outline: [[4, STREET.landing.z0], [STREET.landing.x1, STREET.landing.z0], [STREET.landing.x1, STREET.landing.z1], [4, STREET.landing.z1]], y: 0 },
-    {
-      outline: [[STREET.houseX, STREET.landing.z1], [STREET.landing.x1, STREET.landing.z1], [STREET.landing.x1, STREET.stairEnd], [STREET.houseX, STREET.stairEnd]],
-      y: 0,
-      ramp: { from: [4.7, STREET.landing.z1], to: [4.7, STREET.stairEnd], y1: STREET.groundY },
-    },
-    { outline: [[4, -6], [14, -6], [14, 17], [4, 17]], y: STREET.groundY },
   ],
   blocked: [
     // In the courtyard: the planted bed by the garden wall, and the bucket.

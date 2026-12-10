@@ -445,6 +445,10 @@ function ArchHouse({ geo, mats, passageLen }: { geo: { front: THREE.ShapeGeometr
         <FacadePlane tag={{ id: `court-garden-${i}`, tone: 'plaster', base: 0, seed: 57 + i }} fallback={mats.yellowPlaster} w={C.passageEnd - C.garden.z} h={3.2} key={x} position={[x, 1.6, (C.passageEnd + C.garden.z) / 2]} rotation-y={i === 0 ? Math.PI / 2 : -Math.PI / 2} receiveShadow />
       ))}
 
+      {/* Over the garden's back wall: the house behind, its upper floor and roof, and a tree leaning over the left wall,
+          so the garden opens onto the town instead of closing in a box. */}
+      <GardenBeyond mats={mats} />
+
       {/* Green things: periwinkle in the bed by the wall, a clay pot on the crate, nettles at the garden's wall foot. */}
       <Prop id="periwinkle_plant" position={[(C.bed.x0 + C.bed.x1) / 2, 0.12, (C.bed.z0 + C.bed.z1) / 2]} rotation-y={Math.PI / 2} scale={0.95} />
       <Prop id="planter_pot_clay" position={[(C.crate.x0 + C.crate.x1) / 2 + 0.15, C.crate.height, (C.crate.z0 + C.crate.z1) / 2]} scale={0.9} />
@@ -672,4 +676,78 @@ function tabletInscription(): THREE.CanvasTexture {
   inscription = new THREE.CanvasTexture(c);
   inscription.colorSpace = THREE.SRGBColorSpace;
   return inscription;
+}
+
+/** The house behind the garden (its back to it, seen over the wall) and a tree over the left wall. */
+function GardenBeyond({ mats }: { mats: Mats }) {
+  const g = C.garden;
+  const z = g.z - 2.6;
+  const x0 = g.x0 - 1.2;
+  const x1 = g.x1 + 1.6;
+  const eave = 6.2;
+  const ridge = 8.8;
+  const wins = [
+    { x0: -2.3, x1: -1.5, y0: 4.2, y1: 5.4 },
+    { x0: -0.2, x1: 0.6, y0: 4.2, y1: 5.4 },
+    { x0: -1.15, x1: -0.55, y0: 6.6, y1: 7.5 },
+  ];
+  const geo = useMemo(
+    () =>
+      shapeGeo(
+        [
+          [x0, 0],
+          [x1, 0],
+          [x1, eave],
+          [(x0 + x1) / 2, ridge],
+          [x0, eave],
+        ],
+        wins.map((w) => new THREE.Path([new THREE.Vector2(w.x0, w.y0), new THREE.Vector2(w.x1, w.y0), new THREE.Vector2(w.x1, w.y1), new THREE.Vector2(w.x0, w.y1)])),
+      ),
+    [], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  return (
+    <group>
+      <FacadeMesh tag={{ id: 'court-beyond', tone: 'warm', base: 0, seed: 58 }} geometry={geo} fallback={mats.red} position-z={z} receiveShadow />
+      {wins.map((w, i) => (
+        <group key={i}>
+          <mesh position={[(w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2, z - 0.08]} material={mats.darkGlass}>
+            <planeGeometry args={[w.x1 - w.x0, w.y1 - w.y0]} />
+          </mesh>
+          {[
+            [(w.x0 + w.x1) / 2, w.y1 + 0.03, w.x1 - w.x0 + 0.12, 0.06],
+            [(w.x0 + w.x1) / 2, w.y0 - 0.03, w.x1 - w.x0 + 0.16, 0.06],
+            [w.x0 - 0.03, (w.y0 + w.y1) / 2, 0.06, w.y1 - w.y0],
+            [w.x1 + 0.03, (w.y0 + w.y1) / 2, 0.06, w.y1 - w.y0],
+            [(w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2, 0.04, w.y1 - w.y0],
+            [(w.x0 + w.x1) / 2, w.y0 + (w.y1 - w.y0) * 0.62, w.x1 - w.x0, 0.04],
+          ].map(([x, y, sw, sh], k) => (
+            <mesh key={k} position={[x, y, z + 0.02]} material={mats.whiteStone}>
+              <boxGeometry args={[sw, sh, 0.05]} />
+            </mesh>
+          ))}
+        </group>
+      ))}
+      {/* Its roof, running back from the gable. */}
+      {[-1, 1].map((side) => {
+        const run = (x1 - x0) / 2 + 0.2;
+        const len = Math.hypot(run, ridge - eave);
+        return (
+          <mesh key={side} position={[(x0 + x1) / 2 + (side * run) / 2, (eave + ridge) / 2, z - 3]} rotation={[0, 0, -side * Math.atan2(ridge - eave, run)]} material={mats.redBrickShape}>
+            <boxGeometry args={[len, 0.08, 6]} />
+          </mesh>
+        );
+      })}
+      {/* A tree behind the left wall, its crown leaning out over the garden. */}
+      {[
+        [g.x0 - 0.6, 4.4, g.z + 1.0, 3.2],
+        [g.x0 - 1.2, 5.2, g.z - 0.2, 3.6],
+        [g.x0 - 0.2, 5.6, g.z + 0.4, 2.6],
+        [g.x0 - 1.0, 6.2, g.z + 1.4, 2.8],
+      ].map(([x, y, zz, sz], i) => (
+        <mesh key={i} position={[x, y, zz]} rotation-y={0.9 + i * 0.6} material={mats.crown}>
+          <planeGeometry args={[sz, sz * 0.85]} />
+        </mesh>
+      ))}
+    </group>
+  );
 }

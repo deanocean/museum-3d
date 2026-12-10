@@ -808,6 +808,71 @@ export function vineLeaves(): THREE.CanvasTexture {
   });
 }
 
+/**
+ * Ivy as Vermeer paints it: a dark, blue-green mass with a broken edge,
+ * modelled by a few lighter dabs where the light catches it from the upper
+ * left, not a scatter of separate leaves (which read as noise from afar).
+ */
+export function ivyMass(): THREE.CanvasTexture {
+  return canvasTexture('ivy-mass', 512, 512, (ctx) => {
+    const random = rng(131);
+    ctx.clearRect(0, 0, 512, 512);
+    // The mass: overlapping lobes, solid in the middle.
+    const lobes: [number, number, number][] = [];
+    for (let i = 0; i < 14; i++) {
+      const a = random() * Math.PI * 2;
+      const d = Math.pow(random(), 0.7) * 120;
+      lobes.push([256 + Math.cos(a) * d, 256 + Math.sin(a) * d * 0.9, 70 + random() * 60]);
+    }
+    const leaf = (x: number, y: number, r: number, fill: string) => {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      // A rounded, slightly pointed ivy leaf.
+      const rot = random() * Math.PI * 2;
+      for (let k = 0; k <= 10; k++) {
+        const t = (k / 10) * Math.PI * 2;
+        const rr = r * (0.82 + 0.18 * Math.cos(3 * t) + 0.1 * Math.cos(t));
+        const px = x + Math.cos(t + rot) * rr;
+        const py = y + Math.sin(t + rot) * rr * 0.85;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.fill();
+    };
+    const inMass = (x: number, y: number) => lobes.some(([cx, cy, r]) => (x - cx) ** 2 + (y - cy) ** 2 < r * r);
+    const depth = (x: number, y: number) => Math.max(0, ...lobes.map(([cx, cy, r]) => 1 - Math.hypot(x - cx, y - cy) / r));
+    // Base: deep shadowed leaves filling the mass, its edge broken by leaves.
+    for (let i = 0; i < 2600; i++) {
+      const x = random() * 512;
+      const y = random() * 512;
+      if (!inMass(x, y)) continue;
+      const d = depth(x, y);
+      const l = 14 + random() * 6;
+      ctx.globalAlpha = 1;
+      leaf(x, y, 9 + random() * 7, `hsl(${150 + random() * 14}, ${20 + random() * 8}%, ${l * (0.8 + 0.2 * (1 - d))}%)`);
+    }
+    // Mid-tone leaves, more toward the upper left, where the light comes from.
+    for (let i = 0; i < 900; i++) {
+      const x = random() * 512;
+      const y = random() * 512;
+      if (!inMass(x, y)) continue;
+      const lit = (512 - x) / 512 * 0.5 + (512 - y) / 512 * 0.5;
+      if (random() > lit * 0.9) continue;
+      leaf(x, y, 8 + random() * 6, `hsl(${140 + random() * 16}, ${22 + random() * 10}%, ${24 + random() * 8}%)`);
+    }
+    // A few light dabs on the lit side.
+    for (let i = 0; i < 260; i++) {
+      const x = random() * 512;
+      const y = random() * 512;
+      if (!inMass(x, y) || depth(x, y) > 0.75) continue;
+      const lit = (512 - x) / 512 * 0.6 + (512 - y) / 512 * 0.4;
+      if (random() > lit * lit * 0.8) continue;
+      leaf(x, y, 5 + random() * 4, `hsl(${95 + random() * 25}, ${22 + random() * 12}%, ${40 + random() * 12}%)`);
+    }
+    ctx.globalAlpha = 1;
+  });
+}
+
 /** A Dutch summer sky for a dome: deep blue overhead fading to a pale haze, with soft cumulus near the horizon. */
 export function dutchSky(): THREE.CanvasTexture {
   return canvasTexture('dutch-sky', 2048, 512, (ctx) => {
