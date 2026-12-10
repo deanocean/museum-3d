@@ -50,6 +50,14 @@ interface MuseumState {
   outdoors: boolean;
   /** A soft fade to dark covering the moment the visible world changes. */
   veil: boolean;
+  /**
+   * The colour that fade takes (CSS), or null for the usual dark. A gallery
+   * whose threshold is pale mist (the garden, the summit) fades through its
+   * own mist, so the visitor never blinks from light into black and back.
+   */
+  veilTint: string | null;
+  /** A line about a gallery that has not loaded (what failed, or is still coming), shown over the view; null when all is well. */
+  loadNotice: string | null;
   quality: Quality;
   muted: boolean;
   /** 'lock' = pointer lock (mouse look); 'drag' = fallback where the page may not lock the pointer. */
@@ -87,6 +95,8 @@ export const useMuseum = create<MuseumState>((set) => ({
   atDoorOf: null,
   outdoors: false,
   veil: false,
+  veilTint: null,
+  loadNotice: null,
   quality: 'high',
   muted: false,
   lookMode: 'lock',

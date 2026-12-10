@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadGltf } from '../../../lib/loadGltf';
+import { useMuseum } from '../../../state/store';
 
 /**
  * The garden built in Blender (scripts/blender/garden.py): one glTF with the
@@ -35,14 +36,41 @@ let loading: Promise<GardenAssets> | null = null;
 export function loadGarden(): Promise<GardenAssets> {
   if (loading) return loading;
   const tex = new THREE.TextureLoader();
+  // Each file is named, so a failure (or a file still not here after a while) says which one, on screen too.
+  const pending = new Set<string>();
+  const track = <T,>(name: string, p: Promise<T>) => {
+    pending.add(name);
+    return p.then(
+      (v) => {
+        pending.delete(name);
+        return v;
+      },
+      (e: unknown) => {
+        const why = e instanceof Error ? e.message : String(e);
+        useMuseum.setState({ loadNotice: `光之花園載入失敗：${name}（${why.slice(0, 120)}）` });
+        throw new Error(`${name}: ${why}`);
+      },
+    );
+  };
+  const slow = setTimeout(() => {
+    if (pending.size && !useMuseum.getState().loadNotice) useMuseum.setState({ loadNotice: `光之花園還在載入：${[...pending].join('、')}` });
+  }, 45000);
   loading = Promise.all([
-    new GLTFLoader().loadAsync(`${BASE}garden.gltf.json`),
-    tex.loadAsync(`${BASE}lightmap.png`),
-    tex.loadAsync(`${BASE}willow.png`),
-    tex.loadAsync(`${BASE}roses.png`),
-    tex.loadAsync(`${BASE}bamboo.png`),
-    fetch(`${BASE}meta.json`).then((r) => r.json() as Promise<GardenMeta>),
+    track('garden.gltf.json', loadGltf(`${BASE}garden.gltf.json`)),
+    track('lightmap.png', tex.loadAsync(`${BASE}lightmap.png`)),
+    track('willow.png', tex.loadAsync(`${BASE}willow.png`)),
+    track('roses.png', tex.loadAsync(`${BASE}roses.png`)),
+    track('bamboo.png', tex.loadAsync(`${BASE}bamboo.png`)),
+    track(
+      'meta.json',
+      fetch(`${BASE}meta.json`).then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json() as Promise<GardenMeta>;
+      }),
+    ),
   ]).then(([gltf, lightMap, willowLeaves, rosesMap, bambooMap, meta]) => {
+    clearTimeout(slow);
+    if (useMuseum.getState().loadNotice?.startsWith('光之花園還在載入')) useMuseum.setState({ loadNotice: null });
     bambooMap.colorSpace = THREE.SRGBColorSpace;
     bambooMap.flipY = false;
     rosesMap.colorSpace = THREE.SRGBColorSpace;
@@ -62,20 +90,36 @@ export function loadGarden(): Promise<GardenAssets> {
   return loading;
 }
 
-/** A Poly Haven model (scripts/fetch-assets.mjs) as its meshes, each geometry in the model's own frame. */
-const models = new Map<string, Promise<{ geometry: THREE.BufferGeometry; material: THREE.Material }[]>>();
+/** One plant of a Poly Haven model: its meshes, each geometry moved so the plant stands at the origin. */
+export type ModelVariant = { geometry: THREE.BufferGeometry; material: THREE.Material }[];
+
+/**
+ * A Poly Haven model (scripts/fetch-assets.mjs) as its variants. The plant
+ * files hold several plants side by side (shrub_03_a … _d); each is one
+ * variant, sorted by name, the same order scripts/blender/garden.py uses for
+ * the bake's shadows. A spot shows one of them, never the whole row.
+ */
+const models = new Map<string, Promise<ModelVariant[]>>();
 export function loadModelParts(id: string) {
   let p = models.get(id);
   if (!p) {
-    p = new GLTFLoader().loadAsync(`models/${id}.gltf.json`).then((g) => {
+    p = loadGltf(`models/${id}.gltf.json`).then((g) => {
       g.scene.updateMatrixWorld(true);
-      const parts: { geometry: THREE.BufferGeometry; material: THREE.Material }[] = [];
-      g.scene.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (!m.isMesh) return;
-        parts.push({ geometry: m.geometry.clone().applyMatrix4(m.matrixWorld), material: m.material as THREE.Material });
-      });
-      return parts;
+      const tops = [...g.scene.children].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+      const at = new THREE.Vector3();
+      return tops
+        .map((top) => {
+          top.getWorldPosition(at);
+          const shift = new THREE.Matrix4().makeTranslation(-at.x, 0, -at.z);
+          const parts: ModelVariant = [];
+          top.traverse((o) => {
+            const m = o as THREE.Mesh;
+            if (!m.isMesh) return;
+            parts.push({ geometry: m.geometry.clone().applyMatrix4(m.matrixWorld).applyMatrix4(shift), material: m.material as THREE.Material });
+          });
+          return parts;
+        })
+        .filter((v) => v.length > 0);
     });
     models.set(id, p);
   }

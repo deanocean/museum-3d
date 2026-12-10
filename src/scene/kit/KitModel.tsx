@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadGltf } from '../../lib/loadGltf';
 
 /**
  * A kit built in Blender (see exportKit): one model, in the root's own space,
@@ -24,7 +24,7 @@ export function KitModel({
   const [model, setModel] = useState<THREE.Object3D | null>(null);
   useEffect(() => {
     let alive = true;
-    new GLTFLoader().loadAsync(url).then(
+    loadGltf(url).then(
       (g) => {
         if (!alive) return;
         const cache = new Map<string, THREE.Material>();

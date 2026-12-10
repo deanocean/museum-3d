@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadGltf } from '../../lib/loadGltf';
 import manifest from '../../content/generated/bake-manifest.json';
 import { followMaps } from '../../lib/scannedMaterial';
 import { bakeKey, bakeRole } from './bakeKey';
@@ -42,7 +42,7 @@ function load(id: string): Promise<Baked> {
   let p = loading.get(id);
   if (p) return p;
   const entry = BAKES[id];
-  p = Promise.all([new GLTFLoader().loadAsync(entry.gltf), new THREE.TextureLoader().loadAsync(entry.lightMap)]).then(([gltf, map]) => {
+  p = Promise.all([loadGltf(entry.gltf), new THREE.TextureLoader().loadAsync(entry.lightMap)]).then(([gltf, map]) => {
     map.flipY = false;
     map.channel = 1;
     map.colorSpace = THREE.SRGBColorSpace;

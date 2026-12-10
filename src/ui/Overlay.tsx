@@ -13,12 +13,17 @@ export function Overlay() {
   const focused = useMuseum((s) => s.focusedPaintingId);
   const resuming = useMuseum((s) => s.resuming);
   const veil = useMuseum((s) => s.veil);
+  const veilTint = useMuseum((s) => s.veilTint);
+  const loadNotice = useMuseum((s) => s.loadNotice);
   const prepared = useMuseum((s) => s.prepared);
   const shotAt = useMuseum((s) => s.shotAt);
 
   return (
     <div className="overlay">
-      <div className={veil ? 'world-veil on' : 'world-veil'} />
+      <div
+        className={veil ? 'world-veil on' : 'world-veil'}
+        style={veilTint ? { background: `radial-gradient(ellipse at center, color-mix(in srgb, ${veilTint} 72%, #dcdcd0), color-mix(in srgb, ${veilTint} 85%, #c8c8bc))` } : undefined}
+      />
       <div id="screen-dim" className="screen-dim" />
       {!started && <StartScreen />}
       {started && prepared && !walking && !focused && (resuming ? <ResumeHint /> : <PauseScreen />)}
@@ -29,6 +34,7 @@ export function Overlay() {
       {shotAt > 0 && <ShotToast key={shotAt} />}
       {focused && <div className="focus-dim" />}
       {started && <SoundToggle />}
+      {started && prepared && loadNotice && <div className="load-notice">{loadNotice}</div>}
       {focused && <InfoCard paintingId={focused} />}
     </div>
   );

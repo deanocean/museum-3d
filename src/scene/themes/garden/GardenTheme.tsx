@@ -1,5 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMuseum } from '../../../state/store';
 import * as THREE from 'three';
 import { GARDEN } from '../../../content/rooms/garden';
 import { LightDoor } from '../NightTheme';
@@ -41,7 +42,11 @@ export function GardenTheme({ room }: ThemeProps) {
     <group position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
       <GardenSky />
       <GardenWater />
-      {assets && <Built assets={assets} />}
+      {assets && (
+        <BuiltGuard>
+          <Built assets={assets} />
+        </BuiltGuard>
+      )}
       <primitive object={target} position={[6, 0, -9]} />
       <directionalLight
         ref={sun}
@@ -216,6 +221,8 @@ function Lilies({ assets, pads }: { assets: GardenAssets; pads: Map<string, THRE
         else if (g2 < 0.85) padMesh.setColorAt(i, tint.setRGB(0.7 + 0.15 * f, 0.85 + 0.1 * f, 0.85 + 0.15 * f));
         else padMesh.setColorAt(i, tint.setRGB(1.15 + 0.2 * f, 0.9 + 0.1 * f, 0.65));
       });
+      // Pads lie on the water: their mirror image would sit right under them, unseen, for a third of the pond's triangles.
+      padMesh.layers.set(UNMIRRORED_LAYER);
       g.add(padMesh);
     }
     const flower = pads.get('flower');
@@ -229,6 +236,7 @@ function Lilies({ assets, pads }: { assets: GardenAssets; pads: Map<string, THRE
         const f = h - Math.floor(h);
         blooms.setColorAt(i, hue[f < 0.5 ? 0 : f < 0.72 ? 1 : f < 0.88 ? 2 : 3]);
       });
+      blooms.layers.set(UNMIRRORED_LAYER);
       g.add(blooms);
     }
     const reeds = pads.get('reeds');
@@ -246,24 +254,28 @@ function Lilies({ assets, pads }: { assets: GardenAssets; pads: Map<string, THRE
   return <primitive object={group} />;
 }
 
-/** One Poly Haven plant, instanced wherever meta.json puts it. */
+/** One Poly Haven plant model, a variant instanced at each spot meta.json gives. */
 function Plants({ id, spots }: { id: string; spots: readonly (readonly number[])[] }) {
   const [group, setGroup] = useState<THREE.Group | null>(null);
   useEffect(() => {
     let alive = true;
     loadModelParts(id).then(
-      (parts) => {
+      (variants) => {
         if (!alive) return;
         const g = new THREE.Group();
-        const matrices = spots.map(([x, y, z, yaw, s]) => at(x, y, z, yaw, s));
-        for (const p of parts) {
-          const mat = (p.material as THREE.MeshStandardMaterial).clone();
-          mat.side = THREE.DoubleSide;
-          const mesh = instanced(p.geometry, mat, matrices);
-          // Small plants are left out of the pond's mirror: too many triangles for too little.
-          mesh.layers.set(UNMIRRORED_LAYER);
-          g.add(mesh);
-        }
+        // Spot k shows variant k mod n (as the bake's shadows do).
+        variants.forEach((parts, v) => {
+          const matrices = spots.filter((_, k) => k % variants.length === v).map(([x, y, z, yaw, s]) => at(x, y, z, yaw, s));
+          if (!matrices.length) return;
+          for (const p of parts) {
+            const mat = (p.material as THREE.MeshStandardMaterial).clone();
+            mat.side = THREE.DoubleSide;
+            const mesh = instanced(p.geometry, mat, matrices);
+            // Small plants are left out of the pond's mirror: too many triangles for too little.
+            mesh.layers.set(UNMIRRORED_LAYER);
+            g.add(mesh);
+          }
+        });
         setGroup(g);
       },
       (e) => console.warn(`[garden] ${id}:`, e),
@@ -273,4 +285,19 @@ function Plants({ id, spots }: { id: string; spots: readonly (readonly number[])
     };
   }, [id, spots]);
   return group ? <primitive object={group} /> : null;
+}
+
+/** If building the garden from its files throws, say so on screen instead of leaving an empty pond. */
+class BuiltGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(e: unknown) {
+    console.error('[garden] build', e);
+    useMuseum.setState({ loadNotice: `光之花園建置失敗：${(e instanceof Error ? e.message : String(e)).slice(0, 120)}` });
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }
