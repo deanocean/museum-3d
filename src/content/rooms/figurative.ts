@@ -42,7 +42,8 @@ export const COURTYARD = {
   front: { z: -0.86, x0: -3.6, x1: -0.26, height: 6.2 },
   arch: { x0: -1.68, x1: -0.58, spring: 2.67 },
   passageEnd: -5.4,
-  garden: { z: -8.2, x0: -3.2, x1: 1.2 },
+  /** The walled kitchen garden beyond the passage: seen, not walked (its walls low, so the town shows over them). */
+  garden: { z: -11.2, x0: -3.9, x1: 1.9, wall: 2.15 },
   shed: { x1: 1.15, back: -2.9, floor: 0.3, roof: 2.9, stepsZ: -0.6 },
   wallX: 1.9,
   crate: { x0: 0.95, x1: 1.85, z0: -1.9, z1: -1.2, height: 0.9 },
@@ -208,6 +209,11 @@ export const figurative: RoomDef = {
     { kind: 'furniture', outline: [[-4, 7.5], [-3.6, 7.5], [-3.6, 9.0], [-4, 9.0]] },
     { kind: 'furniture', outline: rotatedRect([-4.75, 3.35], 0.4, 0.4, 0, 0.02) },
     { kind: 'furniture', outline: rotatedRect([-6.38, 3.75], 0.5, 0.5, 0, 0.02) },
+    // Out in the street, along the hall's front: the bench, the bay trees by the frame, the water butt.
+    { kind: 'furniture', outline: [[4.15, 1.35], [4.45, 1.35], [4.45, 2.95], [4.15, 2.95]] },
+    { kind: 'furniture', outline: rotatedRect([4.47, 3.45], 0.36, 0.36, 0, 0.03) },
+    { kind: 'furniture', outline: rotatedRect([4.47, 6.55], 0.36, 0.36, 0, 0.03) },
+    { kind: 'furniture', outline: rotatedRect([4.55, 9.55], 0.62, 0.62, 0, 0.03) },
     // The foot warmer by the back wall.
     { kind: 'furniture', outline: [[-6.8, 4.0], [-6.3, 4.0], [-6.3, 4.55], [-6.8, 4.55]] },
   ],

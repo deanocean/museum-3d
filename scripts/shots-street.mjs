@@ -18,7 +18,14 @@ const VIEWS = [
   ['s3-street-facade', 8.6, 7.5, -Math.PI / 2 - 0.25, 0.32],
   ['s4-facade-close', 11.6, 6.8, -Math.PI / 2 + 0.35, 0.1],
   ['s5-gable', 9.5, 6.5, -Math.PI / 2, 0.75],
-];
+  // The review set: the main house close, both ends of the street, the hall's own front, the garden through the passage.
+  ['r-out', 5.0, 5.2, -Math.PI / 2, 0.12],
+  ['r-north', 6.8, -2.2, Math.PI, 0.08],
+  ['r-south', 6.8, 14.0, 0, 0.08],
+  ['r-back', 9.3, 5, Math.PI / 2, 0.22],
+  ['r-hallfront', 9.3, 13.6, 0.75, 0.18],
+  ['r-garden', -1.1, -5.1, 0, 0.2],
+]
 
 const { page, errors, close } = await openMuseum();
 const only = process.env.ONLY?.split(',');

@@ -312,7 +312,7 @@ def window(part):
     xc = (x0 + x1) / 2
     split = tg["split"]
     shutter = tg["shutter"]
-    D = 0.2  # wall depth at the reveal
+    D = tg.get("depth") or 0.2  # wall depth at the reveal (thinner where the wall has a room close behind it)
     # Reveals.
     box("stone", M, (x0 - 0.01, (y0 + y1) / 2, D / 2), (0.02, h, D), jitter(0.05))
     box("stone", M, (x1 + 0.01, (y0 + y1) / 2, D / 2), (0.02, h, D), jitter(0.05))
@@ -400,7 +400,7 @@ def stone_surround(M, x0, x1, y0, y1, G, step=True):
 def door(part):
     tg = part["tag"]
     o = tg["o"]
-    M = wall_frame(mat4(part["matrix"]), tg["x"], -1)
+    M = wall_frame(mat4(part["matrix"]), tg["x"], tg.get("facing", -1))
     x0, x1, y0, y1 = o["z0"], o["z1"], o["y0"], o["y1"]
     w, h = x1 - x0, y1 - y0
     # Reveals and the frame.

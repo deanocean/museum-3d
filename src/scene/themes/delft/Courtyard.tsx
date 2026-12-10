@@ -190,14 +190,20 @@ export function Courtyard({ m, bake, gain }: { m: DelftMaterials; bake: BakeSett
     endWall.lineTo(a.x1 + 0.3, 3.4);
     endWall.lineTo(a.x0 - 0.3, 3.4);
     endWall.lineTo(a.x0 - 0.3, 0);
+    // The garden's back wall: low brick, rising to a shaped gate pier over the arched door.
     const back = shapeGeo(
       [
         [g.x0, 0],
         [g.x1, 0],
-        [g.x1, 3.2],
-        [g.x0, 3.2],
+        [g.x1, g.wall],
+        [-0.45, g.wall],
+        [-0.45, 2.75],
+        [-1.1, 3.05],
+        [-1.75, 2.75],
+        [-1.75, g.wall],
+        [g.x0, g.wall],
       ],
-      [archPath(-1.45, -0.75, 1.9), new THREE.Path([new THREE.Vector2(0, 1.2), new THREE.Vector2(0.6, 1.2), new THREE.Vector2(0.6, 2.1), new THREE.Vector2(0, 2.1)])],
+      [archPath(-1.45, -0.75, 1.9)],
     );
     // The limewash on the garden wall: its top edge wanders and flakes.
     const lime: [number, number][] = [[-2.45, 0], [2.45, 0]];
@@ -250,7 +256,6 @@ export function Courtyard({ m, bake, gain }: { m: DelftMaterials; bake: BakeSett
       {/* Paving: the courtyard, under the shed, through the passage and in the garden beyond. */}
       <MPlane w={6.4} h={4.9} rotation-x={-Math.PI / 2} position={[-0.75, 0.002, -1.6]} material={mats.pavers} receiveShadow />
       <MPlane w={a.x1 - a.x0} h={passageLen} rotation-x={-Math.PI / 2} position={[(a.x0 + a.x1) / 2, 0.003, f.z - passageLen / 2]} material={mats.flags} receiveShadow />
-      <MPlane w={C.garden.x1 - C.garden.x0} h={C.passageEnd - C.garden.z} rotation-x={-Math.PI / 2} position={[(C.garden.x0 + C.garden.x1) / 2, 0.002, (C.passageEnd + C.garden.z) / 2]} material={mats.pavers} receiveShadow />
 
       {/* The hall's back wall seen from the courtyard: yellow brick round the frame. It casts no shadow, so the sun reaches the paving. */}
       <FacadeMesh tag={{ id: 'court-hallback', tone: 'yellow', base: 0, seed: 52 }} geometry={geo.hallBack} fallback={mats.yellow} position-z={C.houseZ} rotation-y={Math.PI} receiveShadow />
@@ -407,43 +412,15 @@ function ArchHouse({ geo, mats, passageLen }: { geo: { front: THREE.ShapeGeometr
       <mesh position={[cx, 0.95, C.passageEnd - 0.25]} material={mats.whiteStone} castShadow>
         <boxGeometry args={[a.x1 - a.x0 - 0.2, 0.05, 0.05]} />
       </mesh>
-      {/* The garden beyond: its back wall in yellow plaster with a red-and-white arched door and a window. */}
-      <FacadeMesh tag={{ id: 'court-garden-back', tone: 'plaster', base: 0, seed: 56 }} geometry={geo.back} fallback={mats.yellowPlaster} position-z={C.garden.z} receiveShadow />
+      {/* The garden beyond: a low brick wall round it, its arched gate at the back under a shaped pier. */}
+      <FacadeMesh tag={{ id: 'court-garden-back', tone: 'red', base: 0, socle: 0.35, seed: 56 }} geometry={geo.back} fallback={mats.red} position-z={C.garden.z} receiveShadow castShadow />
       <mesh position={[-1.1, 0.95, C.garden.z - 0.05]} material={mats.plankDark} userData={HIDDEN}>
         <planeGeometry args={[0.7, 1.9]} />
       </mesh>
       <group position-z={C.garden.z - 0.07} userData={{ kit: { type: 'archDoor', z0: -1.45, z1: -0.75, spring: 1.9, keep: true } }} />
       <group position-z={C.garden.z} userData={{ kit: { type: 'voussoirs', cx: -1.1, spring: 1.9, r0: 0.35, r1: 0.55, n: 9, keep: true } }} />
-      <group position-z={C.garden.z} scale={[1, 1, -1]} userData={{ kit: { type: 'window', local: true, o: { z0: 0, z1: 0.6, y0: 1.2, y1: 2.1 }, split: 1.62, shutter: 'shutter', transom: true, surround: true, keep: true } }} />
-      <mesh position={[0.3, 1.65, C.garden.z - 0.05]} material={mats.darkGlass} userData={HIDDEN}>
-        <planeGeometry args={[0.6, 0.9]} />
-      </mesh>
-      {[
-        [0.3, 2.12, 0.7, 0.05],
-        [0.3, 1.18, 0.7, 0.05],
-        [-0.02, 1.65, 0.05, 0.98],
-        [0.62, 1.65, 0.05, 0.98],
-        [0.3, 1.65, 0.04, 0.9],
-        [0.3, 1.8, 0.6, 0.04],
-      ].map(([x, y, w, h], i) => (
-        <mesh key={i} position={[x, y, C.garden.z + 0.01]} material={mats.whiteStone} userData={HIDDEN}>
-          <boxGeometry args={[w, h, 0.04]} />
-        </mesh>
-      ))}
-      {/* Brick copings along the garden's wall tops, a course of red tiles on each. */}
-      <group userData={{ bake: 'occluder' }}>
-        <mesh position={[(C.garden.x0 + C.garden.x1) / 2, 3.25, C.garden.z + 0.05]} material={mats.redBrick} castShadow>
-          <boxGeometry args={[C.garden.x1 - C.garden.x0 + 0.2, 0.1, 0.3]} />
-        </mesh>
-        {[C.garden.x0, C.garden.x1].map((x) => (
-          <mesh key={x} position={[x, 3.25, (C.passageEnd + C.garden.z) / 2]} material={mats.redBrick} castShadow>
-            <boxGeometry args={[0.3, 0.1, C.passageEnd - C.garden.z]} />
-          </mesh>
-        ))}
-      </group>
-      {[C.garden.x0, C.garden.x1].map((x, i) => (
-        <FacadePlane tag={{ id: `court-garden-${i}`, tone: 'plaster', base: 0, seed: 57 + i }} fallback={mats.yellowPlaster} w={C.passageEnd - C.garden.z} h={3.2} key={x} position={[x, 1.6, (C.passageEnd + C.garden.z) / 2]} rotation-y={i === 0 ? Math.PI / 2 : -Math.PI / 2} receiveShadow />
-      ))}
+      <GardenWalls mats={mats} />
+      <KitchenGarden mats={mats} />
 
       {/* Over the garden's back wall: the house behind, its upper floor and roof, and a tree leaning over the left wall,
           so the garden opens onto the town instead of closing in a box. */}
@@ -452,8 +429,6 @@ function ArchHouse({ geo, mats, passageLen }: { geo: { front: THREE.ShapeGeometr
       {/* Green things: periwinkle in the bed by the wall, a clay pot on the crate, nettles at the garden's wall foot. */}
       <Prop id="periwinkle_plant" position={[(C.bed.x0 + C.bed.x1) / 2, 0.12, (C.bed.z0 + C.bed.z1) / 2]} rotation-y={Math.PI / 2} scale={0.95} />
       <Prop id="planter_pot_clay" position={[(C.crate.x0 + C.crate.x1) / 2 + 0.15, C.crate.height, (C.crate.z0 + C.crate.z1) / 2]} scale={0.9} />
-      <Prop id="nettle_plant" position={[C.garden.x0 + 0.25, 0, (C.passageEnd + C.garden.z) / 2]} rotation-y={Math.PI / 2} scale={0.9} />
-      <Prop id="nettle_plant" position={[C.garden.x1 - 0.25, 0, C.garden.z + 0.5]} rotation-y={0.2} scale={0.7} />
       {/* The red shutter, swung open flat against the front left of the arch. */}
       <group position={[-1.95 - 0.25, 2.03 - 0.775, f.z + 0.07]} scale={[1, 1, -1]} userData={{ kit: { type: 'leafPanel', w: 0.5, h: 1.55, paint: 'shutter', hinge: 1, keep: true } }} />
       <group position={[-1.95, 2.03, f.z + 0.05]} userData={HIDDEN}>
@@ -678,18 +653,194 @@ function tabletInscription(): THREE.CanvasTexture {
   return inscription;
 }
 
-/** The house behind the garden (its back to it, seen over the wall) and a tree over the left wall. */
+/** The garden's two side walls, low and brick, a course of tiles along their tops, and the copings of the back wall. */
+function GardenWalls({ mats }: { mats: Mats }) {
+  const g = C.garden;
+  const len = C.passageEnd - g.z;
+  const zc = (C.passageEnd + g.z) / 2;
+  return (
+    <group>
+      {[g.x0, g.x1].map((x, i) => (
+        <FacadePlane key={x} tag={{ id: `court-garden-${i}`, tone: 'warm', base: 0, socle: 0.35, seed: 57 + i }} fallback={mats.red} w={len} h={g.wall} position={[x, g.wall / 2, zc]} rotation-y={i === 0 ? Math.PI / 2 : -Math.PI / 2} receiveShadow castShadow />
+      ))}
+      <group userData={{ bake: 'occluder' }}>
+        {[g.x0, g.x1].map((x) => (
+          <mesh key={x} position={[x, g.wall + 0.05, zc]} material={mats.redBrick} castShadow>
+            <boxGeometry args={[0.28, 0.1, len]} />
+          </mesh>
+        ))}
+        {[
+          [g.x0, -1.75],
+          [-0.45, g.x1],
+        ].map(([a, b]) => (
+          <mesh key={a} position={[(a + b) / 2, g.wall + 0.05, g.z]} material={mats.redBrick} castShadow>
+            <boxGeometry args={[b - a, 0.1, 0.28]} />
+          </mesh>
+        ))}
+        {/* The gate pier's stone cap. */}
+        <mesh position={[-1.1, 3.1, g.z]} material={mats.whiteStone} castShadow>
+          <boxGeometry args={[0.5, 0.12, 0.32]} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+/** A pear tree trained flat on the right-hand wall: a trunk, three tiers of arms either side, leaves along them. */
+function Espalier({ mats, x, z }: { mats: Mats; x: number; z: number }) {
+  const arms = [0.55, 1.05, 1.55];
+  const leaves = useMemo(() => {
+    const out: [number, number, number, number][] = [];
+    let seed = 17;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (const y of arms)
+      for (const s of [-1, 1])
+        for (let k = 0; k < 6; k++) out.push([y + (rnd() - 0.3) * 0.18, z + s * (0.2 + k * 0.24 + rnd() * 0.08), 0.28 + rnd() * 0.14, rnd() * 3]);
+    return out;
+  }, [z]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <group>
+      <Pole from={[x, 0, z]} to={[x, 1.75, z + 0.05]} r={0.045} material={mats.pole} />
+      {arms.map((y) =>
+        [-1, 1].map((s) => <Pole key={`${y}${s}`} from={[x, y - 0.12, z]} to={[x, y, z + s * 1.55]} r={0.022} material={mats.pole} />),
+      )}
+      {leaves.map(([y, zz, sz, r], i) => (
+        <mesh key={i} position={[x - 0.06, y, zz]} rotation={[r, -Math.PI / 2, 0]} material={mats.crown}>
+          <planeGeometry args={[sz, sz * 0.8]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/**
+ * The kitchen garden as someone left it: a brick path from the passage to the
+ * gate, beds either side edged in brick, a young apple tree, beans up their
+ * poles, a pear trained on the sunny wall, linen drying on a line across, a
+ * water butt, a spade stuck in the dug earth.
+ */
+function KitchenGarden({ mats }: { mats: Mats }) {
+  const g = C.garden;
+  const p0 = -1.65;
+  const p1 = -0.6;
+  const zc = (C.passageEnd + g.z) / 2;
+  const len = C.passageEnd - g.z;
+  const linen = useMemo(() => new THREE.MeshStandardMaterial({ color: '#efeadb', roughness: 0.95, side: THREE.DoubleSide }), []);
+  const lineGeo = useMemo(() => {
+    // A sheet hanging from the line, sagging a little between pegs and stirred out of flat.
+    const geo = new THREE.PlaneGeometry(1.1, 0.8, 12, 8);
+    const pos = geo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const t = (0.4 - y) / 0.8;
+      pos.setZ(i, Math.sin(x * 5.5) * 0.04 * t + t * t * 0.08);
+      pos.setY(i, y - Math.cos((x / 1.1) * Math.PI) * 0.03);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }, []);
+  return (
+    <group>
+      {/* The path, and the dug beds either side. */}
+      <MPlane w={p1 - p0} h={len} rotation-x={-Math.PI / 2} position={[(p0 + p1) / 2, 0.004, zc]} material={mats.pavers} receiveShadow />
+      {[
+        [g.x0, p0],
+        [p1, g.x1],
+      ].map(([a, b]) => (
+        <group key={a}>
+          <mesh position={[(a + b) / 2, 0.04, zc]} material={mats.soil} receiveShadow>
+            <boxGeometry args={[b - a, 0.08, len]} />
+          </mesh>
+        </group>
+      ))}
+      {/* Brick edging along the path. */}
+      {[p0, p1].map((x) => (
+        <mesh key={x} position={[x, 0.07, zc]} material={mats.redBrick} castShadow receiveShadow>
+          <boxGeometry args={[0.1, 0.14, len]} />
+        </mesh>
+      ))}
+      {/* Low clipped box along the path's edges. */}
+      {Array.from({ length: 9 }, (_, i) =>
+        [p0 - 0.2, p1 + 0.2].map((x, k) => (
+          <Prop key={`${i}-${k}`} id="shrub_03" position={[x, 0.08, C.passageEnd - 0.5 - i * 0.62]} rotation-y={i * 1.7 + k} scale={[0.28, 0.2, 0.28]} />
+        )),
+      )}
+      {/* The left bed: a young apple tree, herbs and greens in rows. */}
+      <Pole from={[-2.85, 0, -8.6]} to={[-2.8, 1.7, -8.5]} r={0.06} material={mats.pole} />
+      <Pole from={[-2.8, 1.5, -8.5]} to={[-3.2, 2.2, -8.8]} r={0.035} material={mats.pole} />
+      <Pole from={[-2.8, 1.6, -8.5]} to={[-2.3, 2.3, -8.2]} r={0.035} material={mats.pole} />
+      {[
+        [-2.8, 2.6, -8.5, 2.0, 0],
+        [-3.2, 2.4, -8.9, 1.5, 1.2],
+        [-2.4, 2.5, -8.1, 1.6, 2.3],
+        [-2.9, 3.0, -8.4, 1.4, 0.7],
+      ].map(([x, y, z, sz, r], i) => (
+        <mesh key={i} position={[x, y, z]} rotation-y={r} material={mats.crown} castShadow>
+          <planeGeometry args={[sz, sz * 0.85]} />
+        </mesh>
+      ))}
+      {Array.from({ length: 4 }, (_, i) => (
+        <Prop key={i} id={i % 2 ? 'periwinkle_plant' : 'fern_02'} position={[-3.3 + (i % 2) * 0.9, 0.08, -6.2 - i * 0.55]} rotation-y={i * 2.1} scale={i % 2 ? 0.9 : 0.45} />
+      ))}
+      <Prop id="grass_medium_01" position={[-3.4, 0.08, -10.3]} scale={0.6} />
+      {/* The right bed: beans up a wigwam of poles, the pear on the wall, a spade left standing in the earth. */}
+      {[0, 1, 2, 3].map((k) => {
+        const a = (k / 4) * Math.PI * 2 + 0.4;
+        return <Pole key={k} from={[0.55 + Math.cos(a) * 0.4, 0.08, -6.6 + Math.sin(a) * 0.4]} to={[0.55, 2.05, -6.6]} r={0.015} material={mats.pole} />;
+      })}
+      {[0.4, 0.8, 1.2, 1.55].map((y, i) => (
+        <mesh key={y} position={[0.55, y, -6.6]} rotation-y={i * 1.3} material={mats.crown}>
+          <planeGeometry args={[0.75 - y * 0.25, 0.5]} />
+        </mesh>
+      ))}
+      <Espalier mats={mats} x={g.x1 - 0.08} z={-8.6} />
+      <group position={[0.2, 0.08, -9.7]} rotation={[0.12, 0.6, 0.06]}>
+        <Pole from={[0, -0.25, 0]} to={[0, 0.9, 0]} r={0.018} material={mats.pole} />
+        <mesh position-y={-0.12} material={mats.lead}>
+          <boxGeometry args={[0.18, 0.25, 0.015]} />
+        </mesh>
+      </group>
+      <Prop id="periwinkle_plant" position={[1.2, 0.08, -10.5]} rotation-y={0.4} scale={0.9} />
+      {/* Linen on a line across the garden, from a hook in the left wall to a post by the right one. */}
+      <Pole from={[g.x0 + 0.05, 1.95, -7.3]} to={[g.x1 - 0.25, 1.95, -7.6]} r={0.005} material={mats.lead} />
+      <Pole from={[g.x1 - 0.25, 0, -7.6]} to={[g.x1 - 0.25, 2.05, -7.6]} r={0.04} material={mats.pole} />
+      <mesh geometry={lineGeo} position={[-2.75, 1.54, -7.37]} rotation-y={-0.05} material={linen} castShadow receiveShadow />
+      <mesh geometry={lineGeo} position={[0.3, 1.6, -7.5]} rotation-y={-0.05} scale={[0.6, 0.75, 1]} material={linen} castShadow receiveShadow />
+      {/* The water butt in the back corner, a watering pail beside it. */}
+      <group position={[g.x0 + 0.42, 0, g.z + 0.42]}>
+        <mesh position-y={0.45} material={mats.plankDark} castShadow receiveShadow>
+          <cylinderGeometry args={[0.32, 0.28, 0.9, 18]} />
+        </mesh>
+      </group>
+      <Prop id="wooden_bucket_01" position={[g.x0 + 0.95, 0.08, g.z + 0.35]} rotation-y={1.4} scale={0.8} />
+      {/* Pots set out on the wall's coping. */}
+      <Prop id="planter_pot_clay" position={[0.6, g.wall + 0.1, g.z]} scale={0.6} />
+      <Prop id="shrub_04" position={[0.6, g.wall + 0.32, g.z]} scale={0.3} />
+      <Prop id="planter_pot_clay" position={[-2.6, g.wall + 0.1, g.z]} scale={0.55} rotation-y={1} />
+    </group>
+  );
+}
+
+/**
+ * Over the garden's low walls, the town: the back of a house across the far
+ * lane, a gable to the right over the neighbours' gardens, trees in the gardens
+ * either side.
+ */
 function GardenBeyond({ mats }: { mats: Mats }) {
   const g = C.garden;
-  const z = g.z - 2.6;
-  const x0 = g.x0 - 1.2;
-  const x1 = g.x1 + 1.6;
-  const eave = 6.2;
-  const ridge = 8.8;
+  const z = g.z - 4.5;
+  const x0 = g.x0 - 1.8;
+  const x1 = g.x1 + 1.2;
+  const eave = 6.0;
+  const ridge = 9.0;
   const wins = [
-    { x0: -2.3, x1: -1.5, y0: 4.2, y1: 5.4 },
-    { x0: -0.2, x1: 0.6, y0: 4.2, y1: 5.4 },
-    { x0: -1.15, x1: -0.55, y0: 6.6, y1: 7.5 },
+    { x0: -3.6, x1: -2.8, y0: 1.2, y1: 2.4 },
+    { x0: -0.2, x1: 0.6, y0: 1.2, y1: 2.4 },
+    { x0: -3.6, x1: -2.8, y0: 3.8, y1: 5.0 },
+    { x0: -1.7, x1: -0.9, y0: 3.8, y1: 5.0 },
+    { x0: -0.2, x1: 0.6, y0: 3.8, y1: 5.0 },
+    { x0: -1.6, x1: -1.0, y0: 6.6, y1: 7.6 },
   ];
   const geo = useMemo(
     () =>
@@ -737,17 +888,30 @@ function GardenBeyond({ mats }: { mats: Mats }) {
           </mesh>
         );
       })}
-      {/* A tree behind the left wall, its crown leaning out over the garden. */}
+      {/* Trees in the neighbours' gardens either side, their crowns over the walls. */}
       {[
-        [g.x0 - 0.6, 4.4, g.z + 1.0, 3.2],
-        [g.x0 - 1.2, 5.2, g.z - 0.2, 3.6],
-        [g.x0 - 0.2, 5.6, g.z + 0.4, 2.6],
-        [g.x0 - 1.0, 6.2, g.z + 1.4, 2.8],
+        [g.x0 - 1.4, 3.4, g.z + 3.4, 3.4],
+        [g.x0 - 2.2, 4.4, g.z + 2.2, 3.8],
+        [g.x0 - 1.0, 4.8, g.z + 3.0, 2.8],
+        [g.x0 - 1.8, 5.4, g.z + 4.0, 3.0],
+        [g.x1 + 1.6, 3.2, g.z + 1.6, 3.2],
+        [g.x1 + 2.3, 4.2, g.z + 0.6, 3.6],
+        [g.x1 + 1.2, 4.6, g.z + 1.0, 2.6],
       ].map(([x, y, zz, sz], i) => (
         <mesh key={i} position={[x, y, zz]} rotation-y={0.9 + i * 0.6} material={mats.crown}>
           <planeGeometry args={[sz, sz * 0.85]} />
         </mesh>
       ))}
+      {[
+        [g.x0 - 1.6, g.z + 3.2],
+        [g.x1 + 1.8, g.z + 1.2],
+      ].map(([x, zz]) => (
+        <Pole key={x} from={[x, 0, zz]} to={[x + 0.1, 3.2, zz]} r={0.11} material={mats.pole} />
+      ))}
+      {/* A house end to the right, its gable over the neighbours' gardens. */}
+      <mesh position={[g.x1 + 4.5, 3.2, g.z + 1.5]} rotation-y={-Math.PI / 2} material={mats.red} receiveShadow>
+        <planeGeometry args={[6, 6.4]} />
+      </mesh>
     </group>
   );
 }
