@@ -815,11 +815,13 @@ for i, spec in enumerate(SPEC["willows"]):
 
 # ---- assets for the page to scatter: lily pads, a water lily, reeds ----------------------
 def lily_pad(index):
-    """A pad of radius 1 (scaled per instance), notched to the centre, its rim lifting a little."""
+    """A pad of radius 1 (scaled per instance), notched to the centre, its rim lifting a little.
+
+    Kept light (90 triangles): some 4500 are scattered over the pond."""
     bm = bmesh.new()
     col = bm.loops.layers.color.new("Col")
     notch = math.radians(rng.uniform(16, 26))
-    rings, segs = 5, 40
+    rings, segs = 3, 18
     centre = bm.verts.new((0, 0, 0.004))
     grid = []
     for k in range(1, rings + 1):
@@ -866,8 +868,8 @@ def lily_flower():
 
     def petal(yaw, tilt, length, wdt, tip_col, base_col):
         pts = []
-        for i in range(5):
-            t = i / 4
+        for i in range(4):
+            t = i / 3
             for s in (-1, 0, 1):
                 half = wdt * math.sin(math.pi * min(0.999, t * 0.9 + 0.05)) * (1 - t * 0.35)
                 cup = 0.25 * half * (1 - s * s)  # the middle line sits lower: cupped
@@ -877,7 +879,7 @@ def lily_flower():
                 p = Matrix.Rotation(yaw, 3, "Z") @ Vector((x, y, z + 0.01))
                 pts.append((p, t))
         vs = [bm.verts.new(p) for p, _ in pts]
-        for i in range(4):
+        for i in range(3):
             for s in range(2):
                 a, b = i * 3 + s, i * 3 + s + 1
                 q = [vs[a], vs[a + 3], vs[b + 3], vs[b]]
@@ -1085,18 +1087,19 @@ for key, poly in BANKS.items():
             meta["reeds"].append([round(x, 3), round(z, 3), round(rng.uniform(0.7, 1.25), 3), round(rng.uniform(0, 6.283), 3)])
 
 
-def scatter(model, count, ok, scale=(0.8, 1.2), y=None, tries=40):
+def scatter(model, count, ok, scale=(0.8, 1.2), y=None, tries=40, r=None):
+    r = r or rng
     out = []
     for _ in range(count * tries):
         if len(out) >= count:
             break
-        x = rng.uniform(-14, 19)
-        z = rng.uniform(-18, -4)
+        x = r.uniform(-14, 19)
+        z = r.uniform(-18, -4)
         if not ok(x, z):
             continue
         gy = y if y is not None else ground_y(x, z)
-        out.append([round(x, 3), round(gy, 3), round(z, 3), round(rng.uniform(0, 6.283), 3), round(rng.uniform(*scale), 3)])
-    meta["plants"][model] = out
+        out.append([round(x, 3), round(gy, 3), round(z, 3), round(r.uniform(0, 6.283), 3), round(r.uniform(*scale), 3)])
+    meta["plants"].setdefault(model, []).extend(out)
 
 
 def ground_y(x, z):
@@ -1125,6 +1128,17 @@ scatter("shrub_04", 10, lambda x, z: 0.4 < bank_dist(x, z) and off_path(x, z, 0.
 scatter("periwinkle_plant", 14, lambda x, z: 0.3 < bank_dist(x, z) and off_path(x, z, 0.35), (1.0, 1.5))
 scatter("nettle_plant", 12, lambda x, z: 0.0 < bank_dist(x, z) < 1.0 and off_path(x, z, 0.5), (0.9, 1.3))
 scatter("rock_moss_set_02", 0, lambda x, z: 0.0 < bank_dist(x, z) < 0.6 and off_path(x, z, 0.4) and abs(z - (BR["zN"] + BR["zS"]) / 2) < 3, (0.25, 0.35))
+# Each spot shows one plant of a model's row (the page used to draw the whole row
+# at every spot): more spots on the near banks keep them as full. Their own
+# random stream, so everything placed after this (the willow ring) stays put.
+more = random.Random(1907)
+scatter("grass_medium_01", 40, lambda x, z: 0.1 < bank_dist(x, z) and off_path(x, z, 0.3), r=more)
+scatter("grass_medium_02", 120, lambda x, z: 0.2 < bank_dist(x, z) and off_path(x, z, 0.3), r=more)
+scatter("fern_02", 24, lambda x, z: 0.8 < bank_dist(x, z) and off_path(x, z, 0.8) and near_willow(x, z, 2.6), (0.6, 0.9), r=more)
+scatter("shrub_03", 18, lambda x, z: 0.6 < bank_dist(x, z) and off_path(x, z, 0.6), (0.9, 1.3), r=more)
+scatter("shrub_04", 10, lambda x, z: 0.4 < bank_dist(x, z) and off_path(x, z, 0.5), (0.9, 1.3), r=more)
+scatter("periwinkle_plant", 30, lambda x, z: 0.3 < bank_dist(x, z) and off_path(x, z, 0.35), (1.0, 1.5), r=more)
+scatter("nettle_plant", 14, lambda x, z: 0.0 < bank_dist(x, z) < 1.0 and off_path(x, z, 0.5), (0.9, 1.3), r=more)
 # Trees round the far shore of the pond, lost in the morning haze.
 # ---- the pond's far shore: a ring of rising bank closing the garden in -----------------------
 P = SPEC["pond"]
@@ -1374,15 +1388,26 @@ for model, spots in meta["plants"].items():
     bpy.ops.import_scene.gltf(filepath=tmp)
     os.remove(tmp)
     new = [o for o in bpy.data.objects if o not in before]
-    col = bpy.data.collections.new(f"plant-{model}")
-    for o in new:
-        for c in o.users_collection:
-            c.objects.unlink(o)
-        col.objects.link(o)
-    for x, y, z, yaw, s in spots:
+    # The file holds several plants side by side (shrub_03_a … _d): spot k gets
+    # variant k mod n, sorted by name, as the page draws them (loadModelParts).
+    tops = sorted((o for o in new if o.parent is None or o.parent not in new), key=lambda o: o.name)
+    variants = []
+    for v, top in enumerate(tops):
+        col = bpy.data.collections.new(f"plant-{model}-{v}")
+        stack = [top]
+        while stack:
+            o = stack.pop()
+            for c in o.users_collection:
+                c.objects.unlink(o)
+            col.objects.link(o)
+            stack.extend(ch for ch in o.children if ch in new)
+        loc = top.matrix_world.translation
+        col.instance_offset = (loc.x, loc.y, 0)
+        variants.append(col)
+    for k, (x, y, z, yaw, s) in enumerate(spots):
         inst = bpy.data.objects.new(f"{model}-inst", None)
         inst.instance_type = "COLLECTION"
-        inst.instance_collection = col
+        inst.instance_collection = variants[k % len(variants)]
         inst.matrix_world = Matrix.Translation(B(x, y, z)) @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Scale(s, 4)
         SHADOWS.objects.link(inst)
 print(f"bake scene: {len(receivers)} receivers, {sum(len(v) for v in meta['plants'].values())} plants", flush=True)

@@ -62,20 +62,36 @@ export function loadGarden(): Promise<GardenAssets> {
   return loading;
 }
 
-/** A Poly Haven model (scripts/fetch-assets.mjs) as its meshes, each geometry in the model's own frame. */
-const models = new Map<string, Promise<{ geometry: THREE.BufferGeometry; material: THREE.Material }[]>>();
+/** One plant of a Poly Haven model: its meshes, each geometry moved so the plant stands at the origin. */
+export type ModelVariant = { geometry: THREE.BufferGeometry; material: THREE.Material }[];
+
+/**
+ * A Poly Haven model (scripts/fetch-assets.mjs) as its variants. The plant
+ * files hold several plants side by side (shrub_03_a … _d); each is one
+ * variant, sorted by name, the same order scripts/blender/garden.py uses for
+ * the bake's shadows. A spot shows one of them, never the whole row.
+ */
+const models = new Map<string, Promise<ModelVariant[]>>();
 export function loadModelParts(id: string) {
   let p = models.get(id);
   if (!p) {
     p = new GLTFLoader().loadAsync(`models/${id}.gltf.json`).then((g) => {
       g.scene.updateMatrixWorld(true);
-      const parts: { geometry: THREE.BufferGeometry; material: THREE.Material }[] = [];
-      g.scene.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (!m.isMesh) return;
-        parts.push({ geometry: m.geometry.clone().applyMatrix4(m.matrixWorld), material: m.material as THREE.Material });
-      });
-      return parts;
+      const tops = [...g.scene.children].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+      const at = new THREE.Vector3();
+      return tops
+        .map((top) => {
+          top.getWorldPosition(at);
+          const shift = new THREE.Matrix4().makeTranslation(-at.x, 0, -at.z);
+          const parts: ModelVariant = [];
+          top.traverse((o) => {
+            const m = o as THREE.Mesh;
+            if (!m.isMesh) return;
+            parts.push({ geometry: m.geometry.clone().applyMatrix4(m.matrixWorld).applyMatrix4(shift), material: m.material as THREE.Material });
+          });
+          return parts;
+        })
+        .filter((v) => v.length > 0);
     });
     models.set(id, p);
   }
