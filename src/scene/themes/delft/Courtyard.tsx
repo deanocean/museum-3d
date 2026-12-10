@@ -64,6 +64,8 @@ function buildMats() {
     yellow: weathered(std({ map: tiled(yellow, WALL_BRICK_TILE) }), { seed: 5, grime: 0.32, streaks: 0.14 }),
     red: std({ map: tiled(red, WALL_BRICK_TILE) }),
     crown: new THREE.MeshStandardMaterial({ map: treeCrown(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1 }),
+    // Leaves flat to a sunny wall: lit from the front, so no dark undersides.
+    wallLeaf: new THREE.MeshStandardMaterial({ map: treeCrown(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1, color: '#c9d6a6', emissive: '#1d2612' }),
     pavers: std({ map: tiled(yellowPavers(), 0.9), roughness: 0.85 }),
     flags: std({ map: tiled(yellowPavers(), 1.4), color: '#d8cdb8', roughness: 0.8 }),
     planks: std({ map: tiled(planks, 1.2) }),
@@ -705,7 +707,7 @@ function Espalier({ mats, x, z }: { mats: Mats; x: number; z: number }) {
         [-1, 1].map((s) => <Pole key={`${y}${s}`} from={[x, y - 0.12, z]} to={[x, y, z + s * 1.55]} r={0.022} material={mats.pole} />),
       )}
       {leaves.map(([y, zz, sz, r], i) => (
-        <mesh key={i} position={[x - 0.06, y, zz]} rotation={[r, -Math.PI / 2, 0]} material={mats.crown}>
+        <mesh key={i} position={[x - 0.06, y, zz]} rotation={[r, -Math.PI / 2, 0]} material={mats.wallLeaf}>
           <planeGeometry args={[sz, sz * 0.8]} />
         </mesh>
       ))}
@@ -761,14 +763,14 @@ function KitchenGarden({ mats }: { mats: Mats }) {
         </mesh>
       ))}
       {/* Low clipped box along the path's edges. */}
-      {Array.from({ length: 13 }, (_, i) =>
-        [p0 - 0.18, p1 + 0.18].map((x, k) => (
-          <Prop key={`${i}-${k}`} id="shrub_03" position={[x, 0.06, C.passageEnd - 0.45 - i * 0.41]} rotation-y={i * 1.7 + k} scale={[1.7, 0.75, 1.7]} />
+      {Array.from({ length: 6 }, (_, i) =>
+        [p0 - 0.25, p1 + 0.25].map((x, k) => (
+          <Prop key={`${i}-${k}`} id="shrub_02" only={['_a', '_b', '_c', '_d'][(i + k) % 4]} position={[x, 0.08, C.passageEnd - 0.6 - i * 0.9]} rotation-y={i * 1.7 + k * 2.4} scale={[0.4, 0.28, 0.4]} />
         )),
       )}
       {/* Fuller green in the beds: currant bushes, ferns in the shade of the left wall. */}
-      <Prop id="shrub_02" position={[-3.25, 0.08, -10.2]} rotation-y={0.6} scale={0.55} />
-      <Prop id="shrub_02" position={[1.2, 0.08, -7.4]} rotation-y={2.2} scale={0.45} />
+      <Prop id="shrub_02" only="_b" position={[-3.25, 0.08, -10.2]} rotation-y={0.6} scale={0.8} />
+      <Prop id="shrub_02" only="_d" position={[1.2, 0.08, -7.4]} rotation-y={2.2} scale={0.7} />
       {[-6.0, -6.9, -9.6].map((z, i) => (
         <Prop key={z} id="fern_02" position={[-2.3 + (i % 2) * 0.3, 0.08, z]} rotation-y={i * 2.4} scale={0.8} />
       ))}
@@ -822,7 +824,7 @@ function KitchenGarden({ mats }: { mats: Mats }) {
       <Prop id="wooden_bucket_01" position={[g.x0 + 0.95, 0.08, g.z + 0.35]} rotation-y={1.4} scale={0.8} />
       {/* Pots set out on the wall's coping. */}
       <Prop id="planter_pot_clay" position={[0.6, g.wall + 0.1, g.z]} scale={0.6} />
-      <Prop id="shrub_04" position={[0.6, g.wall + 0.32, g.z]} scale={0.3} />
+      <Prop id="shrub_02" only="_c" position={[0.6, g.wall + 0.3, g.z]} scale={0.3} />
       <Prop id="planter_pot_clay" position={[-2.6, g.wall + 0.1, g.z]} scale={0.55} rotation-y={1} />
     </group>
   );

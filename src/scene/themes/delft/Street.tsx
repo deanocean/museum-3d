@@ -1425,7 +1425,7 @@ function HallFrontDetails({ mats }: { mats: Mats }) {
       {[3.45, 6.55].map((z, i) => (
         <group key={z} position={[X + 0.32, G, z]}>
           <Prop id="planter_pot_clay" scale={1.5} rotation-y={i * 1.3} />
-          <Prop id="shrub_03" position-y={0.3} scale={2.2} rotation-y={0.8 + i * 2.1} />
+          <Prop id="shrub_02" only={i ? '_a' : '_c'} position-y={0.3} scale={0.55} rotation-y={0.8 + i * 2.1} />
         </group>
       ))}
       {/* The downpipe between the hall's house and the right neighbour, a water butt under its shoe. */}

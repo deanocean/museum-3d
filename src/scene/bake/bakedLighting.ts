@@ -65,6 +65,32 @@ function load(id: string): Promise<Baked> {
   return p;
 }
 
+/**
+ * A baked mesh keeps its baked geometry and material. React may hand a mesh its
+ * own geometry or material again when its component renders anew (a memo
+ * rebuilt, a prop changed); the plain geometry has no lightmap UVs, so the
+ * lightmapped material would read black there. Before each draw, put the baked
+ * ones back.
+ */
+// Kept here, not in userData: React replaces a mesh's userData when it renders anew.
+const keeping = new Map<THREE.Mesh, { geometry: THREE.BufferGeometry; material?: THREE.Material }>();
+function keepBaked(mesh: THREE.Mesh) {
+  keeping.set(mesh, { geometry: mesh.geometry });
+}
+
+/** Called once a frame, before drawing (see useGroupBake). */
+export function restoreBaked() {
+  for (const [mesh, { geometry, material }] of keeping) {
+    // Unmounted with its room: let it go.
+    if (!mesh.parent) {
+      keeping.delete(mesh);
+      continue;
+    }
+    if (mesh.geometry !== geometry) mesh.geometry = geometry;
+    if (material && mesh.material !== material) mesh.material = material;
+  }
+}
+
 /** `?nobake` shows live lighting only; scripts/export-bake.mjs needs the page's own geometry. */
 const DISABLED = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nobake');
 
@@ -96,6 +122,7 @@ export async function applyBake(id: string, root: THREE.Object3D, envScale: numb
     mesh.geometry = world.applyMatrix4(mesh.matrixWorld.clone().invert());
     baked.geometries.delete(key);
     if (!old.userData.shared) old.dispose();
+    keepBaked(mesh);
     mesh.userData.baked = true;
     mesh.userData.bakeKey = key;
 
@@ -114,6 +141,7 @@ export async function applyBake(id: string, root: THREE.Object3D, envScale: numb
       copies.set(source, copy);
     }
     mesh.material = copy;
+    keeping.get(mesh)!.material = copy;
     applied++;
   });
   if (missed) console.warn(`[bake] ${id}: ${missed} meshes changed since the bake and keep live light; re-run scripts/export-bake.mjs`);

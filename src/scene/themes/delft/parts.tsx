@@ -356,9 +356,15 @@ export function Prop({
   id,
   tint,
   edit,
+  only,
   ...group
 }: {
   id: string;
+  /**
+   * Some scans are sets of variants side by side (shrub_02_a … _d): keep the
+   * one whose mesh name ends so, moved to stand at the origin.
+   */
+  only?: string;
   /** Multiplies every material's colour (e.g. to turn a grey glaze Delft blue). */
   tint?: THREE.ColorRepresentation;
   /** Last touches on each cloned material. */
@@ -376,6 +382,15 @@ export function Prop({
       (src) => {
         if (!alive) return;
         const copy = src.clone(true);
+        if (only) {
+          const drop: THREE.Object3D[] = [];
+          copy.traverse((o) => (o as THREE.Mesh).isMesh && !o.name.endsWith(only) && drop.push(o));
+          drop.forEach((o) => o.removeFromParent());
+          copy.updateMatrixWorld(true);
+          const c = new THREE.Box3().setFromObject(copy).getCenter(new THREE.Vector3());
+          copy.position.x -= c.x;
+          copy.position.z -= c.z;
+        }
         copy.traverse((o) => {
           if (!(o as THREE.Mesh).isMesh) return;
           const mesh = o as THREE.Mesh;
@@ -393,7 +408,7 @@ export function Prop({
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [id, only]);
   // Scanned models keep live light; in a light bake they only cast shadow (see bakeRole).
   return (
     <group userData={{ bake: 'occluder' }} {...group}>
