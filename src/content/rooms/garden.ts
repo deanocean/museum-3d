@@ -31,7 +31,7 @@ export const GARDEN = {
   landing: { x0: -2.2, x1: 2.2, z0: -3, z1: 0 },
   walk: { x0: -0.9, x1: 0.9, z0: -7.9, z1: -3 },
   /** The Japanese bridge: spans x0 → x1 between zN and zS; its deck rises to `rise` at mid-span. */
-  bridge: { x0: 2.6, x1: 10.4, zN: -10.0, zS: -8.2, rise: 0.55 },
+  bridge: { x0: 2.6, x1: 10.4, zN: -10.0, zS: -8.2, rise: 0.68 },
   /** Banks of earth and grass (outlines, local), above the water; the walkable lawns lie inside them. */
   banks: {
     west: [

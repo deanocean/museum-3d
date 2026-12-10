@@ -315,8 +315,8 @@ for t in (0.2, 0.5, 0.8):
     px = BR["x0"] + (BR["x1"] - BR["x0"]) * t
     top = deck_y(px) - PLANK_T - 0.24
     for ez in (zN + 0.05, zS - 0.05):
-        bridge_paint.cylinder(B(px, BED, ez), B(px, top, ez), 0.09)
-    bridge_paint.box(place(px, zc, top - 0.06, yaw=math.pi / 2), width + 0.3, 0.12, 0.14)
+        bridge_paint.cylinder(B(px, BED, ez), B(px, top, ez), 0.065, sides=14)
+    bridge_paint.box(place(px, zc, top - 0.05, yaw=math.pi / 2), width + 0.2, 0.08, 0.1)
 bridge_wood.finish(BAKED, {"mat": "planks"})
 bridge_paint.finish(BAKED, {"mat": "paint"})
 
@@ -343,11 +343,11 @@ def ground_colour(x, z, poly):
     sd = signed_dist(poly, x, z)
     n1 = noise.noise(Vector((x * 0.18, z * 0.18, 3.1)))
     n2 = noise.noise(Vector((x * 0.45, z * 0.45, 7.7)))
-    lush, olive, straw = Vector((0.30, 0.42, 0.17)), Vector((0.36, 0.38, 0.20)), Vector((0.50, 0.46, 0.30))
+    lush, olive, straw = Vector((0.31, 0.38, 0.19)), Vector((0.37, 0.37, 0.22)), Vector((0.50, 0.46, 0.32))
     c = lush.lerp(olive, min(1, max(0, 0.5 + n1)))
     c = c.lerp(straw, min(1, max(0, n2 * 0.9 - 0.15)))
-    wet = Vector((0.16, 0.15, 0.10))
-    t = min(1, max(0, (0.45 - sd) / 0.6))
+    wet = Vector((0.25, 0.26, 0.16))  # damp, mossy, never a black ring
+    t = min(1, max(0, (0.25 - sd) / 0.45))
     c = c.lerp(wet, t)
     return (c.x, c.y, c.z, 1)
 
@@ -821,7 +821,7 @@ def reed_clump():
                     loop[col] = c
             prev = (v0, v1, t)
         # Now and then a flag iris: a yellow or violet bloom on a stalk among the blades.
-        if b % 17 == 0:
+        if b % 29 == 0:
             top = root + Vector((0, 0, h * 0.95)) + lean * h * 0.6
             hue = (0.45, 0.40, 0.58)  # violet only: the yellow ones read as scraps of paper
             for k in range(3):
