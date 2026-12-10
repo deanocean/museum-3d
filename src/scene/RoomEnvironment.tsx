@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
-import { applyBake, hasBake } from './bake/bakedLighting';
+import { applyBake, hasBake, restoreBaked } from './bake/bakedLighting';
 
 /** A three-band sky used as soft, room-scoped fill light. */
 export interface EnvironmentSpec {
@@ -49,6 +49,8 @@ function environmentTexture(gl: THREE.WebGLRenderer, spec: EnvironmentSpec): THR
  * its own fill light and nothing leaks through the doorways.
  */
 export function RoomEnvironment({ spec, bakeId, bakeGain = 1, children }: { spec: EnvironmentSpec; bakeId: string; bakeGain?: number; children: ReactNode }) {
+  // Baked meshes keep their baked geometry and material when their components render anew.
+  useFrame(restoreBaked);
   const gl = useThree((s) => s.gl);
   const texture = useMemo(() => environmentTexture(gl, spec), [gl, spec]);
   const group = useRef<THREE.Group>(null);

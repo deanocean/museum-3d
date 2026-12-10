@@ -15,14 +15,14 @@
     "figurative-courtyard": {
       "gltf": "bake/figurative-courtyard.gltf.json",
       "lightMap": "bake/figurative-courtyard.lightmap.png",
-      "scale": 8.786641953008953,
-      "input": "9d56dbbbe7de1787"
+      "scale": 9.47386534598172,
+      "input": "001a5a20d9daaeae"
     },
     "figurative-street": {
       "gltf": "bake/figurative-street.gltf.json",
       "lightMap": "bake/figurative-street.lightmap.png",
-      "scale": 9.47386534598172,
-      "input": "4d2806e29c10f0d7"
+      "scale": 9.52295273119406,
+      "input": "fd0a20d4442c36aa"
     }
   }
 }

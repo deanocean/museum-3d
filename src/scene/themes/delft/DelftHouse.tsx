@@ -509,7 +509,7 @@ function Sun() {
 function StreetSun() {
   const target = useMemo(() => {
     const t = new THREE.Object3D();
-    t.position.set(11, 0, 5.5);
+    t.position.set(STREET.facadeX, STREET.groundY + 3, 5.5);
     return t;
   }, []);
   const pos = useMemo(() => new THREE.Vector3(-0.3, 0.85, -0.45).normalize().multiplyScalar(40).add(target.position), [target]);
@@ -517,7 +517,13 @@ function StreetSun() {
   const sky = useRef<THREE.RectAreaLight>(null);
   useEffect(() => {
     light.current?.shadow.camera.layers.set(STREET_SHADOW_LAYER);
-    sky.current?.lookAt(20, STREET.groundY + 1.5, 5);
+    // lookAt takes a world point, and the room is placed rotated in the world: aim at the house fronts given in the
+    // room's own plan. (Aimed at the raw point, the panel faced the gang and the lobby and lit their walls white.)
+    const panel = sky.current;
+    if (panel?.parent) {
+      panel.parent.updateWorldMatrix(true, false);
+      panel.lookAt(panel.parent.localToWorld(new THREE.Vector3(STREET.facadeX + 6, STREET.groundY + 1.5, 5)));
+    }
   }, []);
   return (
     <>
@@ -541,7 +547,7 @@ function StreetSun() {
       />
       {/* Open sky behind the painter: a panel along the hall's house front, facing across at the house fronts. Standing
           in that wall's plane, it throws no light into the hall behind it (an area light casts no shadow). */}
-      <rectAreaLight ref={sky} position={[STREET.houseX + 2.4, STREET.groundY + 4.5, 5]} width={22} height={9} intensity={2.4} color="#e6e8ea" />
+      <rectAreaLight ref={sky} position={[STREET.houseX + 0.25, STREET.groundY + 4.5, 5]} width={22} height={9} intensity={2.4} color="#e6e8ea" />
     </>
   );
 }

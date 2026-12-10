@@ -34,6 +34,8 @@ PAL = {
     # De Hooch's courtyard house: a buff, yellowish brick.
     'yellow': dict(brick=(178, 146, 100), mortar=(196, 184, 160)),
     'plaster': dict(brick=(196, 170, 118), mortar=(196, 170, 118)),
+    # Limewash over brick: the white of the gang and yard walls in Vermeer's street.
+    'lime': dict(brick=(226, 220, 204), mortar=(226, 220, 204)),
 }
 LIME = np.array((226, 220, 204), np.float32)
 
@@ -147,7 +149,7 @@ def paint(tag, tris):
     mcol = np.array(pal['mortar'], np.float32)
 
     plaster_col = np.array(pal['brick'], np.float32)
-    if tone == 'plaster':
+    if tone in ('plaster', 'lime'):
         bcol = np.array(PAL['warm']['brick'], np.float32)
         mcol = np.array(PAL['warm']['mortar'], np.float32)
     if True:
@@ -221,8 +223,8 @@ def paint(tag, tris):
             out = np.where(inside[..., None] & ~mortar[..., None], out * newer, out)
             out = np.where(inside[..., None] & mortar[..., None], out * 1.08, out)
 
-    if tone == 'plaster':
-        # Ochre plaster over the brick: broad uneven washes, trowel marks, a few places fallen away showing the brick.
+    if tone in ('plaster', 'lime'):
+        # Ochre plaster (or limewash) over the brick: broad uneven washes, trowel marks, a few places fallen away showing the brick.
         n1 = noise(H, W, 1.0 * ppm, rng, 3)
         n2 = noise(H, W, 0.2 * ppm, rng, 2)
         trowel = noise(H, max(2, W // 6), 0.08 * ppm, rng)
@@ -231,14 +233,24 @@ def paint(tag, tris):
         pc = plaster_col * (1 + 0.12 * n1[..., None] + 0.05 * n2[..., None] + 0.035 * trowel[..., None] + 0.03 * grain[..., None])
         pc[..., 2] *= 1 - 0.06 * n1
         fallen = np.zeros((H, W), bool)
-        for _ in range(int(rng.integers(0, 3))):
-            cu, cv = rng.uniform(u0 + 0.3, u1 - 0.3), rng.uniform(base + 0.2, base + 1.2)
+        for _ in range(int(rng.integers(0, 3) if tone == 'plaster' else rng.integers(2, 5))):
+            cu, cv = rng.uniform(u0 + 0.3, u1 - 0.3), rng.uniform(base + 0.2, base + (1.2 if tone == 'plaster' else 2.2))
             ru, rv = rng.uniform(0.08, 0.22), rng.uniform(0.05, 0.14)
             fallen |= (((U - cu) / ru) ** 2 + ((V - cv) / rv) ** 2 + 0.9 * noise(H, W, 0.04 * ppm, rng, 2)) < 0.8
         rim = (blur(fallen.astype(np.float32), 3) > 0.02) & ~fallen
         pc = np.where(rim[..., None], pc * 0.93, pc)
-        out = np.where(fallen[..., None], out * 0.92, pc)
+        # Limewash flakes to a grey-ochre undercoat, not to red brick (red patches on white read as wounds).
+        under = pc * np.array([0.84, 0.81, 0.74], np.float32) if tone == 'lime' else out * 0.92
+        out = np.where(fallen[..., None], under, pc)
         height = np.where(fallen, height * 0.6, 0.75 + 0.1 * n2)
+        # Rising damp at the foot (a ragged greyed band) and rain run down from the top, so the wall is never one flat wash.
+        edge = 0.45 + 0.25 * noise(H, W, 0.5 * ppm, rng, 2) + 0.06 * noise(H, W, 0.06 * ppm, rng)
+        damp = np.clip(1 - h / np.maximum(edge, 0.05), 0, 1) ** 1.5
+        out *= (1 - 0.2 * damp)[..., None]
+        out[..., 2] *= 1 - 0.05 * damp
+        cols = np.clip(noise(4, W, 0.06 * ppm, rng)[0], 0, 1)
+        run = np.clip(1 - (v1 - V) / 1.4, 0, 1) * cols[None, :]
+        out *= (1 - 0.1 * run)[..., None]
 
     # Large slow variation in tone across the wall.
     big = noise(H, W, 2.5 * ppm, rng, 2)
@@ -246,7 +258,7 @@ def paint(tag, tris):
     out[..., 2] *= 1 - 0.05 * noise(H, W, 1.8 * ppm, rng)
 
     # Old limewash ghosts higher up: thin, flaking, mostly in joints.
-    if tone in ('red', 'dark', 'cool', 'warm'):
+    if tone in ('red', 'dark', 'cool', 'warm') and v1 - base > 2.5:
         for _ in range(int(rng.integers(0, 3))):
             cu = rng.uniform(u0, u1)
             cv = rng.uniform(base + 1.5, v1 - 0.8)
