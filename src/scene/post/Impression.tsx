@@ -12,8 +12,7 @@ import { useMuseum } from '../../state/store';
  *  - Brushwork: each pixel is smeared along a short stroke whose direction
  *    drifts slowly across the screen, so leaves and water break into dabs.
  *    Strokes grow longer with distance; near things stay legible.
- *  - Soft focus: past a few metres the image melts into a wider blur, the
- *    way Monet lets the far bank dissolve.
+ *    Kept short on purpose: a wider blur read as short sight, not as paint.
  *  - Air: distance draws colour toward a warm pearl haze (aerial perspective).
  *  - Colour: shadows turn blue-violet, lights warm, mid-tones a little richer;
  *    each dab is nudged in hue so flat areas read as broken colour.
@@ -60,7 +59,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   // Dabs: cells along which a stroke starts and ends, each with its own length and tint.
   vec2 cellId = floor(px / (6.0 * uScale) + n * 1.7);
   float cr = hash12(cellId);
-  float len = (2.5 + 4.5 * far + 2.0 * cr) * uScale;
+  float len = (1.5 + 1.5 * far + 1.0 * cr) * uScale;
 
   vec3 stroke = vec3(0.0);
   for (int i = 0; i < 7; i++) {
@@ -69,21 +68,13 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   }
   stroke /= 7.0;
 
-  // Soft focus: a ring of taps, wider with distance, across the stroke.
-  float r = (1.5 + 6.0 * far) * uScale;
-  vec3 soft = stroke * 2.0;
-  for (int i = 0; i < 6; i++) {
-    float a = float(i) * 1.0472 + cr * 3.0;
-    soft += tap(uv + vec2(cos(a), sin(a)) * r * texelSize);
-  }
-  soft /= 8.0;
-
-  vec3 paintC = mix(stroke, soft, 0.2 + 0.5 * far);
+  // No blur beyond the stroke itself: edges stay where they are, the paint only breaks up what lies between them.
+  vec3 paintC = stroke;
   paintC = paintC / max(vec3(1.0) - paintC, vec3(0.02));
-  vec3 col = mix(inputColor.rgb, paintC, b);
+  vec3 col = mix(inputColor.rgb, paintC, 0.8 * b);
 
   // Air: the far shore drawn into a luminous haze (not the sky, which is already its own colour).
-  if (!sky) col = mix(col, uHaze, 0.3 * far * far * s);
+  if (!sky) col = mix(col, uHaze, 0.16 * far * far * s);
 
   // Colour, a little even up close so the whole reads as one canvas: blue-violet shadows, warm lights, high key, fuller colour.
   float g = s * (0.35 + 0.65 * reach);
