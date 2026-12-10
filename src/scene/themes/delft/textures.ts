@@ -861,13 +861,13 @@ export function ivyMass(): THREE.CanvasTexture {
       leaf(x, y, 8 + random() * 6, `hsl(${140 + random() * 16}, ${22 + random() * 10}%, ${24 + random() * 8}%)`);
     }
     // A few light dabs on the lit side.
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < 160; i++) {
       const x = random() * 512;
       const y = random() * 512;
       if (!inMass(x, y) || depth(x, y) > 0.75) continue;
       const lit = (512 - x) / 512 * 0.6 + (512 - y) / 512 * 0.4;
       if (random() > lit * lit * 0.8) continue;
-      leaf(x, y, 5 + random() * 4, `hsl(${95 + random() * 25}, ${22 + random() * 12}%, ${40 + random() * 12}%)`);
+      leaf(x, y, 6 + random() * 4, `hsl(${120 + random() * 20}, ${18 + random() * 8}%, ${29 + random() * 6}%)`);
     }
     ctx.globalAlpha = 1;
   });

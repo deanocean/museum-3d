@@ -239,7 +239,9 @@ def paint(tag, tris):
             fallen |= (((U - cu) / ru) ** 2 + ((V - cv) / rv) ** 2 + 0.9 * noise(H, W, 0.04 * ppm, rng, 2)) < 0.8
         rim = (blur(fallen.astype(np.float32), 3) > 0.02) & ~fallen
         pc = np.where(rim[..., None], pc * 0.93, pc)
-        out = np.where(fallen[..., None], out * 0.92, pc)
+        # Limewash flakes to a grey-ochre undercoat, not to red brick (red patches on white read as wounds).
+        under = pc * np.array([0.84, 0.81, 0.74], np.float32) if tone == 'lime' else out * 0.92
+        out = np.where(fallen[..., None], under, pc)
         height = np.where(fallen, height * 0.6, 0.75 + 0.1 * n2)
         # Rising damp at the foot (a ragged greyed band) and rain run down from the top, so the wall is never one flat wash.
         edge = 0.45 + 0.25 * noise(H, W, 0.5 * ppm, rng, 2) + 0.06 * noise(H, W, 0.06 * ppm, rng)
