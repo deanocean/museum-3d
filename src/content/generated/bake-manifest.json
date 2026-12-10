@@ -21,8 +21,8 @@
     "figurative-street": {
       "gltf": "bake/figurative-street.gltf.json",
       "lightMap": "bake/figurative-street.lightmap.png",
-      "scale": 9.47386534598172,
-      "input": "4d2806e29c10f0d7"
+      "scale": 9.52295273119406,
+      "input": "947dcab22753c5e5"
     }
   }
 }
