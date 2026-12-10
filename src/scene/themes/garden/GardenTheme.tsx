@@ -145,18 +145,19 @@ function Built({ assets }: { assets: GardenAssets }) {
       m.matrix.copy(mesh.matrixWorld);
       m.matrixAutoUpdate = false;
       if (role === 'planks' || role === 'paint' || role === 'ground') {
+        const weathered = mesh.userData.tone === 'weathered';
         m.material = new THREE.MeshBasicMaterial({
           map: role === 'ground' ? ground : role === 'paint' ? null : planks,
           vertexColors: role === 'ground',
-          // The noon boards are older, silvered by the sun.
           color:
             role === 'paint'
               ? new THREE.Color('#8a9e7c')
               : role === 'ground'
                 ? new THREE.Color().setRGB(1.45, 1.42, 1.3)
-                : mesh.userData.tone === 'weathered' ? new THREE.Color().setRGB(0.58, 0.56, 0.53) : new THREE.Color().setRGB(0.82, 0.8, 0.74),
+                : weathered ? new THREE.Color().setRGB(0.66, 0.64, 0.66) : new THREE.Color().setRGB(0.82, 0.8, 0.74),
           lightMap,
-          lightMapIntensity: gain,
+          // Under the noon sun the bake runs hot: these boards are held below white, grey wood rather than blond.
+          lightMapIntensity: weathered ? gain * 0.55 : gain,
         });
         if (role === 'ground') calmGround(m.material as THREE.MeshBasicMaterial);
         baked.push(m);

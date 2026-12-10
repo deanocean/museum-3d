@@ -20,7 +20,7 @@ const shader = {
     deep: { value: DAY.deep },
     uTint: { value: DAY.tint },
     uNoon: { value: 0 },
-    uSky: { value: new THREE.Color('#8fa6d6') },
+    uSky: { value: new THREE.Color('#6574ac') },
     tDiffuse: { value: null as THREE.Texture | null },
     textureMatrix: { value: new THREE.Matrix4() },
     tRipples: { value: null as THREE.Texture | null },
@@ -64,14 +64,19 @@ const shader = {
       float grazing = 1.0 - clamp(view.y, 0.0, 1.0);
       vec4 uv = vUv;
       // At noon a breath of wind breaks up what the water mirrors: softer, more colour than shape.
-      uv.xy += n * 0.012 * uv.w * (0.3 + grazing) * (1.0 + 1.6 * uNoon);
+      uv.xy += n * 0.012 * uv.w * (0.3 + grazing) * (1.0 + 0.5 * uNoon);
       vec3 refl = texture2DProj(tDiffuse, uv).rgb;
       // Schlick, with water's 0.02 at normal incidence, softened: a pond is never a perfect mirror.
       float f = 0.58 + 0.38 * pow(grazing, 2.0);
       // The pond's own colour runs through the mirror (green-brown at morning, blue at noon): never a perfect silver.
       vec3 col = mix(deep * (0.9 + 0.2 * r1), refl * uTint, f);
       // Noon: the sky's blue and lilac lie over everything the pond holds, as in the 1906 Water Lilies.
-      col = mix(col, uSky * (0.85 + 0.3 * r2), uNoon * 0.32);
+      // Deep violet-blue in the middle distance, paler toward the horizon, with slow lilac and green drifts through it.
+      float drift = texture2D(tRipples, vWorld.xz * 0.011 + vec2(uTime * 0.002, 0.0)).r;
+      vec3 sky = uSky * mix(vec3(1.0), vec3(1.12, 0.95, 1.08), smoothstep(0.45, 0.75, drift));
+      sky = mix(sky, vec3(0.42, 0.55, 0.5), 0.25 * smoothstep(0.55, 0.3, drift));
+      sky = mix(sky, vec3(0.72, 0.76, 0.88), smoothstep(0.75, 0.97, grazing));
+      col = mix(col, sky, uNoon * 0.42);
       // Sun glitter where the breeze tilts the water toward it.
       vec2 q = vWorld.xz * 2.7;
       float g1 = texture2D(tRipples, q + vec2(uTime * 0.05, -uTime * 0.03)).r + texture2D(tRipples, q.yx * 1.31 - vec2(uTime * 0.04, 0.0)).r - 1.0;
