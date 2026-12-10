@@ -45,6 +45,8 @@ export interface PlacedPainting {
   normal: Vec2;
   widthM: number;
   heightM: number;
+  /** Set for a canvas on an easel: how far its top leans back (radians). */
+  easelTilt?: number;
 }
 
 export interface Passage {
@@ -164,6 +166,23 @@ function placePaintings(room: PlacedRoom): PlacedPainting[] {
     const centerHeight =
       spot.centerHeight ??
       Math.max(EYE_LEVEL, heightM / 2 + MIN_BOTTOM_CLEARANCE);
+    if (spot.easel) {
+      const { at, yaw, tilt } = spot.easel;
+      const [x, z] = toWorld(at, room.placement);
+      const ahead = toWorld([at[0] + Math.sin(yaw), at[1] + Math.cos(yaw)], room.placement);
+      return {
+        painting,
+        roomId: room.def.id,
+        frame: spot.frame ?? room.def.frame,
+        featured: spot.featured ?? false,
+        position: [x, centerHeight, z] as [number, number, number],
+        rotationY: yaw + room.placement.rotation,
+        normal: [ahead[0] - x, ahead[1] - z] as Vec2,
+        widthM,
+        heightM,
+        easelTilt: tilt,
+      };
+    }
     checkFits(
       room,
       spot.paintingId,

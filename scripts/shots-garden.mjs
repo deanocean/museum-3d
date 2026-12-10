@@ -19,8 +19,9 @@ const VIEWS = [
   ['02-bridge-profile', 0, -5.5, -0.8, 0.0],
   ['03-on-bridge', 4.2, -9.1, -Math.PI / 2, 0.0],
   ['04-bridge-top-back', 6.8, -9.1, Math.PI / 2 + 0.25, -0.05],
-  ['05-painting', 13.3, -9.0, 0.55, 0.05],
-  ['06-painting-and-bridge', 14.6, -8.0, 0.95, 0.03],
+  ['05-easel-view', 14.0, -10.0, 1.42, -0.06],
+  ['05b-easel-side', 13.6, -11.6, 2.39, -0.12],
+  ['06-easel-and-bridge', 15.6, -9.6, 1.5, -0.02],
   ['07-island-back', 15.5, -8.5, Math.PI / 2 - 0.2, 0.0],
 ];
 

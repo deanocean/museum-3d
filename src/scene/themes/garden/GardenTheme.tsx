@@ -63,21 +63,30 @@ function Built({ assets }: { assets: GardenAssets }) {
   const { scene, lightMap, meta, willowLeaves, rosesMap } = assets;
   const parts = useMemo(() => {
     const baked: THREE.Mesh[] = [];
-    const live: THREE.Mesh[] = [];
+    const liveMeshes: THREE.Mesh[] = [];
     const asset = new Map<string, THREE.Mesh>();
     const gain = meta.lightmap.range * Math.PI * BAKE_GAIN;
     const planks = tilingMap('oak_veneer_01');
     const ground = tilingMap('leafy_grass');
     const iron = new THREE.MeshStandardMaterial({ color: '#3f6b45', roughness: 0.55, metalness: 0.3 });
-    const bark = new THREE.MeshStandardMaterial({ color: '#2b241d', roughness: 0.95 });
+    // Willow bark (Poly Haven), wrapped twice round each trunk, its furrows running up it.
+    const barkMap = new THREE.TextureLoader().load('textures/bark_willow/diff.jpg');
+    barkMap.wrapS = barkMap.wrapT = THREE.RepeatWrapping;
+    barkMap.colorSpace = THREE.SRGBColorSpace;
+    barkMap.repeat.set(2, 1);
+    const bark = new THREE.MeshStandardMaterial({ map: barkMap, color: '#8a8070', roughness: 0.95 });
     const willow = swaying(
-      new THREE.MeshStandardMaterial({ map: willowLeaves, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.75, color: '#c4cba8' }),
+      new THREE.MeshStandardMaterial({ map: willowLeaves, alphaTest: 0.45, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.75, color: '#c4cba8' }),
       'willow',
     );
-    const roses = new THREE.MeshStandardMaterial({ map: rosesMap, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8 });
+    const roses = new THREE.MeshStandardMaterial({ map: rosesMap, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.8 });
     const shoreMap = tilingMap('leafy_grass');
     const shore = new THREE.MeshStandardMaterial({ map: shoreMap, vertexColors: true, roughness: 0.95, color: new THREE.Color().setRGB(2.2, 2.2, 2.2) });
     calmGround(shore);
+    // The painter's things: an old walnut easel and a palette of wet colours.
+    const easelWood = new THREE.MeshStandardMaterial({ map: planks, color: new THREE.Color('#5c4a3a'), roughness: 0.75 });
+    const palette = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 });
+    const live = { willow, iron, roses, shore, easel: easelWood, palette } as Record<string, THREE.Material>;
     scene.updateMatrixWorld(true);
     scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -95,18 +104,18 @@ function Built({ assets }: { assets: GardenAssets }) {
         m.material = new THREE.MeshBasicMaterial({
           map: role === 'ground' ? ground : role === 'paint' ? null : planks,
           vertexColors: role === 'ground',
-          color: role === 'paint' ? new THREE.Color('#6f8c5e').multiplyScalar(1.15) : role === 'ground' ? new THREE.Color().setRGB(1.6, 1.6, 1.6) : new THREE.Color().setRGB(0.82, 0.8, 0.74),
+          color: role === 'paint' ? new THREE.Color('#72805e') : role === 'ground' ? new THREE.Color().setRGB(1.6, 1.6, 1.6) : new THREE.Color().setRGB(0.82, 0.8, 0.74),
           lightMap,
           lightMapIntensity: gain,
         });
         if (role === 'ground') calmGround(m.material as THREE.MeshBasicMaterial);
         baked.push(m);
       } else {
-        m.material = role === 'willow' ? willow : role === 'iron' ? iron : role === 'roses' ? roses : role === 'shore' ? shore : bark;
-        live.push(m);
+        m.material = live[role] ?? bark;
+        liveMeshes.push(m);
       }
     });
-    return { baked, live, asset, willow, bark };
+    return { baked, live: liveMeshes, asset, willow, bark };
   }, [scene, lightMap, meta, willowLeaves, rosesMap]);
 
   // Far willows round the pond: copies of the third willow.
@@ -217,7 +226,7 @@ function Lilies({ assets, pads }: { assets: GardenAssets; pads: Map<string, THRE
     }
     const bamboo = pads.get('bamboo');
     if (bamboo && meta.bamboo) {
-      const mat = swaying(new THREE.MeshStandardMaterial({ map: assets.bambooMap, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8, color: '#e8ecd8' }), 'reeds');
+      const mat = swaying(new THREE.MeshStandardMaterial({ map: assets.bambooMap, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.8, color: '#e8ecd8' }), 'reeds');
       g.add(instanced(bamboo.geometry, mat, meta.bamboo.map(([x, y, z, yaw, s]) => at(x, y, z, yaw, s))));
     }
     return g;

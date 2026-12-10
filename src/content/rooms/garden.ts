@@ -31,7 +31,7 @@ export const GARDEN = {
   landing: { x0: -2.2, x1: 2.2, z0: -3, z1: 0 },
   walk: { x0: -0.9, x1: 0.9, z0: -7.9, z1: -3 },
   /** The Japanese bridge: spans x0 → x1 between zN and zS; its deck rises to `rise` at mid-span. */
-  bridge: { x0: 2.6, x1: 10.4, zN: -10.0, zS: -8.2, rise: 0.85 },
+  bridge: { x0: 2.6, x1: 10.4, zN: -10.0, zS: -8.2, rise: 0.55 },
   /** Banks of earth and grass (outlines, local), above the water; the walkable lawns lie inside them. */
   banks: {
     west: [
@@ -61,6 +61,13 @@ export const GARDEN = {
   /** The pond as a whole: an ellipse (centre, radii) whose shore rises in a ring of banks, willows and bamboo, closing the garden in. */
   pond: { cx: 5, cz: -8, rx: 19, rz: 15 },
   /** Weeping willows: trunk foot (local x, z), height of the crown, its radius, lean toward the water (radians, yaw). */
+  /**
+   * Where Monet might have set up: an easel on the island, just right of the
+   * line from a visitor standing at `view` to the bridge, so canvas and bridge
+   * are seen together. The canvas faces back toward `view`; `centre` is its
+   * centre's height, `tilt` how far its top leans back.
+   */
+  easel: { at: [12.6, -10.53] as Vec2, view: [14.0, -10.0] as Vec2, yaw: 1.209, tilt: 0.1, centre: 1.3, canvas: [0.737, 0.927] as Vec2 },
   willows: [
     { at: [-3.6, -11.2] as Vec2, height: 7.2, radius: 4.2, lean: 0.12, toward: -0.4 },
     { at: [-6.4, -14.6] as Vec2, height: 6.2, radius: 3.2, lean: 0.1, toward: 1.2 },
@@ -88,7 +95,7 @@ export const GARDEN_OUTLINE: readonly Vec2[] = [
   [0.6, -11.1],
   [B.x0, B.zN],
   [B.x1, B.zN],
-  // Island, its north-west edge (wall 10) holds the painting, facing back toward the bridge.
+  // Island: the painter's easel stands on it (GARDEN.easel), looking back at the bridge.
   [10.9, -11.7],
   [12.9, -13.1],
   [15.4, -12.8],
@@ -133,7 +140,16 @@ export const garden: RoomDef = {
   doorways: [{ wall: GARDEN_OUTLINE.length - 1, offset: 0, width: 2.6, height: 3.8 }],
   intro:
     '印象派畫家把畫架搬到戶外，想畫的不是東西本身，而是落在東西上的光。門外是莫內在吉維尼親手造的睡蓮池，沿著棧道走，光會從清晨一路走到黃昏。',
-  paintings: [{ paintingId: 'bridge-water-lilies', wall: 10, offset: 0.1, scale: 2.0, centerHeight: 1.75, featured: true }],
+  // At its true size, on the painter's easel (wall 10 is only a stand-in the easel overrides).
+  paintings: [
+    {
+      paintingId: 'bridge-water-lilies',
+      wall: 10,
+      offset: 0,
+      centerHeight: GARDEN.easel.centre,
+      easel: { at: GARDEN.easel.at, yaw: GARDEN.easel.yaw, tilt: GARDEN.easel.tilt },
+    },
+  ],
   levels: BRIDGE_LEVELS,
   frame: 'antiqueGilt',
 };

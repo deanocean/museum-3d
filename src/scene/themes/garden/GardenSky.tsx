@@ -15,7 +15,8 @@ export const MORNING = {
   skyFill: '#c9d8e6',
   groundFill: '#4c5a36',
   fill: 1.1,
-  veil: { base: '#e9e0cc', mist: '#b9c4b0', stars: false } satisfies VeilLook,
+  // Morning mist with the garden's green already in it, so the way in is not a blank white wall.
+  veil: { base: '#b7bfa4', mist: '#4f6446', stars: false } satisfies VeilLook,
 };
 
 const vertex = /* glsl */ `

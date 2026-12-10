@@ -87,6 +87,13 @@ export interface PaintingPlacement {
   frame?: FrameStyle;
   /** Featured works get a brighter, tighter spotlight. */
   featured?: boolean;
+  /**
+   * Stands free on an easel instead of hanging (wall and offset are then
+   * ignored): canvas centre at room-local `at`, `centerHeight` above the
+   * floor, its face turned by `yaw` (as a wall's facingAngle), the top
+   * leaning back by `tilt` radians. Drawn unframed, as a painter's canvas.
+   */
+  easel?: { at: Vec2; yaw: number; tilt: number };
 }
 
 export type ThemeId = 'lobby' | 'night' | 'figurative' | 'sublime' | 'garden';

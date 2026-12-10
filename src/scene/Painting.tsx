@@ -1,15 +1,15 @@
-import { useEffect, useMemo } from 'react';
-import * as THREE from 'three';
-import type { FrameStyle } from '../content/types';
-import { textTexture, wrapText } from '../lib/proceduralTextures';
-import { scannedMaterial } from '../lib/scannedMaterial';
-import { useMuseum } from '../state/store';
-import type { PlacedPainting } from '../world/world';
-import { spotFor } from './PaintingLights';
-import { sweepFrame } from './frameProfiles';
-import { reliefFor } from './paintingRelief';
-import { usePaintingTexture } from './paintingTexture';
-import type { ThemeEntry } from './themes';
+import { useEffect, useMemo } from "react";
+import * as THREE from "three";
+import type { FrameStyle } from "../content/types";
+import { textTexture, wrapText } from "../lib/proceduralTextures";
+import { scannedMaterial } from "../lib/scannedMaterial";
+import { useMuseum } from "../state/store";
+import type { PlacedPainting } from "../world/world";
+import { spotFor } from "./PaintingLights";
+import { sweepFrame } from "./frameProfiles";
+import { reliefFor } from "./paintingRelief";
+import { usePaintingTexture } from "./paintingTexture";
+import type { ThemeEntry } from "./themes";
 
 interface FrameSpec {
   /** Moulding width seen from the front, metres. */
@@ -22,7 +22,7 @@ interface FrameSpec {
 
 const gold = () =>
   new THREE.MeshStandardMaterial({
-    color: '#c4a062',
+    color: "#c4a062",
     metalness: 1,
     roughness: 0.32,
     envMapIntensity: 1,
@@ -34,7 +34,13 @@ const FRAMES: Record<FrameStyle, FrameSpec> = {
   antiqueGilt: {
     width: 0.075,
     depth: 0.055,
-    material: () => new THREE.MeshStandardMaterial({ color: '#8a6a3a', metalness: 0.75, roughness: 0.55, envMapIntensity: 0.7 }),
+    material: () =>
+      new THREE.MeshStandardMaterial({
+        color: "#8a6a3a",
+        metalness: 0.75,
+        roughness: 0.55,
+        envMapIntensity: 0.7,
+      }),
   },
   darkWood: {
     width: 0.075,
@@ -42,7 +48,7 @@ const FRAMES: Record<FrameStyle, FrameSpec> = {
     liner: 0.014,
     material: () =>
       new THREE.MeshStandardMaterial({
-        color: '#2b1c12',
+        color: "#2b1c12",
         metalness: 0,
         roughness: 0.42,
       }),
@@ -52,7 +58,7 @@ const FRAMES: Record<FrameStyle, FrameSpec> = {
     depth: 0.05,
     material: () =>
       new THREE.MeshStandardMaterial({
-        color: '#0d0d0f',
+        color: "#0d0d0f",
         metalness: 0.1,
         roughness: 0.18,
       }),
@@ -71,7 +77,7 @@ interface PaintingProps {
 const LABEL = { w: 0.2, h: 0.1, centreY: 1.35, gap: 0.25 };
 
 /** Paintings, frames and labels stay lit live; in a bake they only cast shadow and bounce light. */
-const OCCLUDER = { bake: 'occluder' } as const;
+const OCCLUDER = { bake: "occluder" } as const;
 
 /**
  * One painting on a wall: canvas at true size, a moulded frame, an optional
@@ -83,21 +89,43 @@ export function Painting({ placed, theme }: PaintingProps) {
   const focused = useMuseum((s) => s.focusedPaintingId === painting.id);
   const texture = usePaintingTexture(painting, focused);
   const quality = useMuseum((s) => s.quality);
-  const image = texture.image as (CanvasImageSource & { width: number; height: number }) | undefined;
+  const image = texture.image as
+    | (CanvasImageSource & { width: number; height: number })
+    | undefined;
   // From the decoded photograph only (not the placeholder), once per work.
-  const isPhoto = typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap;
-  const relief = useMemo(() => (quality === 'high' && isPhoto ? reliefFor(painting.id, image!) : null), [quality, isPhoto, painting.id, image]);
+  const isPhoto =
+    typeof ImageBitmap !== "undefined" && image instanceof ImageBitmap;
+  const relief = useMemo(
+    () =>
+      quality === "high" && isPhoto ? reliefFor(painting.id, image!) : null,
+    [quality, isPhoto, painting.id, image],
+  );
   const reliefStrength = 0.35 * (painting.impasto ?? 0.25);
   const spec = FRAMES[frame];
   const liner = spec.liner ?? 0;
   const band = liner + spec.width;
 
-  const frameGeometry = useMemo(() => sweepFrame(frame, w, h, band, spec.depth, liner + 0.002), [frame, w, h, band, spec, liner]);
-  const linerGeometry = useMemo(() => (liner ? buildFrameGeometry(w, h, liner + 0.002, CANVAS_OFFSET + 0.008, 0.002) : null), [w, h, liner]);
+  const frameGeometry = useMemo(
+    () => sweepFrame(frame, w, h, band, spec.depth, liner + 0.002),
+    [frame, w, h, band, spec, liner],
+  );
+  const linerGeometry = useMemo(
+    () =>
+      liner
+        ? buildFrameGeometry(w, h, liner + 0.002, CANVAS_OFFSET + 0.008, 0.002)
+        : null,
+    [w, h, liner],
+  );
   const frameMaterial = useMemo(() => spec.material(), [spec]);
   const linerMaterial = useMemo(() => gold(), []);
-  const label = useMemo(() => buildLabelTexture(placed, theme.label), [placed, theme.label]);
-  const fixture = useMemo(() => (theme.spot.fixture ? spotFor(placed).position : null), [placed, theme.spot.fixture]);
+  const label = useMemo(
+    () => buildLabelTexture(placed, theme.label),
+    [placed, theme.label],
+  );
+  const fixture = useMemo(
+    () => (theme.spot.fixture ? spotFor(placed).position : null),
+    [placed, theme.spot.fixture],
+  );
   useEffect(
     () => () => {
       frameGeometry.dispose();
@@ -111,59 +139,118 @@ export function Painting({ placed, theme }: PaintingProps) {
 
   const labelX = w / 2 + band + LABEL.gap + LABEL.w / 2;
   const labelY = LABEL.centreY - placed.position[1];
-  const bay = theme.backing ? { w: w + band * 2 + 0.9, h: h + band * 2 + 0.9 } : null;
+  const bay = theme.backing
+    ? { w: w + band * 2 + 0.9, h: h + band * 2 + 0.9 }
+    : null;
   // Velvet-covered bay behind the work: scanned nap and sheen in the theme's colour.
   const bayMaterial = useMemo(
-    () => (theme.backing ? scannedMaterial('velour_velvet', { uvTile: 1.2, color: theme.backing, useColorMap: false, roughness: 1 }) : null),
+    () =>
+      theme.backing
+        ? scannedMaterial("velour_velvet", {
+            uvTile: 1.2,
+            color: theme.backing,
+            useColorMap: false,
+            roughness: 1,
+          })
+        : null,
     [theme.backing],
   );
   useEffect(() => () => bayMaterial?.dispose(), [bayMaterial]);
 
+  // On an easel: a bare canvas leaning back, its painted face where the
+  // position says, with nothing hung on a wall around it.
+  const easel = placed.easelTilt !== undefined;
   return (
     <>
       <group position={placed.position} rotation-y={placed.rotationY}>
-        {bay && (
-          <mesh position-z={0.004} material={bayMaterial!} receiveShadow>
-            <planeGeometry args={[bay.w, bay.h]} />
+        <group
+          rotation-x={easel ? -placed.easelTilt! : 0}
+          position-z={easel ? -CANVAS_OFFSET : 0}
+        >
+          {bay && (
+            <mesh position-z={0.004} material={bayMaterial!} receiveShadow>
+              <planeGeometry args={[bay.w, bay.h]} />
+            </mesh>
+          )}
+          <mesh
+            position-z={CANVAS_OFFSET}
+            userData={{ paintingId: painting.id, bake: "occluder" }}
+          >
+            <planeGeometry args={[w, h]} />
+            {/* Varnished canvas: a thin clear coat over the paint, with relief from the strokes on high quality. */}
+            <meshPhysicalMaterial
+              key={relief ? relief.uuid : "flat"}
+              map={texture}
+              roughness={0.62}
+              metalness={0}
+              normalMap={relief}
+              normalScale={[reliefStrength, reliefStrength]}
+              clearcoat={0.35}
+              clearcoatRoughness={0.38}
+              fog={theme.canvasFog !== false}
+              userData={{ envScale: 0.35 }}
+            />
           </mesh>
-        )}
-        <mesh position-z={CANVAS_OFFSET} userData={{ paintingId: painting.id, bake: 'occluder' }}>
-          <planeGeometry args={[w, h]} />
-          {/* Varnished canvas: a thin clear coat over the paint, with relief from the strokes on high quality. */}
-          <meshPhysicalMaterial
-            key={relief ? relief.uuid : 'flat'}
-            map={texture}
-            roughness={0.62}
-            metalness={0}
-            normalMap={relief}
-            normalScale={[reliefStrength, reliefStrength]}
-            clearcoat={0.35}
-            clearcoatRoughness={0.38}
-            fog={theme.canvasFog !== false}
-            userData={{ envScale: 0.35 }}
-          />
-        </mesh>
-        {/* Stretcher depth: dark sides so the canvas reads as an object, not a decal. */}
-        <mesh position-z={(CANVAS_OFFSET - 0.004) / 2} userData={OCCLUDER}>
-          <boxGeometry args={[w, h, CANVAS_OFFSET - 0.004]} />
-          {[0, 1, 2, 3, 4].map((i) => (
-            <meshStandardMaterial key={i} attach={`material-${i}`} color="#1a1410" roughness={0.9} />
-          ))}
-          {/* The back, seen where a work floats free: raw linen, as on any canvas. */}
-          <meshStandardMaterial attach="material-5" color="#a89a7c" roughness={1} />
-        </mesh>
-        <mesh geometry={frameGeometry} material={frameMaterial} castShadow receiveShadow userData={OCCLUDER} />
-        {linerGeometry && <mesh geometry={linerGeometry} material={linerMaterial} userData={OCCLUDER} />}
-        {/* Hidden while the work is in close view, where the info card takes its place. */}
-        <mesh position={[labelX, labelY, 0.008]} visible={!focused && theme.labels !== false} userData={OCCLUDER}>
-          <boxGeometry args={[LABEL.w, LABEL.h, 0.006]} />
-          <meshStandardMaterial map={label} roughness={theme.label === 'dark' ? 0.3 : 0.85} />
-        </mesh>
+          {/* Stretcher depth: dark sides so the canvas reads as an object, not a decal. */}
+          <mesh position-z={(CANVAS_OFFSET - 0.004) / 2} userData={OCCLUDER}>
+            <boxGeometry args={[w, h, CANVAS_OFFSET - 0.004]} />
+            {[0, 1, 2, 3, 4].map((i) => (
+              // A painter's canvas shows its tacked linen edges; a hung one, dark sides.
+              <meshStandardMaterial
+                key={i}
+                attach={`material-${i}`}
+                color={easel ? "#9c8d70" : "#1a1410"}
+                roughness={0.9}
+              />
+            ))}
+            {/* The back, seen where a work floats free: raw linen, as on any canvas. */}
+            <meshStandardMaterial
+              attach="material-5"
+              color="#a89a7c"
+              roughness={1}
+            />
+          </mesh>
+          {!easel && (
+            <mesh
+              geometry={frameGeometry}
+              material={frameMaterial}
+              castShadow
+              receiveShadow
+              userData={OCCLUDER}
+            />
+          )}
+          {!easel && linerGeometry && (
+            <mesh
+              geometry={linerGeometry}
+              material={linerMaterial}
+              userData={OCCLUDER}
+            />
+          )}
+          {/* Hidden while the work is in close view, where the info card takes its place. */}
+          <mesh
+            position={[labelX, labelY, 0.008]}
+            visible={!easel && !focused && theme.labels !== false}
+            userData={OCCLUDER}
+          >
+            <boxGeometry args={[LABEL.w, LABEL.h, 0.006]} />
+            <meshStandardMaterial
+              map={label}
+              roughness={theme.label === "dark" ? 0.3 : 0.85}
+            />
+          </mesh>
+        </group>
       </group>
       {fixture && (
-        <mesh position={[fixture.x, fixture.y + 0.08, fixture.z]} userData={OCCLUDER}>
+        <mesh
+          position={[fixture.x, fixture.y + 0.08, fixture.z]}
+          userData={OCCLUDER}
+        >
           <cylinderGeometry args={[0.045, 0.06, 0.16, 20]} />
-          <meshStandardMaterial color="#0c0c0c" roughness={0.4} metalness={0.6} />
+          <meshStandardMaterial
+            color="#0c0c0c"
+            roughness={0.4}
+            metalness={0.6}
+          />
         </mesh>
       )}
     </>
@@ -174,7 +261,13 @@ export function Painting({ placed, theme }: PaintingProps) {
  * A picture-frame ring with a stepped, bevelled profile, built as an extruded
  * rectangle with a rectangular hole. Its back sits on the wall (z = 0).
  */
-function buildFrameGeometry(w: number, h: number, band: number, depth: number, gap = 0.002): THREE.BufferGeometry {
+function buildFrameGeometry(
+  w: number,
+  h: number,
+  band: number,
+  depth: number,
+  gap = 0.002,
+): THREE.BufferGeometry {
   const ox = w / 2 + band;
   const oy = h / 2 + band;
   const ix = w / 2 + gap;
@@ -205,18 +298,24 @@ function buildFrameGeometry(w: number, h: number, band: number, depth: number, g
   return geo;
 }
 
-function buildLabelTexture(placed: PlacedPainting, style: 'light' | 'dark'): THREE.Texture {
+function buildLabelTexture(
+  placed: PlacedPainting,
+  style: "light" | "dark",
+): THREE.Texture {
   const { painting } = placed;
   return textTexture(1024, 512, (ctx, W, H) => {
-    const ink = style === 'dark' ? '#d8d0bc' : '#1d1a16';
-    const soft = style === 'dark' ? '#9a927f' : '#5a534a';
-    ctx.fillStyle = style === 'dark' ? '#121a33' : '#f3efe6';
+    const ink = style === "dark" ? "#d8d0bc" : "#1d1a16";
+    const soft = style === "dark" ? "#9a927f" : "#5a534a";
+    ctx.fillStyle = style === "dark" ? "#121a33" : "#f3efe6";
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = ink;
-    ctx.textBaseline = 'top';
+    ctx.textBaseline = "top";
     const pad = 64;
     ctx.font = '600 64px "Noto Serif TC", "Songti TC", "PMingLiU", serif';
-    const titleLines = wrapText(ctx, painting.title.zh, W - pad * 2).slice(0, 2);
+    const titleLines = wrapText(ctx, painting.title.zh, W - pad * 2).slice(
+      0,
+      2,
+    );
     titleLines.forEach((line, i) => ctx.fillText(line, pad, pad + i * 78));
     let y = pad + titleLines.length * 78 + 18;
     ctx.font = 'italic 34px Georgia, "Times New Roman", serif';

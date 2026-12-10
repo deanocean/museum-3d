@@ -276,21 +276,21 @@ while x < BR["x1"] - 0.05:
 # Arched stringers along both edges, painted.
 for ez in (zN - 0.02, zS + 0.02):
     path = [B(float(x), deck_y(float(x)) - PLANK_T, ez) for x in np.linspace(BR["x0"] - 0.15, BR["x1"] + 0.15, 40)]
-    bridge_paint.prism(path, 0.09, 0.24)
+    bridge_paint.prism(path, 0.07, 0.17)
 
 # Railings: posts, a top rail and a middle rail, after the bridge in Monet's pond.
 RAIL_H = 0.98
-n_posts = 9
+n_posts = 13
 for ez in (zN - 0.02, zS + 0.02):
     for i in range(n_posts):
         px = BR["x0"] + 0.08 + (BR["x1"] - BR["x0"] - 0.16) * i / (n_posts - 1)
         end = i in (0, n_posts - 1)
         h = RAIL_H + (0.1 if end else 0)
         base = deck_y(px) - 0.22
-        bridge_paint.box(place(px, ez, base + (h + 0.22) / 2), 0.085, 0.085, h + 0.22)
+        bridge_paint.box(place(px, ez, base + (h + 0.22) / 2), 0.06, 0.06, h + 0.22)
         if end:
-            bridge_paint.box(place(px, ez, base + h + 0.24), 0.12, 0.12, 0.04)
-    for hgt, w, h in ((RAIL_H, 0.075, 0.075), (0.56, 0.05, 0.06), (0.2, 0.045, 0.05)):
+            bridge_paint.box(place(px, ez, base + h + 0.24), 0.085, 0.085, 0.03)
+    for hgt, w, h in ((RAIL_H, 0.055, 0.055), (0.56, 0.04, 0.045), (0.2, 0.035, 0.04)):
         path = [B(float(x), deck_y(float(x)) + hgt, ez) for x in np.linspace(BR["x0"] + 0.06, BR["x1"] - 0.06, 40)]
         bridge_paint.prism(path, w, h)
 
@@ -871,23 +871,41 @@ reed_clump()
 # ---- where things grow (room-local) ------------------------------------------------------
 meta = {"lilies": [], "flowers": [], "reeds": [], "plants": {}}
 
-# Lily pads in colonies over the open water, clear of boards, banks and the bridge's shade line.
-colonies = [(rng.uniform(-18, 26), rng.uniform(-30, 6), rng.uniform(1.5, 4.2)) for _ in range(46)]
-colonies += [(4.0, -5.0, 2.6), (6.5, -12.5, 2.2), (-3.5, -4.5, 2.0), (8.0, -4.0, 2.4), (3.5, -13.5, 1.8), (12.5, -3.0, 2.0), (-5.0, -6.0, 1.6)]
-for cx, cz, cr in colonies:
-    if math.hypot(cx, cz) < 2.5:
-        continue
-    n = int(cr * cr * 6)
-    for _ in range(n):
-        a = rng.uniform(0, 2 * math.pi)
-        rr = cr * math.sqrt(rng.random())
-        x, z = cx + math.cos(a) * rr, cz + math.sin(a) * rr
-        if z > 1.5 or on_boards(x, z, 0.35) or bank_dist(x, z) > -0.3:
+# Lily pads in long drifts across the water, parallel to the bridge, with clear lanes between,
+# as in the 1899 painting: each band wavers and thins at its ends.
+bands = []
+zc = 5.0
+while zc > -30:
+    bands.append((zc, rng.uniform(0.9, 2.4), rng.uniform(-18, 2), rng.uniform(14, 30), rng.uniform(0, 6.283)))
+    zc -= rng.uniform(2.2, 3.6)
+
+
+def lily_spot(x, z):
+    for zc, w, xa, length, ph in bands:
+        if not xa < x < xa + length:
             continue
-        s = rng.uniform(0.09, 0.36) * (1.0 if rng.random() > 0.2 else 0.6)
-        meta["lilies"].append([round(x, 3), round(z, 3), round(s, 3), round(rng.uniform(0, 6.283), 3), rng.randrange(3)])
+        t = (x - xa) / length
+        half = w / 2 * math.sin(math.pi * t) ** 0.4 * (0.75 + 0.35 * noise.noise(Vector((x * 0.35, zc, 0.5))))
+        if abs(z - (zc + 0.7 * math.sin(x * 0.28 + ph))) < half:
+            return True
+    return False
+
+
+z = 6.0
+while z > -31:
+    x = -19.0
+    while x < 27:
+        px, pz = x + rng.uniform(-0.2, 0.2), z + rng.uniform(-0.2, 0.2)
+        x += rng.uniform(0.32, 0.5)
+        if math.hypot(px, pz) < 2.5 or pz > 1.5 or not lily_spot(px, pz):
+            continue
+        if on_boards(px, pz, 0.35) or bank_dist(px, pz) > -0.3:
+            continue
+        s = rng.uniform(0.12, 0.36) * (1.0 if rng.random() > 0.2 else 0.6)
+        meta["lilies"].append([round(px, 3), round(pz, 3), round(s, 3), round(rng.uniform(0, 6.283), 3), rng.randrange(3)])
         if rng.random() < 0.06:
-            meta["flowers"].append([round(x + rng.uniform(-0.1, 0.1), 3), round(z + rng.uniform(-0.1, 0.1), 3), round(rng.uniform(0.85, 1.25), 3), round(rng.uniform(0, 6.283), 3)])
+            meta["flowers"].append([round(px + rng.uniform(-0.1, 0.1), 3), round(pz + rng.uniform(-0.1, 0.1), 3), round(rng.uniform(0.85, 1.25), 3), round(rng.uniform(0, 6.283), 3)])
+    z -= 0.4
 
 # Reeds and irises along the shores, thinning out toward the boards.
 for key, poly in BANKS.items():
@@ -1044,6 +1062,121 @@ add_shore("nettle_plant", 12, 1.02, 1.15, (1.0, 1.4))
 meta["bamboo"] = [[round(x, 2), round(shore_y(x, z), 2), round(z, 2), round(rng.uniform(0, 6.283), 3), round(rng.uniform(1.0, 1.5), 3)] for x, z in ring_spots(40, 1.12, 1.6)]
 for x, z in ring_spots(70, 1.0, 1.06):
     meta["reeds"].append([round(x, 3), round(z, 3), round(rng.uniform(0.8, 1.3), 3), round(rng.uniform(0, 6.283), 3)])
+
+
+# ---- the painter's easel on the island --------------------------------------------------
+def easel():
+    """A French field easel where Monet might have stood: three legs, a paint box
+    under the canvas, the ledge it rests on and the clamp over its top; a palette
+    on the folding stool beside it. The page hangs the real canvas on it
+    (GARDEN.easel); here are only the wood, the palette's paint and their shadows."""
+    E = SPEC["easel"]
+    ax, az = E["at"]
+    yaw, tilt, C = E["yaw"], E["tilt"], E["centre"]
+    cw, ch = E["canvas"]
+    gy = ground_y(ax, az)
+    f = (math.sin(yaw), math.cos(yaw))  # the way the canvas faces
+    r = (math.cos(yaw), -math.sin(yaw))  # its right, seen from behind... the canvas's own +x
+
+    def L(u, y, v):
+        return B(ax + u * r[0] + v * f[0], y, az + u * r[1] + v * f[1])
+
+    def P(u, y, back=0.07):
+        """On the plane just behind the leaning canvas."""
+        return L(u, y, -back - (y - C) * math.tan(tilt))
+
+    wood = Builder("live:easel")
+    bm, uv = wood.bm, wood.uv
+    y_b = C - ch / 2 * math.cos(tilt)
+    y_t = C + ch / 2 * math.cos(tilt)
+    # Front legs splay from the ground up to the mast head; the back leg props it.
+    for s in (-1, 1):
+        tube(bm, uv, [P(s * 0.34, gy - 0.02), P(s * 0.05, y_t + 0.22)], 0.017, 0.013, sides=6)
+    tube(bm, uv, [P(0, y_b - 0.2), P(0, y_t + 0.26)], 0.016, 0.014, sides=6)
+    head = P(0, y_t + 0.18)
+    tube(bm, uv, [head, L(0, gy - 0.02, -0.78)], 0.015, 0.012, sides=6)
+    # Cross bar between the front legs, and the paint box on it, its lid open behind.
+    tube(bm, uv, [P(-0.27, 0.32 + gy), P(0.27, 0.32 + gy)], 0.011, 0.011, sides=5)
+    m_rot = Matrix.Rotation(yaw, 4, "Z")
+    def boxat(u, y, v, sx, sy, sz, pitch=0.0):
+        wood.box(Matrix.Translation(L(u, y, v)) @ m_rot @ Matrix.Rotation(pitch, 4, "X"), sx, sy, sz, uv_scale=1.2, uv_off=(rng.random(), rng.random()))
+    box_y = y_b - 0.13
+    boxat(0, box_y, -0.04, 0.46, 0.3, 0.085)
+    boxat(0, box_y + 0.15, -0.21, 0.46, 0.02, 0.3, pitch=-0.35)  # lid
+    # The ledge the canvas stands on, and the clamp sliding down the mast onto its top.
+    lv = -(y_b - C) * math.tan(tilt)
+    boxat(0, y_b - 0.012, lv - 0.005, 0.34, 0.06, 0.024)
+    for s in (-1, 1):
+        boxat(s * 0.12, y_b + 0.008, lv + 0.024, 0.03, 0.012, 0.04)
+    tv = -(y_t - C) * math.tan(tilt)
+    boxat(0, y_t + 0.015, tv - 0.02, 0.09, 0.07, 0.05)
+    # Brushes laid across the front of the paint box, below the canvas.
+    for k in range(4):
+        y = box_y + 0.048
+        v = 0.07 + 0.012 * k
+        a0, a1 = -0.2 + 0.03 * k, 0.12 + 0.05 * k
+        tube(bm, uv, [L(a0, y, v), L(a1, y, v + 0.01)], 0.0045, 0.003, sides=5)
+    obj = wood.finish(LIVE, {"mat": "easel"})
+    obj.data.materials.append(BARK_MAT)
+
+    # The stool to the canvas's right, the palette on it, a basket in the grass.
+    sx_, sz_ = ax + 0.55 * r[0] + 0.85 * f[0], az + 0.55 * r[1] + 0.85 * f[1]
+    sy_ = ground_y(sx_, sz_)
+    meta["plants"]["folding_wooden_stool"] = [[round(sx_, 3), round(sy_, 3), round(sz_, 3), round(yaw + 0.5, 3), 1.0]]
+    bx, bz = ax - 0.75 * r[0] + 0.35 * f[0], az - 0.75 * r[1] + 0.35 * f[1]
+    meta["plants"]["wicker_basket_01"] = [[round(bx, 3), round(ground_y(bx, bz), 3), round(bz, 3), round(yaw - 0.4, 3), 1.0]]
+
+    # Palette: a kidney of thin board with a thumb hole, and the morning's colours on it.
+    pb = bmesh.new()
+    puv = pb.loops.layers.uv.new("UVMap")
+    col = pb.loops.layers.color.new("Col")
+    top = sy_ + 0.445
+    centre = Vector(B(sx_, top, sz_))
+    ring = []
+    for k in range(28):
+        a = 2 * math.pi * k / 28
+        rad = 0.2 * (1 - 0.18 * math.cos(a) ** 8) + 0.02 * math.sin(2 * a)
+        ring.append(Vector((math.cos(a) * rad * 1.15, math.sin(a) * rad * 0.85, 0)))
+    rot = Matrix.Rotation(yaw + 0.9, 3, "Z")
+    for dz in (0.0, 0.007):
+        vs = [pb.verts.new(centre + rot @ (p + Vector((0, 0, dz)))) for p in ring]
+        face = pb.faces.new(vs if dz else list(reversed(vs)))
+        for loop in face.loops:
+            loop[col] = (0.42, 0.3, 0.18, 1)
+            co = loop.vert.co - centre
+            loop[puv].uv = (co.x * 2 + 0.5, co.y * 2 + 0.5)
+    paints = [(0.9, 0.88, 0.8), (0.36, 0.45, 0.3), (0.55, 0.62, 0.42), (0.3, 0.38, 0.45), (0.7, 0.58, 0.64), (0.78, 0.7, 0.42), (0.26, 0.34, 0.24), (0.6, 0.7, 0.7)]
+    for k, rgb in enumerate(paints):
+        a = 0.4 + k * 0.62
+        p = centre + rot @ Vector((math.cos(a) * 0.16, math.sin(a) * 0.12, 0.012))
+        dab = bmesh.ops.create_icosphere(pb, subdivisions=1, radius=0.013, matrix=Matrix.Translation(p) @ Matrix.Diagonal((1.2, 1.0, 0.45, 1)))
+        for v in dab["verts"]:
+            for loop in v.link_loops:
+                loop[col] = (*rgb, 1)
+    me = bpy.data.meshes.new("live:palette")
+    pb.to_mesh(me)
+    pb.free()
+    pobj = bpy.data.objects.new("live:palette", me)
+    LIVE.objects.link(pobj)
+    pobj["mat"] = "palette"
+    pobj.data.materials.append(BARK_MAT)
+
+    # The canvas itself, for its shadow on the grass (the page draws the painting).
+    cb = Builder("canvas-shadow")
+    m = Matrix.Translation(L(0, C, -0.02)) @ m_rot @ Matrix.Rotation(-tilt, 4, "X")
+    cb.box(m, cw, 0.02, ch)
+    cb.finish(SHADOWS)
+
+    # Keep the island's scattered plants clear of where the painter worked.
+    vx, vz = E["view"]
+    for model, spots in meta["plants"].items():
+        if model in ("folding_wooden_stool", "wicker_basket_01"):
+            continue
+        meta["plants"][model] = [s for s in spots if math.hypot(s[0] - ax, s[2] - az) > 1.3 and math.hypot(s[0] - vx, s[2] - vz) > 1.0]
+    print(f"easel at ground {gy:.3f}, stool {sy_:.3f}", flush=True)
+
+
+easel()
 
 
 # ---- materials for the bake: albedo only, roughly the colours the page draws -------------
