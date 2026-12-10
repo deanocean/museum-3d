@@ -9,6 +9,9 @@ import { archPath, MPlane, shapeGeo, tiled } from './Courtyard';
 import type { DelftMaterials } from './DelftHouse';
 import { PictureFrameDoor, Prop } from './parts';
 import { KitModel } from '../../kit/KitModel';
+import type { BakeSettings } from '../../bake/exportBake';
+import { useGroupBake } from '../../bake/useGroupBake';
+import { weathered } from './weathering';
 import { brickWall, cobbles, vermeerSky, glassTint, leadCames, vineLeaves, WALL_BRICK_TILE, weatheredPlanks, whiteStone, yellowPavers } from './textures';
 
 /** ?nokit: the page's own simple parts only (scripts/export-kit.mjs lays the kit out from them). */
@@ -42,8 +45,11 @@ function materials() {
   return {
     // Vermeer's brick is a warm orange-brown, not crimson: the red texture warmed and softened.
     // The other house fronts and the side walls: a seamless tile of brick modelled in Blender (scripts/blender/brick_tile.py).
-    brick: std({ ...brickTile(), color: '#ffffff' }),
-    brickDark: std({ ...brickTile(), color: '#c4ab9c' }),
+    // Each house front its own tone, all aged (weathering.ts) so the one tile never reads as wallpaper.
+    brick: weathered(std({ ...brickTile(), color: '#ffffff' }), { seed: 1, ground: G, mottle: 0.4 }),
+    brickDark: weathered(std({ ...brickTile(), color: '#d2b9a8' }), { seed: 2, ground: G, mottle: 0.4 }),
+    brickWarm: weathered(std({ ...brickTile(), color: '#f0cdb2' }), { seed: 3, ground: G, mottle: 0.24 }),
+    brickCool: weathered(std({ ...brickTile(), color: '#c9b6ae' }), { seed: 4, ground: G, bloom: 0.26, mottle: 0.4 }),
     water: new THREE.MeshStandardMaterial({ color: '#3a4636', roughness: 0.1, metalness: 0.5 }),
     oak: std({ map: tiled(planks, 1.2), color: '#8a6a4a', roughness: 0.7 }),
     limewash: scannedMaterial('painted_plaster_wall', { uvTile: 1, color: '#efebe0', useColorMap: false, normalScale: 1.4 }, { color: '#efebe0' }),
@@ -293,10 +299,14 @@ function archFrom(z0: number, z1: number, y0: number, spring: number): THREE.Pat
  * is left where it was. Behind the visitor, the house they came from, the
  * landing they stepped out on and the stair down. Room-local coordinates.
  */
-export function Street({ m }: { m: DelftMaterials }) {
+/** The street's light bake (its settings come from DelftHouse, which knows the room's turn). */
+export const STREET_BAKE = 'figurative-street';
+
+export function Street({ m, bake, gain }: { m: DelftMaterials; bake: BakeSettings; gain: number }) {
   const mats = useMemo(buildMats, []);
   // Out on the landing or below it, the lobby (kept in view behind the house's front door) would rise over the roofs.
   const group = useRef<THREE.Group>(null);
+  useGroupBake(group, STREET_BAKE, gain);
   const local = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera }) => {
     const g = group.current;
@@ -338,7 +348,7 @@ export function Street({ m }: { m: DelftMaterials }) {
     return (name: string) => flat[name] ?? (mats as Record<string, THREE.Material>)[name];
   }, [mats]);
   return (
-    <group ref={group} userData={{ kitRoot: 'street' }}>
+    <group ref={group} userData={{ kitRoot: 'street', bakeId: STREET_BAKE, bakeSettings: bake }}>
       {/* Windows, doors, roofs, chimneys and ironwork modelled in Blender (scripts/blender/kit.py); the simple parts below stand in until it loads. */}
       {!NO_KIT && <KitModel url="models/street-kit/kit.gltf.json" root={group} material={kitMaterial} />}
       <Ground mats={mats} />
@@ -348,7 +358,10 @@ export function Street({ m }: { m: DelftMaterials }) {
       {/* The main house. */}
       {/* Modelled brick by brick in Blender (scripts/blender/street_facade.py) and baked onto the flat front: bond,
           arches, string courses, limewash and repairs are all in its textures. */}
-      <Wall outline={geo.front} holes={geo.holes} x={F} facing={-1} material={mats.facade} />
+      {/* It keeps live sun: its own Blender textures carry its shading, and the live light brings out their relief. */}
+      <group userData={{ bake: 'occluder' }}>
+        <Wall outline={geo.front} holes={geo.holes} x={F} facing={-1} material={mats.facade} />
+      </group>
       <Copings mats={mats} />
       <Window o={HOUSE.bigWindow} x={F} m={mats} split={HOUSE.bigSplit} shutter={mats.green} />
       <Window o={HOUSE.rightWindow} x={F} m={mats} />
@@ -422,10 +435,10 @@ function StreetEnds({ mats }: { mats: Mats }) {
   return (
     <>
       <group position={[cx, 0, S.walk.z0 - 1.6]} rotation-y={Math.PI / 2}>
-        <GabledHouse x={0} z0={-w / 2} z1={w / 2} eave={G + 5.6} ridge={G + 9.4} depth={7} mats={mats} openings={open(9.4)} />
+        <GabledHouse x={0} z0={-w / 2} z1={w / 2} eave={G + 5.6} ridge={G + 9.4} depth={7} mats={mats} openings={open(9.4)} tone="brickCool" />
       </group>
       <group position={[cx, 0, S.walk.z1 + 1.6]} rotation-y={-Math.PI / 2}>
-        <GabledHouse x={0} z0={-w / 2} z1={w / 2} eave={G + 5.0} ridge={G + 8.6} depth={7} mats={mats} openings={open(8.6)} />
+        <GabledHouse x={0} z0={-w / 2} z1={w / 2} eave={G + 5.0} ridge={G + 8.6} depth={7} mats={mats} openings={open(8.6)} tone="brickWarm" />
       </group>
     </>
   );
@@ -812,6 +825,7 @@ function GabledHouse({
   mats,
   haze = false,
   openings = [],
+  tone = 'brickDark',
 }: {
   x: number;
   z0: number;
@@ -822,6 +836,7 @@ function GabledHouse({
   mats: Mats;
   haze?: boolean;
   openings?: readonly Opening[];
+  tone?: 'brick' | 'brickDark' | 'brickWarm' | 'brickCool';
 }) {
   const zc = (z0 + z1) / 2;
   const geo = useMemo(() => {
@@ -853,7 +868,7 @@ function GabledHouse({
     r.side = THREE.DoubleSide;
     return r;
   }, [mats, haze]);
-  const wall = haze ? mats.hazeBrick : mats.brickDark;
+  const wall = haze ? mats.hazeBrick : mats[tone];
   return (
     <group>
       <mesh geometry={geo.front} material={wall} position-x={x} rotation-y={-Math.PI / 2} castShadow receiveShadow={!haze} />
@@ -921,7 +936,7 @@ function RightHouses({ mats }: { mats: Mats }) {
   ];
   return (
     <>
-      <GabledHouse x={F} z0={z0} z1={z0 + 2.9} eave={G + 6.4} ridge={G + 9.6} depth={8} mats={mats} openings={a} />
+      <GabledHouse x={F} z0={z0} z1={z0 + 2.9} eave={G + 6.4} ridge={G + 9.6} depth={8} mats={mats} openings={a} tone="brickWarm" />
       <GabledHouse x={F} z0={z0 + 2.9} z1={18} eave={G + 4.6} ridge={G + 7.6} depth={8} mats={mats} openings={b} />
     </>
   );
@@ -952,7 +967,7 @@ function edgeFade(): THREE.Texture {
 function SkyBackdrop() {
   const mat = useMemo(() => new THREE.MeshBasicMaterial({ map: vermeerSky(), alphaMap: edgeFade(), transparent: true, fog: false, depthWrite: false, toneMapped: true }), []);
   return (
-    <mesh position={[F + 45, 12, 5]} rotation-y={-Math.PI / 2} material={mat} renderOrder={-9} userData={{ kitSkip: true }}>
+    <mesh position={[F + 45, 12, 5]} rotation-y={-Math.PI / 2} material={mat} renderOrder={-9} userData={{ kitSkip: true, bake: 'skip' }}>
       <planeGeometry args={[150, 75]} />
     </mesh>
   );
@@ -1002,7 +1017,7 @@ function HallFront({ mats, m }: { mats: Mats; m: DelftMaterials }) {
   return (
     <group userData={{ noStreetShadow: true }}>
       <mesh geometry={geo.hall} material={mats.brickDark} position-x={X} rotation-y={Math.PI / 2} castShadow receiveShadow />
-      <mesh geometry={geo.left} material={mats.brickDark} position-x={X} rotation-y={Math.PI / 2} castShadow receiveShadow />
+      <mesh geometry={geo.left} material={mats.brickCool} position-x={X} rotation-y={Math.PI / 2} castShadow receiveShadow />
       <mesh geometry={geo.right} material={mats.brick} position-x={X} rotation-y={Math.PI / 2} castShadow receiveShadow />
       {wins.map((o, i) => (
         <Window key={i} o={o} x={X} facing={1} m={mats} split={o.y0 < 0 ? (o.y0 + o.y1) / 2 : undefined} shutter={i % 2 ? mats.green : mats.red} />

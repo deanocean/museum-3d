@@ -22,7 +22,7 @@ const ids = process.argv.slice(2).length ? process.argv.slice(2) : await page.ev
 
 for (const id of ids) {
   // Groups whose models load late are exported from inside, once those have arrived.
-  const inside = { 'figurative-house': ['figurative', 0, 5], 'figurative-courtyard': ['figurative', 0, 5] }[id];
+  const inside = { 'figurative-house': ['figurative', 0, 5], 'figurative-courtyard': ['figurative', 0, 5], 'figurative-street': ['figurative', 0, 5] }[id];
   if (inside) {
     await page.evaluate(([room, x, z]) => window.__museum.teleportLocal(room, x, z, 0, 0), inside);
     await page.waitForTimeout(25000);

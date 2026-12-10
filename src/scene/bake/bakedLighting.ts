@@ -110,7 +110,7 @@ export async function applyBake(id: string, root: THREE.Object3D, envScale: numb
       copy.userData.envScale = (source.userData.envScale ?? 1) * envScale;
       copy.envMap = source.envMap;
       copy.envMapIntensity = source.envMapIntensity * envScale;
-      if (full) bakedDiffuseOnly(copy);
+      if (full) bakedDiffuseOnly(copy, source);
       copies.set(source, copy);
     }
     mesh.material = copy;
@@ -130,8 +130,12 @@ export async function applyBake(id: string, root: THREE.Object3D, envScale: numb
 const LIGHTS_BEGIN_NO_AREA = THREE.ShaderChunk.lights_fragment_begin.replace(/#if \( NUM_RECT_AREA_LIGHTS > 0 \)[\s\S]*?#pragma unroll_loop_end\s*#endif/, '');
 if (LIGHTS_BEGIN_NO_AREA === THREE.ShaderChunk.lights_fragment_begin) console.warn('[bake] could not drop area lights from the light loop');
 
-function bakedDiffuseOnly(mat: THREE.MeshStandardMaterial) {
-  mat.onBeforeCompile = (shader) => {
+function bakedDiffuseOnly(mat: THREE.MeshStandardMaterial, source: THREE.Material) {
+  // A material's own shader edits (e.g. weathering) are kept: clone() does not carry them over.
+  const own = source.onBeforeCompile.bind(source);
+  const ownKey = source.customProgramCacheKey();
+  mat.onBeforeCompile = (shader, renderer) => {
+    own(shader, renderer);
     shader.fragmentShader = shader.fragmentShader
       // Area lights stand for daylight the bake already holds, and pass through walls: none of their light, not even a sheen.
       .replace('#include <lights_fragment_begin>', LIGHTS_BEGIN_NO_AREA)
@@ -139,7 +143,7 @@ function bakedDiffuseOnly(mat: THREE.MeshStandardMaterial) {
       // Kept dim rather than none: it only feeds the specular's multiple-scattering term.
       .replace('#include <lights_fragment_end>', 'iblIrradiance *= 0.25;\n#include <lights_fragment_end>');
   };
-  mat.customProgramCacheKey = () => 'baked-full';
+  mat.customProgramCacheKey = () => 'baked-full|' + ownKey;
   mat.needsUpdate = true;
 }
 
@@ -161,10 +165,13 @@ export function liveWithDimAreaLights(root: THREE.Object3D): number {
     if (!copy) {
       copy = mat.clone();
       followMaps(mat, copy);
-      copy.onBeforeCompile = (shader) => {
+      const own = mat.onBeforeCompile.bind(mat);
+      const ownKey = mat.customProgramCacheKey();
+      copy.onBeforeCompile = (shader, renderer) => {
+        own(shader, renderer);
         shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', LIGHTS_BEGIN_DIM_AREA);
       };
-      copy.customProgramCacheKey = () => 'dim-area-lights';
+      copy.customProgramCacheKey = () => 'dim-area-lights|' + ownKey;
       noAreaCopies.set(mat, copy);
     }
     mesh.material = copy;

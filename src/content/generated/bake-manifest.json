@@ -17,6 +17,12 @@
       "lightMap": "bake/figurative-courtyard.lightmap.png",
       "scale": 8.786641953008953,
       "input": "233855637b96b0a3"
+    },
+    "figurative-street": {
+      "gltf": "bake/figurative-street.gltf.json",
+      "lightMap": "bake/figurative-street.lightmap.png",
+      "scale": 9.081166264282995,
+      "input": "a1ca07d3d63870fa"
     }
   }
 }

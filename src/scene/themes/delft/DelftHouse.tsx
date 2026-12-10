@@ -326,7 +326,7 @@ function House({ room }: ThemeProps) {
       <Kitchen room={room} materials={m} />
       </group>
       <Courtyard m={m} bake={courtyardBakeSettings(room)} gain={COURTYARD_BAKE_GAIN} />
-      <Street m={m} />
+      <Street m={m} bake={streetBakeSettings(room)} gain={STREET_BAKE_GAIN} />
       <Sunbeams windows={SUNLIT_WINDOWS} sunDir={SUN_DIR} density={0.035} />
     </group>
   );
@@ -369,6 +369,20 @@ function courtyardBakeSettings(room: ThemeProps['room']): BakeSettings {
   };
 }
 const COURTYARD_BAKE_GAIN = 1.25;
+
+/** Toward the street's sun, room-local: high on the left and behind the painter (as StreetSun). */
+const STREET_SUN_DIR = new THREE.Vector3(-0.3, 0.85, -0.45).normalize();
+function streetBakeSettings(room: ThemeProps['room']): BakeSettings {
+  const dir = STREET_SUN_DIR.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), room.placement.rotation);
+  return {
+    mode: 'full',
+    res: 2048,
+    samples: 128,
+    sky: new THREE.Color('#d3dde8').multiplyScalar(2).toArray(),
+    sun: { dir: dir.toArray(), color: new THREE.Color('#fff0d6').toArray(), strength: 6, angle: 1.5 },
+  };
+}
+const STREET_BAKE_GAIN = 0.7;
 
 /** A row of Delft tiles along a wall face, set 8 mm proud of it, with gaps at openings (offset, width). */
 function Skirting({ wall, gaps }: { wall: ReturnType<typeof faceOf>; gaps: { offset: number; width: number }[] }) {

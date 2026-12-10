@@ -8,6 +8,7 @@ import type { BakeSettings } from '../../bake/exportBake';
 import { useGroupBake } from '../../bake/useGroupBake';
 import { Prop } from './parts';
 import { KitModel } from '../../kit/KitModel';
+import { weathered } from './weathering';
 import { brickBand, brickWall, dutchSky, PLASTER_STAIN_TILE, plasterStains, treeCrown, vineLeaves, WALL_BRICK_TILE, weatheredPlanks, whiteStone, yellowPavers } from './textures';
 import { scannedMaterial } from '../../../lib/scannedMaterial';
 
@@ -59,7 +60,7 @@ function buildMats() {
   const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.9, ...o });
   const leaves = new THREE.MeshStandardMaterial({ map: vineLeaves(), color: '#b4cdd0', alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8 });
   return {
-    yellow: std({ map: tiled(yellow, WALL_BRICK_TILE) }),
+    yellow: weathered(std({ map: tiled(yellow, WALL_BRICK_TILE) }), { seed: 5, grime: 0.32, streaks: 0.14 }),
     red: std({ map: tiled(red, WALL_BRICK_TILE) }),
     crown: new THREE.MeshStandardMaterial({ map: treeCrown(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1 }),
     pavers: std({ map: tiled(yellowPavers(), 0.9), roughness: 0.85 }),
@@ -72,7 +73,7 @@ function buildMats() {
       v.side = THREE.DoubleSide;
       return v;
     })(),
-    yellowPlaster: std({ map: tiled(plasterStains(1.6), PLASTER_STAIN_TILE * 0.8), color: '#e3c47e', roughness: 0.95 }),
+    yellowPlaster: weathered(std({ map: tiled(plasterStains(1.6), PLASTER_STAIN_TILE * 0.8), color: '#e3c47e', roughness: 0.95 }), { seed: 6, grime: 0.38, streaks: 0.22, mottle: 0.26, bloom: 0.1 }),
     whiteStone: std({ map: whiteStone(), color: '#e2dccd', roughness: 0.7 }),
     redBrick: std({ map: brickBand(), color: '#d2a898', roughness: 0.85 }),
     redBrickShape: std({ map: tiled(brickBand(), 0.26), color: '#d2a898', roughness: 0.85 }),
@@ -80,6 +81,7 @@ function buildMats() {
     greyStone: std({ map: whiteStone(), color: '#b09c7e', roughness: 0.85 }),
     pole: std({ color: '#7a6248', roughness: 0.9 }),
     darkGlass: std({ color: '#2a2e30', roughness: 0.2, metalness: 0.3 }),
+    lead: std({ color: '#55585a', roughness: 0.55, metalness: 0.5 }),
     soil: std({ color: '#4a3b2a', roughness: 1 }),
     pewter: new THREE.MeshStandardMaterial({ color: '#b9b6ad', metalness: 0.8, roughness: 0.35 }),
     tablet: new THREE.MeshStandardMaterial({ map: tabletInscription(), color: '#cfc6b0', roughness: 0.8 }),
@@ -123,13 +125,19 @@ export function Courtyard({ m, bake, gain }: { m: DelftMaterials; bake: BakeSett
   const kitMaterial = useMemo(() => {
     const flat = (color: string, roughness = 0.8) => new THREE.MeshStandardMaterial({ color, roughness });
     const map: Record<string, THREE.Material> = {
-      stone: mats.whiteStone,
+      stone: (() => {
+        const m = mats.whiteStone.clone();
+        m.color.set('#d6cbb4');
+        return m;
+      })(),
       frameWood: flat('#e6e0d2'),
       glass: mats.darkGlass,
       iron: new THREE.MeshStandardMaterial({ color: '#1e1b18', metalness: 0.6, roughness: 0.55 }),
       shutter: flat('#a3301d', 0.55),
       plankDark: mats.plankDark,
       darkWood: flat('#5a4636', 0.85),
+      // The rubbed brick of the arch and quoins: its colour is in the kit's vertex colours, held down a little in the sun.
+      brickSolid: new THREE.MeshStandardMaterial({ color: '#9c9c9c', roughness: 0.9 }),
     };
     return (name: string) => map[name];
   }, [mats]);
@@ -214,6 +222,25 @@ export function Courtyard({ m, bake, gain }: { m: DelftMaterials; bake: BakeSett
       {!NO_KIT && <KitModel url="models/courtyard-kit/kit.gltf.json" root={root} material={kitMaterial} />}
       {/* The side of the next house, closing the gap west of the courtyard between the hall and the arch house. */}
       <MPlane w={C.houseZ - f.z} h={f.height} position={[f.x0, f.height / 2, (C.houseZ + f.z) / 2]} rotation-y={Math.PI / 2} material={mats.yellow} receiveShadow />
+      <group userData={{ bake: 'occluder' }}>
+        {/* Its cornice, carried round from the arch house; a lead downpipe in the corner with its shoe over a drain stone. */}
+        <mesh position={[f.x0 + 0.1, f.height + 0.08, (C.houseZ + f.z) / 2]} material={mats.whiteStone} castShadow>
+          <boxGeometry args={[0.22, 0.16, C.houseZ - f.z]} />
+        </mesh>
+        <mesh position={[f.x0 + 0.09, f.height / 2, f.z + 0.12]} material={mats.lead} castShadow>
+          <cylinderGeometry args={[0.045, 0.045, f.height, 10]} />
+        </mesh>
+        <mesh position={[f.x0 + 0.2, 0.08, f.z + 0.12]} rotation-z={-0.9} material={mats.lead} castShadow>
+          <cylinderGeometry args={[0.05, 0.05, 0.28, 10]} />
+        </mesh>
+        <mesh position={[f.x0 + 0.38, 0.015, f.z + 0.12]} material={mats.greyStone} receiveShadow>
+          <boxGeometry args={[0.3, 0.03, 0.26]} />
+        </mesh>
+      </group>
+      {/* Left in the corner: a stool, a basket of washing, a pail. */}
+      <Prop id="wooden_stool_02" position={[f.x0 + 0.45, 0, 0.35]} rotation-y={0.5} />
+      <Prop id="wicker_basket_01" position={[f.x0 + 0.55, 0, -0.2]} rotation-y={1.1} scale={0.9} />
+      <Prop id="wooden_bucket_01" position={[f.x0 + 0.95, 0, 0.6]} rotation-y={2.2} scale={0.85} />
       {/* The painted sky stays out of the bake: the bake has a sky of its own. */}
       <mesh ref={sky} position={[0, -2, -2]} material={mats.sky} renderOrder={-10} userData={{ bake: 'skip' }}>
         <sphereGeometry args={[34, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2 + 0.1]} />
@@ -340,7 +367,7 @@ function ArchHouse({ geo, mats, passageLen }: { geo: { front: THREE.ShapeGeometr
   return (
     <group>
       <mesh geometry={geo.front} material={mats.yellow} position-z={f.z} castShadow receiveShadow />
-      <group position-z={f.z} userData={{ kit: { type: 'voussoirs', cx, spring: a.spring, r0: r, r1: r + 0.3, n: 13 } }}>
+      <group position-z={f.z} userData={{ kit: { type: 'voussoirs', cx, spring: a.spring, r0: r, r1: r + 0.26, n: 17 } }}>
         {voussoirs.map((v, i) => (
           <mesh key={i} geometry={v.geo} material={v.red ? mats.redBrickShape : mats.whiteStone} position-z={0.025} castShadow receiveShadow />
         ))}
@@ -402,6 +429,17 @@ function ArchHouse({ geo, mats, passageLen }: { geo: { front: THREE.ShapeGeometr
           <boxGeometry args={[w, h, 0.04]} />
         </mesh>
       ))}
+      {/* Brick copings along the garden's wall tops, a course of red tiles on each. */}
+      <group userData={{ bake: 'occluder' }}>
+        <mesh position={[(C.garden.x0 + C.garden.x1) / 2, 3.25, C.garden.z + 0.05]} material={mats.redBrick} castShadow>
+          <boxGeometry args={[C.garden.x1 - C.garden.x0 + 0.2, 0.1, 0.3]} />
+        </mesh>
+        {[C.garden.x0, C.garden.x1].map((x) => (
+          <mesh key={x} position={[x, 3.25, (C.passageEnd + C.garden.z) / 2]} material={mats.redBrick} castShadow>
+            <boxGeometry args={[0.3, 0.1, C.passageEnd - C.garden.z]} />
+          </mesh>
+        ))}
+      </group>
       {[C.garden.x0, C.garden.x1].map((x, i) => (
         <MPlane w={C.passageEnd - C.garden.z} h={3.2} key={x} position={[x, 1.6, (C.passageEnd + C.garden.z) / 2]} rotation-y={i === 0 ? Math.PI / 2 : -Math.PI / 2} material={mats.yellowPlaster} receiveShadow />
       ))}
