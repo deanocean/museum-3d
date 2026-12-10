@@ -76,7 +76,7 @@ function Built({ assets }: { assets: GardenAssets }) {
     barkMap.repeat.set(2, 1);
     const bark = new THREE.MeshStandardMaterial({ map: barkMap, color: '#8a8070', roughness: 0.95 });
     const willow = swaying(
-      new THREE.MeshStandardMaterial({ map: willowLeaves, alphaTest: 0.45, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.75, color: '#c4cba8' }),
+      new THREE.MeshStandardMaterial({ map: willowLeaves, alphaTest: 0.3, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.75, color: '#c4cba8' }),
       'willow',
     );
     const roses = new THREE.MeshStandardMaterial({ map: rosesMap, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.8 });
@@ -104,7 +104,7 @@ function Built({ assets }: { assets: GardenAssets }) {
         m.material = new THREE.MeshBasicMaterial({
           map: role === 'ground' ? ground : role === 'paint' ? null : planks,
           vertexColors: role === 'ground',
-          color: role === 'paint' ? new THREE.Color('#72805e') : role === 'ground' ? new THREE.Color().setRGB(1.6, 1.6, 1.6) : new THREE.Color().setRGB(0.82, 0.8, 0.74),
+          color: role === 'paint' ? new THREE.Color('#8a9e7c') : role === 'ground' ? new THREE.Color().setRGB(1.6, 1.6, 1.6) : new THREE.Color().setRGB(0.82, 0.8, 0.74),
           lightMap,
           lightMapIntensity: gain,
         });
@@ -210,14 +210,26 @@ function Lilies({ assets, pads }: { assets: GardenAssets; pads: Map<string, THRE
       list.forEach((_, i) => {
         const h = Math.sin(i * 12.9898 + v * 78.233) * 43758.5453;
         const f = h - Math.floor(h);
-        padMesh.setColorAt(i, tint.setRGB(0.85 + 0.35 * f, 0.9 + 0.2 * (1 - f), 0.8 + 0.15 * f));
+        // Three families: fresh yellow-green, deep blue-green, and bronzed old pads.
+        const g2 = Math.abs(h * 7.7) % 1;
+        if (g2 < 0.5) padMesh.setColorAt(i, tint.setRGB(0.9 + 0.35 * f, 1.0 + 0.15 * f, 0.7 + 0.1 * f));
+        else if (g2 < 0.85) padMesh.setColorAt(i, tint.setRGB(0.7 + 0.15 * f, 0.85 + 0.1 * f, 0.85 + 0.15 * f));
+        else padMesh.setColorAt(i, tint.setRGB(1.15 + 0.2 * f, 0.9 + 0.1 * f, 0.65));
       });
       g.add(padMesh);
     }
     const flower = pads.get('flower');
     if (flower) {
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide, emissive: '#3a2a2a', emissiveIntensity: 0.25 });
-      g.add(instanced(flower.geometry, mat, meta.flowers.map(([x, z, s, yaw]) => at(x, y + 0.01, z, yaw, s))));
+      const blooms = instanced(flower.geometry, mat, meta.flowers.map(([x, z, s, yaw]) => at(x, y + 0.01, z, yaw, s)));
+      // Mostly white, some pink and rose, as Monet planted them.
+      const hue = [new THREE.Color(1, 1, 1), new THREE.Color(1, 0.78, 0.84), new THREE.Color(1, 0.62, 0.72), new THREE.Color(1, 0.96, 0.82)];
+      meta.flowers.forEach((_, i) => {
+        const h = Math.sin(i * 7.31 + 1.7) * 43758.5453;
+        const f = h - Math.floor(h);
+        blooms.setColorAt(i, hue[f < 0.5 ? 0 : f < 0.72 ? 1 : f < 0.88 ? 2 : 3]);
+      });
+      g.add(blooms);
     }
     const reeds = pads.get('reeds');
     if (reeds) {

@@ -182,6 +182,22 @@ class Builder:
         return obj
 
 
+def tube(bm, uv, pts, r0, r1, sides=7):
+    rings = []
+    for i, p in enumerate(pts):
+        d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        rot = d.to_track_quat("Z", "X").to_matrix()
+        r = r0 + (r1 - r0) * i / (len(pts) - 1)
+        ring = [bm.verts.new(p + rot @ Vector((math.cos(a) * r, math.sin(a) * r, 0))) for a in np.linspace(0, 2 * math.pi, sides, endpoint=False)]
+        rings.append(ring)
+    for k in range(len(rings) - 1):
+        for i in range(sides):
+            j = (i + 1) % sides
+            f = bm.faces.new([rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]])
+            for loop, (a, b) in zip(f.loops, [(i, k), (i + 1, k), (i + 1, k + 1), (i, k + 1)]):
+                loop[uv].uv = (a / sides, b * 0.5)
+
+
 def collection(name):
     c = bpy.data.collections.new(name)
     bpy.context.scene.collection.children.link(c)
@@ -278,21 +294,21 @@ for ez in (zN - 0.02, zS + 0.02):
     path = [B(float(x), deck_y(float(x)) - PLANK_T, ez) for x in np.linspace(BR["x0"] - 0.15, BR["x1"] + 0.15, 40)]
     bridge_paint.prism(path, 0.07, 0.17)
 
-# Railings: posts, a top rail and a middle rail, after the bridge in Monet's pond.
-RAIL_H = 0.98
-n_posts = 13
+# Railings as in the 1899 painting: three long, smooth rails following the arch, thin and
+# rounded, held by only a few slender posts (about two metres apart), so the bridge reads as
+# sweeping lines, not a lattice of boxes.
+RAIL_H = 1.0
+n_posts = 5
 for ez in (zN - 0.02, zS + 0.02):
     for i in range(n_posts):
-        px = BR["x0"] + 0.08 + (BR["x1"] - BR["x0"] - 0.16) * i / (n_posts - 1)
+        px = BR["x0"] + 0.1 + (BR["x1"] - BR["x0"] - 0.2) * i / (n_posts - 1)
         end = i in (0, n_posts - 1)
-        h = RAIL_H + (0.1 if end else 0)
-        base = deck_y(px) - 0.22
-        bridge_paint.box(place(px, ez, base + (h + 0.22) / 2), 0.06, 0.06, h + 0.22)
-        if end:
-            bridge_paint.box(place(px, ez, base + h + 0.24), 0.085, 0.085, 0.03)
-    for hgt, w, h in ((RAIL_H, 0.055, 0.055), (0.56, 0.04, 0.045), (0.2, 0.035, 0.04)):
-        path = [B(float(x), deck_y(float(x)) + hgt, ez) for x in np.linspace(BR["x0"] + 0.06, BR["x1"] - 0.06, 40)]
-        bridge_paint.prism(path, w, h)
+        h = RAIL_H + (0.06 if end else 0.02)
+        base = deck_y(px) - 0.2
+        bridge_paint.box(place(px, ez, base + (h + 0.2) / 2), 0.055, 0.055, h + 0.2)
+    for hgt, r in ((RAIL_H, 0.03), (0.62, 0.022), (0.26, 0.02)):
+        pts = [B(float(x), deck_y(float(x)) + hgt, ez) for x in np.linspace(BR["x0"] + 0.02, BR["x1"] - 0.02, 64)]
+        tube(bridge_paint.bm, bridge_paint.uv, pts, r, r, sides=8)
 
 # Under the arch: pairs of piles from the pond bed with a cross beam under the deck.
 for t in (0.2, 0.5, 0.8):
@@ -382,55 +398,60 @@ for key, poly in BANKS.items():
 
 # ---- willows ---------------------------------------------------------------------------
 def willow_texture():
-    """A curtain of willow branchlets, 512 x 1024, alpha cut out: a dozen thin, slightly
-    wavy stems of different lengths, thick with narrow leaves near the top and thinning
-    to a few loose tips below, so one card reads as a hanging bunch, not a ribbon."""
-    w, h = 512, 1024
+    """Willow foliage as Monet painted it: a mass of short, hanging leaf strokes, 512 x 1024,
+    for a strip of crown about a metre wide. The upper three quarters are nearly opaque
+    (olive, yellow-green and deep green dabs over each other); the bottom quarter breaks into
+    a ragged fringe of single hanging tips, and the sides are uneven so strips overlap."""
+    w, h = 512, 2048
     img = np.zeros((h, w, 4), np.float32)
-    r = random.Random(7)
-    for k in range(13):
-        x0 = r.uniform(30, w - 30)
-        length = r.uniform(0.45, 1.0) * (h - 20)
-        amp, freq, ph = r.uniform(3, 12), r.uniform(1.5, 3.5), r.uniform(0, 6.28)
-        tone = r.uniform(0, 1)
-        y = r.uniform(0, 40)
-        side = 1
-        while y < length:
-            t = y / length
-            sx = x0 + amp * math.sin(freq * t * 6.28 + ph) * t
-            # Stem.
-            yi, xi = int(y), int(sx)
-            if 0 <= yi < h and 0 <= xi < w:
-                img[yi, max(0, xi - 1):xi + 1, :3] = (0.28, 0.3, 0.2)
-                img[yi, max(0, xi - 1):xi + 1, 3] = 1
-            # Leaves: dense above, sparse toward the tip.
-            if r.random() < 0.9 - 0.55 * t:
-                ln = r.uniform(16, 30) * (1 - 0.3 * t)
-                half = r.uniform(1.6, 2.8)
-                ang = math.radians(r.uniform(8, 32)) * side
-                ca, sa = math.cos(ang), math.sin(ang)
-                for i in range(int(ln)):
-                    u = i / ln
-                    wd = half * math.sin(math.pi * min(1.0, u * 1.1 + 0.05))
-                    cx = sx + sa * i
-                    cy = y + ca * i
-                    for j in range(-int(wd) - 1, int(wd) + 2):
-                        px, py = int(cx + ca * j), int(cy - sa * j)
-                        if 0 <= px < w and 0 <= py < h and abs(j) <= wd:
-                            under = r.random() < 0.22
-                            g = tone * 0.6 + r.uniform(0, 0.4)
-                            col = (0.5, 0.55, 0.44) if under else (0.27 + 0.12 * g, 0.36 + 0.1 * g, 0.18 + 0.08 * g)
-                            shade = 0.85 + 0.15 * (1 - abs(j) / (wd + 0.5))
-                            img[py, px, :3] = [c * shade for c in col]
-                            img[py, px, 3] = 1
-                side = -side if r.random() > 0.25 else side
-            y += r.uniform(2.5, 6.0)
+    r = np.random.default_rng(7)
+    palette = np.array([
+        (0.30, 0.36, 0.16), (0.38, 0.44, 0.20), (0.46, 0.50, 0.24), (0.22, 0.29, 0.14),
+        (0.52, 0.55, 0.30), (0.34, 0.33, 0.17), (0.27, 0.34, 0.22), (0.58, 0.60, 0.34),
+    ], np.float32)
+    # The fringe's tips: where each hanging strand ends, and its column.
+    tips_x = r.uniform(0, w, 110)
+    tips_end = h * r.uniform(0.86, 0.995, 110)
+    yy, xx = np.mgrid[0:7, 0:3]
+
+    def dab(cx, cy, ln, wd, rgb):
+        """An elongated leaf stroke hanging down, drawn as a filled ellipse."""
+        x0, x1 = int(cx - wd - 1), int(cx + wd + 2)
+        y0, y1 = int(cy - ln - 1), int(cy + ln + 2)
+        if x1 <= 0 or x0 >= w or y1 <= 0 or y0 >= h:
+            return
+        x0c, x1c, y0c, y1c = max(0, x0), min(w, x1), max(0, y0), min(h, y1)
+        gy, gx = np.mgrid[y0c:y1c, x0c:x1c]
+        m = ((gx - cx) / wd) ** 2 + ((gy - cy) / ln) ** 2 <= 1.0
+        sl = img[y0c:y1c, x0c:x1c]
+        sl[m, :3] = rgb
+        sl[m, 3] = 1.0
+
+    # Dense body: strokes everywhere above the fringe, uneven at the sides.
+    for _ in range(26000):
+        cy = r.uniform(-10, h * 0.9)
+        edge = 0.06 + 0.08 * r.random()
+        cx = r.uniform(w * edge * r.random(), w * (1 - edge * r.random()))
+        k = r.integers(len(palette))
+        lift = 1.0 + 0.25 * (1 - cy / h)  # a little lighter toward the top, where the sun is
+        rgb = palette[k] * lift * r.uniform(0.85, 1.12)
+        dab(cx, cy, r.uniform(8, 15), r.uniform(2.6, 4.6), rgb)
+    # The fringe: strands of small leaves hanging on from the body to their tips.
+    for tx, te in zip(tips_x, tips_end):
+        y = h * 0.85
+        x = tx
+        while y < te:
+            k = r.integers(len(palette))
+            dab(x + r.uniform(-4, 4), y, r.uniform(7, 12), r.uniform(1.8, 3.0), palette[k] * r.uniform(0.9, 1.15))
+            y += r.uniform(9, 16)
+            x += r.uniform(-1.5, 1.5)
     img = img[::-1]  # Blender images start at the bottom row
     im = bpy.data.images.new("willow-leaves", w, h, alpha=True)
-    im.pixels[:] = img.ravel()
+    im.pixels[:] = np.clip(img, 0, 1).ravel()
     im.filepath_raw = os.path.abspath(os.path.join(OUT, "willow.png"))
     im.file_format = "PNG"
     im.save()
+    print(f"willow texture: {float(img[..., 3].mean()):.2f} opaque", flush=True)
     return im
 
 
@@ -442,27 +463,14 @@ def bezier(p0, p1, p2, t):
     return (1 - t) ** 2 * p0 + 2 * (1 - t) * t * p1 + t * t * p2
 
 
-def tube(bm, uv, pts, r0, r1, sides=7):
-    rings = []
-    for i, p in enumerate(pts):
-        d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
-        rot = d.to_track_quat("Z", "X").to_matrix()
-        r = r0 + (r1 - r0) * i / (len(pts) - 1)
-        ring = [bm.verts.new(p + rot @ Vector((math.cos(a) * r, math.sin(a) * r, 0))) for a in np.linspace(0, 2 * math.pi, sides, endpoint=False)]
-        rings.append(ring)
-    for k in range(len(rings) - 1):
-        for i in range(sides):
-            j = (i + 1) % sides
-            f = bm.faces.new([rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]])
-            for loop, (a, b) in zip(f.loops, [(i, k), (i + 1, k), (i + 1, k + 1), (i, k + 1)]):
-                loop[uv].uv = (a / sides, b * 0.5)
-
-
 def willow(index, spec):
+    """A weeping willow as a mass, not a spray of twigs: three nested skirts of foliage
+    strips falling from the crown's dome (inner ones darker), each strip a strip of the
+    painted foliage texture, with normals taken from the crown's ellipsoid so it shades
+    like one soft cloud, lit on top and dark within."""
     fx, fz = spec["at"]
     H, R = spec["height"], spec["radius"]
     lean, toward = spec["lean"], spec["toward"]
-    lean_dir = Vector((math.sin(toward), -(-math.cos(toward)), 0))  # yaw from north toward east, Blender frame
     lean_dir = Vector((math.sin(toward), math.cos(toward), 0))
     foot = B(fx, -0.05, fz)
     top = foot + Vector((0, 0, H * 0.42)) + lean_dir * H * 0.42 * math.tan(lean)
@@ -470,9 +478,13 @@ def willow(index, spec):
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
     trunk = [bezier(foot, foot + Vector((0, 0, H * 0.25)) + lean_dir * 0.2, top, t) for t in np.linspace(0, 1, 7)]
-    tube(bm, uv, trunk, 0.34, 0.22)
+    tube(bm, uv, trunk, 0.36, 0.22, sides=9)
+    # Root flare: a few short buttresses into the bank.
+    for k in range(5):
+        a = 2 * math.pi * k / 5 + rng.uniform(-0.3, 0.3)
+        out = Vector((math.cos(a), math.sin(a), 0))
+        tube(bm, uv, [foot + Vector((0, 0, 0.7)), foot + out * 0.35 + Vector((0, 0, 0.2)), foot + out * 0.7 + Vector((0, 0, -0.1))], 0.16, 0.05, sides=5)
     crown_c = top + Vector((0, 0, H * 0.18))
-    tips = []
     for k in range(7):
         a = 2 * math.pi * k / 7 + rng.uniform(-0.3, 0.3)
         out = Vector((math.cos(a), math.sin(a), 0))
@@ -480,7 +492,6 @@ def willow(index, spec):
         mid = top + out * R * 0.15 + Vector((0, 0, H * 0.3))
         pts = [bezier(top, mid, tip, t) for t in np.linspace(0, 1, 6)]
         tube(bm, uv, pts, 0.13, 0.04, sides=5)
-        tips.append(tip)
     me = bpy.data.meshes.new(f"willow:trunk-{index}")
     bm.to_mesh(me)
     bm.free()
@@ -490,50 +501,76 @@ def willow(index, spec):
     LIVE.objects.link(trunk_obj)
     trunk_obj["mat"] = "bark"
 
-    # Strands hang from points over the crown's dome down toward the water.
+    # The crown's ellipsoid: centre and radii (Blender frame), for shading normals.
+    top_z = crown_c.z + H * 0.5
+    ell_c = Vector((crown_c.x, crown_c.y, (top_z + WATER + 0.6) / 2))
+    ell_r = Vector((R * 1.05, R * 1.05, (top_z - WATER) / 2))
+
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
     col = bm.loops.layers.color.new("Col")
-    n_strands = int(85 * R)
-    for s in range(n_strands):
-        # A point on the upper half of a flattened dome.
-        a = rng.uniform(0, 2 * math.pi)
-        rr = R * math.sqrt(rng.uniform(0.05, 1.0))
-        dome = math.sqrt(max(0.0, 1 - (rr / R) ** 2))
-        root = crown_c + Vector((math.cos(a) * rr, math.sin(a) * rr, H * (0.18 + 0.36 * dome) + rng.uniform(-0.3, 0.3)))
-        # Outer strands reach nearly to the water; inner and upper ones are shorter, filling the crown.
-        if rr > R * 0.6 and rng.random() < 0.75:
-            bottom_y = WATER + rng.uniform(0.2, 1.2)
-        else:
-            bottom_y = root.z - rng.uniform(0.8, 2.6)
-        length = max(0.6, root.z - bottom_y)
-        out = Vector((math.cos(a), math.sin(a), 0))
-        twist = rng.uniform(-0.6, 0.6)
-        side = Vector((-out.y, out.x, 0))
-        side = (side * math.cos(twist) + out * math.sin(twist)).normalized()
-        wdt = rng.uniform(1.0, 1.7)
-        phase = rng.random()
-        shade = 0.55 + 0.45 * (rr / R)
-        segs = 7
-        prev = None
-        u0 = rng.random()  # which slice of the curtain this card shows
-        for i in range(segs + 1):
-            t = i / segs
-            # Arching out a little from the root, then hanging straight.
-            # Each strand first arches up and out over the crown, then falls straight.
-            arch = min(1.0, t * length / 0.9)
-            p = root + out * (0.75 * math.sin(arch * math.pi * 0.5)) + Vector((0, 0, 0.35 * math.sin(arch * math.pi))) - Vector((0, 0, length * t))
-            hw = wdt * (0.5 - 0.1 * t)
-            v0, v1 = bm.verts.new(p - side * hw), bm.verts.new(p + side * hw)
-            if prev:
-                f = bm.faces.new([prev[0], prev[1], v1, v0])
-                for loop, (uu, vv, tt) in zip(f.loops, [(u0, prev[2], prev[3]), (u0 + 1, prev[2], prev[3]), (u0 + 1, t, t), (u0, t, t)]):
-                    loop[uv].uv = (uu, 1 - vv)
-                    loop[col] = (tt, phase, shade, 1)
-            prev = (v0, v1, t, t)
+    normals = {}
+    seed = rng.uniform(0, 100)
+    z_peak = crown_c.z + H * 0.5
+    for layer, (f_r, shade, hem) in enumerate(((0.6, 0.45, 2.2), (0.82, 0.68, 1.2), (1.0, 0.95, 0.35))):
+        n = max(10, int(2 * math.pi * R * f_r / 0.6))
+        a0 = rng.uniform(0, 6.283)
+        for s in range(n):
+            a = a0 + 2 * math.pi * (s + rng.uniform(-0.25, 0.25)) / n
+            out = Vector((math.cos(a), math.sin(a), 0))
+            side = Vector((-out.y, out.x, 0))
+            # Lobes: the crown bulges and dips round its rim, so no two willows are drums.
+            lobe = 1 + 0.22 * noise.noise(Vector((math.cos(a) * 1.3 + seed, math.sin(a) * 1.3, layer * 0.7)))
+            ring = R * f_r * lobe
+            top = z_peak - (1 - f_r) * 0.6 + rng.uniform(-0.25, 0.2) - 0.25 * layer
+            dome_h = ring * rng.uniform(0.45, 0.65)
+            shoulder_z = top - dome_h
+            # Outer hem ragged: some strands nearly to the water, some a metre or two short.
+            bottom = WATER + hem + rng.uniform(0.0, 1.6) + (1.0 if rng.random() < 0.25 else 0.0)
+            prof = []
+            for th in np.linspace(0.08, math.pi / 2, 6):
+                th = float(th)
+                prof.append((ring * math.sin(th), shoulder_z + dome_h * math.cos(th)))
+            for t in np.linspace(0, 1, 7)[1:]:
+                t = float(t)
+                prof.append((ring * (1 + 0.07 * t - 0.05 * t * t), shoulder_z - (shoulder_z - bottom) * t))
+            path = [crown_c + out * d + Vector((0, 0, z - crown_c.z)) for d, z in prof]
+            dist = [0.0]
+            for p0, p1 in zip(path, path[1:]):
+                dist.append(dist[-1] + (p1 - p0).length)
+            total = dist[-1]
+            arc = 2 * math.pi / n * rng.uniform(1.25, 1.5) / 2  # half the strip's angular width
+            u0 = rng.random()
+            phase = rng.random()
+            prev = None
+            for (d, _z), p, dd in zip(prof, path, dist):
+                t = dd / total
+                hw = max(0.12, d * arc)
+                v0, v1 = bm.verts.new(p - side * hw), bm.verts.new(p + side * hw)
+                for v in (v0, v1):
+                    q = v.co - ell_c
+                    normals[v] = Vector((q.x / ell_r.x ** 2, q.y / ell_r.y ** 2, max(q.z, -ell_r.z * 0.3) / ell_r.z ** 2)).normalized()
+                if prev:
+                    quad = [prev[0], prev[1], v1, v0]
+                    gn = (prev[1].co - prev[0].co).cross(v0.co - prev[0].co)
+                    if gn.dot(out + Vector((0, 0, 0.5))) < 0:
+                        quad = list(reversed(quad))
+                    f = bm.faces.new(quad)
+                    for loop in f.loops:
+                        lv = loop.vert
+                        tt = prev[2] if lv in (prev[0], prev[1]) else t
+                        w_here = prev[3] if lv in (prev[0], prev[1]) else hw
+                        sgn = 1 if lv in (prev[1], v1) else -1
+                        loop[uv].uv = (u0 + 0.5 + sgn * w_here, 1 - tt)
+                        # Darker inside and low down, where little light gets in; lit on the dome.
+                        lit = 0.12 if dd < dist[5] else 0.0
+                        loop[col] = (max(0.0, min(1.0, (tt - 0.25) / 0.75)), phase, min(1.0, shade * (0.72 + 0.28 * (1 - tt)) + lit), 1)
+                prev = (v0, v1, t, hw)
     me = bpy.data.meshes.new(f"willow:strands-{index}")
     bm.to_mesh(me)
+    vn = [normals[v] for v in bm.verts]
     bm.free()
+    me.normals_split_custom_set_from_vertices(vn)
     obj = bpy.data.objects.new(f"willow:strands-{index}", me)
     LIVE.objects.link(obj)
     obj["mat"] = "willow"
@@ -786,7 +823,7 @@ def reed_clump():
         # Now and then a flag iris: a yellow or violet bloom on a stalk among the blades.
         if b % 17 == 0:
             top = root + Vector((0, 0, h * 0.95)) + lean * h * 0.6
-            hue = (0.74, 0.66, 0.34) if b % 22 == 0 else (0.45, 0.40, 0.58)
+            hue = (0.45, 0.40, 0.58)  # violet only: the yellow ones read as scraps of paper
             for k in range(3):
                 a2 = a + k * 2.094
                 d = Vector((math.cos(a2), math.sin(a2), 0))
@@ -876,8 +913,8 @@ meta = {"lilies": [], "flowers": [], "reeds": [], "plants": {}}
 bands = []
 zc = 5.0
 while zc > -30:
-    bands.append((zc, rng.uniform(0.9, 2.4), rng.uniform(-18, 2), rng.uniform(14, 30), rng.uniform(0, 6.283)))
-    zc -= rng.uniform(2.2, 3.6)
+    bands.append((zc, rng.uniform(1.6, 3.4), rng.uniform(-20, 0), rng.uniform(20, 40), rng.uniform(0, 6.283)))
+    zc -= rng.uniform(2.3, 3.6)
 
 
 def lily_spot(x, z):
@@ -896,16 +933,16 @@ while z > -31:
     x = -19.0
     while x < 27:
         px, pz = x + rng.uniform(-0.2, 0.2), z + rng.uniform(-0.2, 0.2)
-        x += rng.uniform(0.32, 0.5)
+        x += rng.uniform(0.24, 0.38)
         if math.hypot(px, pz) < 2.5 or pz > 1.5 or not lily_spot(px, pz):
             continue
         if on_boards(px, pz, 0.35) or bank_dist(px, pz) > -0.3:
             continue
-        s = rng.uniform(0.12, 0.36) * (1.0 if rng.random() > 0.2 else 0.6)
+        s = rng.uniform(0.14, 0.4) * (1.0 if rng.random() > 0.2 else 0.6)
         meta["lilies"].append([round(px, 3), round(pz, 3), round(s, 3), round(rng.uniform(0, 6.283), 3), rng.randrange(3)])
-        if rng.random() < 0.06:
+        if rng.random() < 0.13:
             meta["flowers"].append([round(px + rng.uniform(-0.1, 0.1), 3), round(pz + rng.uniform(-0.1, 0.1), 3), round(rng.uniform(0.85, 1.25), 3), round(rng.uniform(0, 6.283), 3)])
-    z -= 0.4
+    z -= 0.3
 
 # Reeds and irises along the shores, thinning out toward the boards.
 for key, poly in BANKS.items():
