@@ -144,7 +144,7 @@ function Sky({ swirlPaintingId }: { swirlPaintingId?: string }) {
  * of the frame darkens into the starred dark of the passage veil beyond, so
  * stepping through is one continuous fall into night.
  */
-export function LightDoor({ roomId, wall, offset, width, height, look, lineColor = '#ffe2b8', line = true, clearFrom = 5 }: { roomId: string; wall: Wall; offset: number; width: number; height: number; look?: VeilLook; lineColor?: string; /** Draw the outline of light (off where the theme frames the door itself). */ line?: boolean; /** Metres from the door at which its veil begins to show. */ clearFrom?: number }) {
+export function LightDoor({ roomId, wall, offset, width, height, look, lineColor = '#ffe2b8', line = true, clearFrom = 5, dimFrom = 2.2 }: { roomId: string; wall: Wall; offset: number; width: number; height: number; look?: VeilLook; lineColor?: string; /** Draw the outline of light (off where the theme frames the door itself). */ line?: boolean; /** Metres from the door at which its veil begins to show. */ clearFrom?: number; /** Metres from the door, inside, at which the screen starts fading into the veil. */ dimFrom?: number }) {
   const materials = useMemo(
     () => ({
       line: new THREE.MeshBasicMaterial({ color: new THREE.Color(lineColor).multiplyScalar(1.4), toneMapped: false }),
@@ -185,7 +185,7 @@ export function LightDoor({ roomId, wall, offset, width, height, look, lineColor
     const s = useMuseum.getState();
     const inHall = s.insideRoom && s.currentRoomId === roomId;
     if (inHall) {
-      const t = THREE.MathUtils.clamp((2.2 - d) / 1.8, 0, 1);
+      const t = THREE.MathUtils.clamp((dimFrom - d) / (dimFrom - 0.4), 0, 1);
       dim.current = t * t * (3 - 2 * t);
     } else if (dim.current > 0) {
       dim.current = Math.max(0, dim.current - delta / 1.1);

@@ -22,7 +22,7 @@ export function Atmosphere() {
     if (!fog) return;
     const roomId = useMuseum.getState().currentRoomId;
     const spec = roomId ? THEMES[getRoom(roomId).theme].fog : undefined;
-    const k = 1 - Math.exp(-delta * 1.5);
+    const k = 1 - Math.exp(-delta * (spec?.ease ?? 1.5));
     fog.density += ((spec?.density ?? 0) - fog.density) * k;
     if (spec) fog.color.lerp(target.set(spec.color), k);
   });

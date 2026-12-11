@@ -7,6 +7,7 @@ import { useMuseum } from '../state/store';
 import { SPAWN } from '../world/layout';
 import { pointInPolygon, toLocal, toWorld } from '../lib/geometry';
 import { roomAt, WORLD, type PlacedPainting } from '../world/world';
+import { carrier } from './carrier';
 import { resolveCollisions } from './collision';
 import { focusView } from './focusPose';
 
@@ -87,6 +88,7 @@ export function PlayerController() {
   // Review hook for scripts/screenshots.mjs: only with ?debug in the URL.
   useEffect(() => {
     playerRig.teleport = (x, z, yawRad, pitchRad) => {
+      carrier.interrupt?.();
       pos.current = [x, z];
       yaw.current = yawRad;
       pitch.current = pitchRad;
@@ -103,6 +105,7 @@ export function PlayerController() {
     if (!new URLSearchParams(location.search).has('debug')) return;
     const api = {
       teleport(x: number, z: number, yawRad = 0, pitchRad = 0) {
+        carrier.interrupt?.();
         pos.current = [x, z];
         yaw.current = yawRad;
         pitch.current = pitchRad;
@@ -415,9 +418,19 @@ export function PlayerController() {
     const s = useMuseum.getState();
     const focused = s.focusedPaintingId ? paintingById.get(s.focusedPaintingId) : undefined;
 
+    // Carried (the garden's boat): no walking; the carrier sets place, height and turn.
+    carrier.tick?.(dt);
+    const carried = carrier.active;
+    if (carried) {
+      yaw.current += carrier.yawDelta;
+      carrier.yawDelta = 0;
+      vel.current.set(0, 0);
+    }
     // Walking (only when not focused).
     // No walking until the galleries are ready (the loading screen is up).
-    if (!focused && s.walking && s.prepared) {
+    if (carried) {
+      // (handled below)
+    } else if (!focused && s.walking && s.prepared) {
       const k = keys.current;
       const fwd = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
       const strafe = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
@@ -436,16 +449,20 @@ export function PlayerController() {
     }
 
     const before: [number, number] = [pos.current[0], pos.current[1]];
-    pos.current[0] += vel.current.x * dt;
-    pos.current[1] += vel.current.y * dt;
-    resolveCollisions(pos.current, BODY_RADIUS, WORLD.colliders);
-    const moved = Math.hypot(pos.current[0] - before[0], pos.current[1] - before[1]);
+    if (carried) {
+      pos.current = [carrier.x, carrier.z];
+    } else {
+      pos.current[0] += vel.current.x * dt;
+      pos.current[1] += vel.current.y * dt;
+      resolveCollisions(pos.current, BODY_RADIUS, WORLD.colliders);
+    }
+    const moved = carried ? 0 : Math.hypot(pos.current[0] - before[0], pos.current[1] - before[1]);
 
     // Footsteps and a very slight head bob.
-    const room = roomAt(pos.current);
-    const groundTarget = groundAt(pos.current, room);
-    // A jump of more than a storey is a teleport: no easing.
-    ground.current = Math.abs(groundTarget - ground.current) > 1.5 ? groundTarget : ground.current + (groundTarget - ground.current) * Math.min(1, dt * 10);
+    const room = carried ? (WORLD.rooms.find((r) => r.def.id === carrier.roomId) ?? null) : roomAt(pos.current);
+    const groundTarget = carried ? carrier.y - EYE_HEIGHT : groundAt(pos.current, room);
+    // A jump of more than a storey is a teleport: no easing. Carried, the carrier's height is exact.
+    ground.current = carried || Math.abs(groundTarget - ground.current) > 1.5 ? groundTarget : ground.current + (groundTarget - ground.current) * Math.min(1, dt * 10);
     stride.current += moved;
     if (stride.current > STRIDE) {
       stride.current = 0;
@@ -482,8 +499,8 @@ export function PlayerController() {
       lastFocused.current = undefined;
     }
 
-    // Which painting is in front of the visitor.
-    if (!focused) s.setNearby(findNearby(pos.current, yaw.current));
+    // Which painting is in front of the visitor (none from a boat).
+    if (!focused) s.setNearby(carried ? null : findNearby(pos.current, yaw.current));
   });
 
   const lastFocused = useRef<PlacedPainting | undefined>(undefined);
