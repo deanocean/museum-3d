@@ -47,15 +47,26 @@ async function ride(label, until, maxSec = 240) {
 // In through the door: down the steps to the quay, in the mist, the boat waiting.
 const eyeAt = async (x, z) => {
   await page.evaluate(([x, z]) => window.__museum.teleportLocal('garden', x, z, 0, 0), [x, z]);
-  // The eye eases onto a new ground height over a few frames (headless frames are slow).
-  await page.waitForTimeout(9000);
-  return (await page.evaluate(() => window.__museum.where())).eye;
+  // The eye eases onto a new ground height over a few frames (headless frames are slow): wait till it settles.
+  let last = NaN;
+  for (let i = 0; i < 40; i++) {
+    await page.waitForTimeout(1500);
+    const eye = (await page.evaluate(() => window.__museum.where())).eye;
+    if (Math.abs(eye - last) < 0.003) return eye;
+    last = eye;
+  }
+  return last;
 };
 const eyes = [await eyeAt(0, 15.6), await eyeAt(0, 14.5), await eyeAt(0, 12.8)];
 console.log('  eye on the terrace, halfway down, on the quay:', eyes.join(', '));
 expect(Math.abs(eyes[0] - 1.65) < 0.05 && Math.abs(eyes[1] - 1.35) < 0.08 && Math.abs(eyes[2] - 1.05) < 0.05, 'the steps go down 0.6 m from the lobby floor to the quay');
 st = await local();
 expect(st.side === 'landing' && st.phase === 'moored' && st.clear === 0, `on the quay in the mist: ${JSON.stringify(st)}`);
+if (process.env.STEPS_ONLY) {
+  await close();
+  console.log(fail ? `${fail} failed` : 'all ok');
+  process.exit(fail ? 1 : 0);
+}
 // Through the arch into the boat.
 await page.evaluate(() => window.__museum.teleportLocal('garden', 0, 11.75, 0, 0));
 st = await ride('in', (s) => s.phase === 'moored' && s.side === 'lawn');

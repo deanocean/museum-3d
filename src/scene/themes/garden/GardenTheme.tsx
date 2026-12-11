@@ -95,10 +95,10 @@ export function GardenTheme({ room }: ThemeProps) {
       />
       <hemisphereLight ref={hemi} args={[MORNING.skyFill, MORNING.groundFill, MORNING.fill]} />
       <Ferry rotation={placement.rotation} />
-      {/* The door stands on the terrace at the lobby's level: out of sight once the mist has lifted (see Ferry). */}
+      {/* The door stands on the terrace at the lobby's level, outlined in light and veiled so it reads from the quay: out of sight once the mist has lifted (see Ferry). */}
       <group ref={door} position-y={-GARDEN.floor}>
         {def.doorways.map((d, i) => (
-          <LightDoor key={i} roomId={def.id} wall={room.walls[d.wall]} offset={d.offset} width={d.width} height={d.height} look={MORNING.veil} line={false} clearFrom={2.8} dimFrom={1.1} />
+          <LightDoor key={i} roomId={def.id} wall={room.walls[d.wall]} offset={d.offset} width={d.width} height={d.height} look={MORNING.veil} lineColor="#fff1d6" clearFrom={7} dimFrom={1.1} />
         ))}
       </group>
     </group>
