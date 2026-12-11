@@ -7,7 +7,8 @@ import { LightDoor } from '../NightTheme';
 import type { ThemeProps } from '../types';
 import { loadGarden, loadModelParts, tilingMap, type GardenAssets } from './assets';
 import { GardenSky, MORNING } from './GardenSky';
-import { DAY, setDaylight } from './daylight';
+import { DAY, MIST, setDaylight } from './daylight';
+import { Ferry, FERRY, routeSamples } from './Ferry';
 import { GardenWater } from './GardenWater';
 import { PaintedShore } from './PaintedShore';
 import { Scatter, simplified, updateScatters } from './scatter';
@@ -42,7 +43,8 @@ export function GardenTheme({ room }: ThemeProps) {
   useFrame((_, delta) => {
     WIND.time += Math.min(delta, 0.1);
     // The light follows the visitor along the walk, from morning into noon.
-    if (root.current) setDaylight(root.current.worldToLocal(eye.copy(camera.position)).x);
+    if (root.current) setDaylight(root.current.worldToLocal(eye.copy(camera.position)).x, MIST.clear);
+    if (door.current) door.current.visible = MIST.landing;
     const s = sun.current;
     if (s) {
       s.position.set(DAY.sunDir.x * 40 + 6, DAY.sunDir.y * 40, DAY.sunDir.z * 40 - 9);
@@ -59,6 +61,7 @@ export function GardenTheme({ room }: ThemeProps) {
   // The scattered plants, pads and far willows are sorted for the visitor's eye just before each frame is drawn
   // (once the eye has moved for it), so nothing out of view is drawn and far copies are lighter.
   const root = useRef<THREE.Group>(null);
+  const door = useRef<THREE.Group>(null);
   const scene = useThree((s) => s.scene);
   useEffect(() => {
     const prev = scene.onBeforeRender;
@@ -90,9 +93,13 @@ export function GardenTheme({ room }: ThemeProps) {
         intensity={MORNING.sunStrength * Math.PI * 0.8}
       />
       <hemisphereLight ref={hemi} args={[MORNING.skyFill, MORNING.groundFill, MORNING.fill]} />
-      {def.doorways.map((door, i) => (
-        <LightDoor key={i} roomId={def.id} wall={room.walls[door.wall]} offset={door.offset} width={door.width} height={door.height} look={MORNING.veil} line={false} clearFrom={2.8} />
-      ))}
+      <Ferry rotation={placement.rotation} />
+      {/* The door stands on the landing: out of sight once the mist has lifted (see Ferry). */}
+      <group ref={door}>
+        {def.doorways.map((d, i) => (
+          <LightDoor key={i} roomId={def.id} wall={room.walls[d.wall]} offset={d.offset} width={d.width} height={d.height} look={MORNING.veil} line={false} clearFrom={2.8} />
+        ))}
+      </group>
     </group>
   );
 }
@@ -131,6 +138,9 @@ function Built({ assets }: { assets: GardenAssets }) {
       'willow',
     );
     const live = { willow, iron, roses, shore, easel: easelWood, palette, wisteria } as Record<string, THREE.Material>;
+    // The landing at the door, its arch and roses: shown only while the mist hides them from the lawn (MIST.landing).
+    const landing: THREE.Mesh[] = [];
+    const bakedMats: { m: THREE.MeshBasicMaterial; gain: number }[] = [];
     scene.updateMatrixWorld(true);
     scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -160,13 +170,20 @@ function Built({ assets }: { assets: GardenAssets }) {
           lightMapIntensity: weathered ? gain * 0.55 : gain,
         });
         if (role === 'ground') calmGround(m.material as THREE.MeshBasicMaterial);
-        baked.push(m);
+        bakedMats.push({ m: m.material as THREE.MeshBasicMaterial, gain: (m.material as THREE.MeshBasicMaterial).lightMapIntensity });
+        // (three's loader drops the ':' from node names: 'baked:boards' arrives as 'bakedboards'.)
+        if (name.replace(':', '') === 'bakedboards') {
+          // The boards are the landing and the old walk to the lawn; the walk is water now (the boat crosses it).
+          m.geometry = keepTriangles(m.geometry, (z) => z > GARDEN.landing.z0 - 0.015);
+          landing.push(m);
+        } else baked.push(m);
       } else {
         m.material = live[role] ?? bark;
-        liveMeshes.push(m);
+        if (['livearch', 'liveroses'].includes(name.replace(':', ''))) landing.push(m);
+        else liveMeshes.push(m);
       }
     });
-    return { baked, live: liveMeshes, asset, willow, bark };
+    return { baked, live: liveMeshes, landing, bakedMats, asset, willow, bark };
   }, [scene, lightMap, meta, willowLeaves, rosesMap, wisteriaMap]);
 
   // Far willows round the pond: copies of the three near ones, one instanced draw per part, only those in view (or in the pond's mirror).
@@ -181,8 +198,8 @@ function Built({ assets }: { assets: GardenAssets }) {
       const src = parts.live.filter((m) => (m.userData.mat === 'willow' || m.userData.mat === 'bark') && m.name.endsWith(String(v)) && m.name.includes('willow'));
       const foot = GARDEN.willows[v].at;
       const toFoot = new THREE.Matrix4().makeTranslation(-foot[0], 0, -foot[1]);
-      const matrices = meta.farWillows
-        .filter((w, k) => k % 3 === v && keepFarWillow(w, k))
+      const matrices = [...meta.farWillows, ...SOUTH_BANK_WILLOWS]
+        .filter((w, k) => k % 3 === v && (k >= meta.farWillows.length || keepFarWillow(w, k)))
         .map(([x, z, s, yaw]) => {
           // Each a little different: some taller and narrower, some broad and low.
           const tall = 0.8 + ((((x * 7.13 + z * 3.71) % 1) + 1) % 1) * 0.45;
@@ -198,8 +215,28 @@ function Built({ assets }: { assets: GardenAssets }) {
     return g;
   }, [parts, meta]);
 
+  // The garden is in: the boat may bring the visitor out of the mist now.
+  useEffect(() => {
+    FERRY.ready = true;
+    return () => {
+      FERRY.ready = false;
+    };
+  }, []);
+  const landingSet = useRef<THREE.Group>(null);
+  useFrame(() => {
+    if (landingSet.current) landingSet.current.visible = MIST.landing;
+    // Under the mist the baked boards and banks are lit by its grey; the sun's share comes back with the sun.
+    const k = 0.62 + 0.38 * MIST.sun;
+    for (const { m, gain } of parts.bakedMats) m.lightMapIntensity = gain * k;
+  });
+
   return (
     <>
+      <group ref={landingSet}>
+        {parts.landing.map((m) => (
+          <primitive key={m.uuid} object={m} />
+        ))}
+      </group>
       {parts.baked.map((m) => (
         <primitive key={m.uuid} object={m} />
       ))}
@@ -249,12 +286,15 @@ function Lilies({ assets, pads }: { assets: GardenAssets; pads: Map<string, THRE
     const y = GARDEN.waterY + 0.006;
     // Painted pads (lilypad.png): a round, notched, mottled face, its outline soft under the multisampling.
     // Matte (Lambert): a pad's waxy sheen would catch the low sun and wash whole rafts to white.
-    const padMat = new THREE.MeshLambertMaterial({ map: assets.padMap, alphaTest: 0.35, alphaToCoverage: true, side: THREE.DoubleSide });
+    const padMat = revealing(new THREE.MeshLambertMaterial({ map: assets.padMap, alphaTest: 0.35, alphaToCoverage: true, side: THREE.DoubleSide }), 0);
+    // Open water down the boat's way (GARDEN.ferry).
+    const lane = routeSamples(0.35);
+    const clearOf = (x: number, z: number, r: number) => lane.every(([lx, lz]) => (lx - x) ** 2 + (lz - z) ** 2 > r * r);
     for (let v = 0; v < 3; v++) {
       const src = pads.get(`pad${v}`);
       if (!src) continue;
       // Each pad a hair above the last, so where two overlap one lies cleanly over the other.
-      const list = meta.lilies.filter((l) => l[4] === v).map(([x, z, s, yaw], i) => at(x, y + (i % 9) * 0.0015 + v * 0.0004, z, yaw, s));
+      const list = meta.lilies.filter((l) => l[4] === v && clearOf(l[0], l[1], 0.85)).map(([x, z, s, yaw], i) => at(x, y + (i % 9) * 0.0015 + v * 0.0004, z, yaw, s));
       // Young pads fresher, old ones bronzed at the rim: a little hue and value per pad.
       const colors = list.map((_, i) => {
         const h = Math.sin(i * 12.9898 + v * 78.233) * 43758.5453;
@@ -271,23 +311,25 @@ function Lilies({ assets, pads }: { assets: GardenAssets; pads: Map<string, THRE
     }
     const flower = pads.get('flower');
     if (flower) {
-      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide, emissive: '#3a2a2a', emissiveIntensity: 0.25 });
+      const mat = revealing(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide, emissive: '#3a2a2a', emissiveIntensity: 0.25 }), 0.15);
+      const flowers = meta.flowers.filter(([x, z]) => clearOf(x, z, 0.85));
       // Mostly white, some pink and rose, as Monet planted them.
       const hue = [new THREE.Color(1, 1, 1), new THREE.Color(1, 0.78, 0.84), new THREE.Color(1, 0.62, 0.72), new THREE.Color(1, 0.96, 0.82)];
       // In the noon pond pink and coral, as in the 1906 canvas.
       const noonHue = [new THREE.Color(1, 0.7, 0.76), new THREE.Color(1, 0.55, 0.52), new THREE.Color(1, 0.84, 0.88), new THREE.Color(1, 1, 1)];
-      const colors = meta.flowers.map(([x], i) => {
+      const colors = flowers.map(([x], i) => {
         const h = Math.sin(i * 7.31 + 1.7) * 43758.5453;
         const f = h - Math.floor(h);
         return (x > GARDEN.noon.light.to ? noonHue : hue)[f < 0.5 ? 0 : f < 0.72 ? 1 : f < 0.88 ? 2 : 3];
       });
-      const matrices = meta.flowers.map(([x, z, s, yaw]) => at(x, y + 0.01, z, yaw, s));
+      const matrices = flowers.map(([x, z, s, yaw]) => at(x, y + 0.01, z, yaw, s));
       g.add(new Scatter([{ geometry: flower.geometry, upTo: 14 }, { geometry: simplified(flower.geometry, 0.35), upTo: Infinity }], mat, matrices, { layer: UNMIRRORED_LAYER, colors }));
     }
     const reeds = pads.get('reeds');
     if (reeds) {
       const mat = swaying(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), 'reeds');
-      g.add(new Scatter([{ geometry: reeds.geometry, upTo: Infinity }], mat, meta.reeds.map(([x, z, s, yaw]) => at(x, GARDEN.waterY + 0.05, z, yaw, s)), { mirrorY: GARDEN.waterY }));
+      const spots = [...meta.reeds.filter(([x, z]) => clearOf(x, z, 0.8)), ...laneReeds()];
+      g.add(new Scatter([{ geometry: reeds.geometry, upTo: Infinity }], mat, spots.map(([x, z, s, yaw]) => at(x, GARDEN.waterY + 0.05, z, yaw, s)), { mirrorY: GARDEN.waterY }));
     }
     return g;
   }, [meta, pads, assets.padMap]);
@@ -355,10 +397,26 @@ function unit(seed: number) {
  * ground cover is thinned where it was densest. The far shore beyond is
  * PaintedShore's one soft band of trees.
  */
-function keepFarWillow([x, z]: readonly number[], k: number) {
+function keepFarWillow([x, z, s]: readonly number[], k: number) {
   const near = [GARDEN.pond, GARDEN.noon.pond].some(({ cx, cz, rx, rz }) => Math.hypot((x - cx) / rx, (z - cz) / rz) < 1.4);
-  return near && unit(k * 3.1 + 0.5) < 0.45;
+  // None whose strands would hang over the boat's way (a stray strand across the view in the mist reads as a fault).
+  const reach = 3.6 * s + 0.8;
+  const overLane = FERRY_LANE.some(([lx, lz]) => (lx - x) ** 2 + (lz - z) ** 2 < reach * reach);
+  return near && !overLane && unit(k * 3.1 + 0.5) < 0.45;
 }
+const FERRY_LANE = routeSamples(0.5);
+
+/**
+ * With the walk gone, the visitor on the lawn looks back across open water to the bank behind the
+ * landing, which the door used to fill: a few willows there, clear of the door's line, so it is
+ * not a bare hill. (x, z, scale, yaw; any index works, k mod 3 picks the model.)
+ */
+const SOUTH_BANK_WILLOWS: number[][] = [
+  [-4.2, 4.3, 1.1, 0.6],
+  [3.4, 4.9, 1.2, 2.2],
+  [-8.6, 3.2, 1.0, 4.1],
+  [8.2, 4.4, 1.15, 5.0],
+];
 
 /** Share of each plant's spots that stay (the rest of the list is left out). */
 const PLANT_KEEP: Record<string, number> = { grass_medium_02: 0.6, grass_medium_01: 0.8, shrub_03: 0.6, nettle_plant: 0.5 };
@@ -376,4 +434,64 @@ class BuiltGuard extends Component<{ children: ReactNode }, { failed: boolean }>
   render() {
     return this.state.failed ? null : this.props.children;
   }
+}
+
+/** Keeps only the triangles whose centre's z passes `keep` (geometry in the room's frame). */
+function keepTriangles(geometry: THREE.BufferGeometry, keep: (z: number) => boolean): THREE.BufferGeometry {
+  const pos = geometry.getAttribute('position');
+  const src = geometry.index ? Array.from(geometry.index.array) : Array.from({ length: pos.count }, (_, i) => i);
+  const out: number[] = [];
+  for (let i = 0; i < src.length; i += 3) {
+    const z = (pos.getZ(src[i]) + pos.getZ(src[i + 1]) + pos.getZ(src[i + 2])) / 3;
+    if (keep(z)) out.push(src[i], src[i + 1], src[i + 2]);
+  }
+  const g = geometry.clone();
+  g.setIndex(out);
+  return g;
+}
+
+/**
+ * Lily pads and flowers that open one by one as the mist lifts: each copy
+ * (known by where it floats) has its own moment in MIST.lilies, and grows
+ * from nothing to its size over a short while after it. `late` holds a
+ * material's copies back (the flowers come after their pads).
+ */
+function revealing<M extends THREE.Material>(material: M, late: number): M {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uReveal = { get value() { return MIST.lilies; } } as unknown as THREE.IUniform;
+    shader.vertexShader = 'uniform float uReveal;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+      float hOpen = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
+      float at = ${late.toFixed(2)} + hOpen * ${(0.8 - late).toFixed(2)};
+      transformed *= smoothstep(at, at + 0.2, uReveal);
+      #endif`,
+    );
+  };
+  material.customProgramCacheKey = () => `garden-reveal-${late}`;
+  return material;
+}
+
+/** Reeds either side of the boat's first stretch, so it leaves the landing down a narrow lane of water. */
+function laneReeds(): number[][] {
+  const out: number[][] = [];
+  const lane = routeSamples(0.3);
+  const { x0, x1 } = GARDEN.ferry.lane;
+  for (let i = 1; i < lane.length; i++) {
+    const [x, z] = lane[i];
+    if (x < x0 || x > x1 || lane[i][1] < lane[0][1] - 1.2) continue;
+    const [px, pz] = lane[i - 1];
+    const len = Math.hypot(x - px, z - pz) || 1;
+    const nx = -(z - pz) / len;
+    const nz = (x - px) / len;
+    for (const side of [-1, 1]) {
+      for (let k = 0; k < 2; k++) {
+        const r = unit(i * 7.1 + side * 3.3 + k * 1.7);
+        const off = 1.2 + r * 0.6 + k * 0.45;
+        out.push([x + nx * off * side + (unit(i + k * 9.1) - 0.5) * 0.25, z + nz * off * side, 0.85 + 0.45 * unit(i * 3.7 + k), unit(i * 5.3 + side) * 6.283]);
+      }
+    }
+  }
+  return out;
 }

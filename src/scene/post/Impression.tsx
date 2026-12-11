@@ -1,4 +1,5 @@
-import { DAY } from '../themes/garden/daylight';
+import { DAY, MIST } from '../themes/garden/daylight';
+import { WORLD } from '../../world/world';
 import { useFrame, useThree } from '@react-three/fiber';
 import { BlendFunction, Effect, EffectAttribute } from 'postprocessing';
 import { forwardRef, useImperativeHandle, useMemo } from 'react';
@@ -25,6 +26,10 @@ const fragment = /* glsl */ `
 uniform float uStrength;
 uniform float uScale;
 uniform vec3 uHaze;
+uniform float uMist;
+uniform float uTime;
+uniform vec3 uSun; // the sun's place on screen (ndc x, y) and how much of it is in view
+uniform vec3 uSunGlow;
 
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -77,6 +82,23 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   // Air: the far shore drawn into a luminous haze (not the sky, which is already its own colour).
   if (!sky) col = mix(col, uHaze, 0.16 * far * far * s);
 
+  // Mist (the way in by boat): never one flat grey. Slow drifts of lilac, green and rose through it, as Monet
+  // paints a morning on the Seine, and a glow where the sun is trying to come through.
+  if (uMist > 0.001) {
+    float fogged = sky ? 1.0 : smoothstep(1.2, 8.0, dist);
+    float aspect = texelSize.y / texelSize.x;
+    vec2 q = uv * vec2(aspect, 1.0);
+    float d1 = vnoise(q * 2.3 + vec2(uTime * 0.025, 0.3));
+    float d2 = vnoise(q * 4.1 - vec2(0.7, uTime * 0.018));
+    vec3 drift = mix(vec3(0.92, 0.9, 1.1), vec3(0.93, 1.06, 0.97), smoothstep(0.25, 0.75, d1));
+    drift *= mix(vec3(1.0), vec3(1.1, 0.97, 0.94), smoothstep(0.45, 0.85, d2));
+    float w = uMist * fogged;
+    col = mix(col, col * drift, w);
+    vec2 sp = (uv * 2.0 - 1.0 - uSun.xy) * vec2(aspect, 1.0);
+    float glow = exp(-dot(sp, sp) * 1.4) * 0.7 + exp(-dot(sp, sp) * 12.0) * 0.5;
+    col += uSunGlow * glow * uSun.z * mix(0.35, 1.0, fogged);
+  }
+
   // Colour, a little even up close so the whole reads as one canvas: blue-violet shadows, warm lights, high key, fuller colour.
   float g = s * (0.35 + 0.65 * reach);
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
@@ -108,10 +130,18 @@ class ImpressionEffect extends Effect {
         ['uStrength', new THREE.Uniform(0)],
         ['uScale', new THREE.Uniform(1)],
         ['uHaze', new THREE.Uniform(new THREE.Color('#e6dcc6'))],
+        ['uMist', new THREE.Uniform(0)],
+        ['uTime', new THREE.Uniform(0)],
+        ['uSun', new THREE.Uniform(new THREE.Vector3())],
+        ['uSunGlow', new THREE.Uniform(new THREE.Color())],
       ]),
     });
   }
 }
+
+const _up = new THREE.Vector3(0, 1, 0);
+/** The garden's turn in the world: its light is given in its own frame. */
+const GARDEN_ROTATION = WORLD.rooms.find((r) => r.def.id === 'garden')?.placement.rotation ?? 0;
 
 /** The rooms painted this way, with the haze each draws its distance into. */
 const ROOMS: Record<string, THREE.Color> = { garden: DAY.air };
@@ -121,7 +151,8 @@ export const Impression = forwardRef<ImpressionEffect>(function Impression(_, re
   const effect = useMemo(() => new ImpressionEffect(), []);
   useImperativeHandle(ref, () => effect, [effect]);
   const size = useThree((s) => s.size);
-  useFrame((_, dt) => {
+  const sun = useMemo(() => ({ dir: new THREE.Vector3(), ndc: new THREE.Vector3(), gold: new THREE.Color('#ffd9a0') }), []);
+  useFrame(({ camera }, dt) => {
     const { currentRoomId } = useMuseum.getState();
     const haze = currentRoomId ? ROOMS[currentRoomId] : undefined;
     const target = haze ? 1 : 0;
@@ -131,6 +162,19 @@ export const Impression = forwardRef<ImpressionEffect>(function Impression(_, re
     if (target === 0 && u.value < 0.002) u.value = 0;
     // Brush size follows the screen's height.
     effect.uniforms.get('uScale')!.value = Math.max(0.6, size.height / 900);
+    // The mist on the way into the garden, and the sun behind it (strongest as it starts to break through).
+    const mist = currentRoomId === 'garden' ? 1 - MIST.clear : 0;
+    effect.uniforms.get('uMist')!.value = mist;
+    effect.uniforms.get('uTime')!.value += dt;
+    const sunU = effect.uniforms.get('uSun')!.value as THREE.Vector3;
+    if (mist > 0.001) {
+      sun.dir.copy(DAY.sunDir).applyAxisAngle(_up, GARDEN_ROTATION);
+      sun.ndc.copy(camera.position).addScaledVector(sun.dir, 50).project(camera);
+      const ahead = sun.ndc.z < 1 && Math.abs(sun.ndc.x) < 2.2 && Math.abs(sun.ndc.y) < 2.2;
+      const k = (0.6 + 0.4 * Math.sin(Math.PI * Math.min(1, MIST.clear / 0.85))) * Math.min(1, mist * 4);
+      sunU.set(sun.ndc.x, sun.ndc.y, ahead ? k : 0);
+      (effect.uniforms.get('uSunGlow')!.value as THREE.Color).copy(sun.gold).multiplyScalar(0.5);
+    } else sunU.z = 0;
   });
   return <primitive object={effect} dispose={null} />;
 });

@@ -47,7 +47,7 @@ export interface ThemeEntry {
   ambience: AmbienceBed;
   footsteps: FootstepSurface;
   /** Exponential fog while the visitor is in the room. */
-  fog?: { color: string; density: number };
+  fog?: { color: string; density: number; /** How fast the fog follows changes (per second; default 1.5). */ ease?: number };
   /**
    * A world of its own: while the visitor is inside, every other room is
    * hidden, so the room may be open to the sky with nothing behind it.
@@ -159,7 +159,7 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     footsteps: 'stone',
     // Mutated every frame by the theme: morning haze clears toward noon (daylight.ts).
     fog: GARDEN_FOG,
-    canvasFog: false,
+    // The canvases take the fog too: the morning haze is too thin to touch them up close, but the mist on the way in must hide them.
     isolated: true,
     veil: MORNING.veil,
     warmViews: [

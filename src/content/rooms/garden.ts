@@ -4,8 +4,9 @@ import type { GroundLevel, RoomDef, Vec2 } from '../types';
  * Gallery III — the garden of light (光之花園). No room: Monet's water
  * garden at Giverny, a pond whose far reaches dissolve into a warm haze.
  *
- * Boards lead from the door over the water to a lawn on the south shore, and
- * there, ahead, is the view of the 1899 painting: the green Japanese bridge
+ * A boat carries the visitor from the door, through the morning mist, to a
+ * lawn on the south shore (GARDEN.ferry), and there, ahead, is the view of
+ * the 1899 painting: the green Japanese bridge
  * seen side-on across a pond of lilies, willows behind it. The painter's easel
  * stands at the lawn's edge, its canvas turned to the visitor coming up the
  * boards, so canvas and bridge are seen together on the way in. The lawn runs
@@ -129,6 +130,46 @@ export const GARDEN = {
     /** Where the light has fully turned: local x at which morning starts to give way, and where noon is whole. */
     light: { from: 11.8, to: 17.8 },
   },
+  /**
+   * The way in is by boat. Through the door the visitor stands on the landing
+   * in a thick morning mist, a small double-ended rowing boat waiting off its
+   * east end. Stepping into it, they are carried east down a reed-lined lane
+   * of water, round the south-east of the pond and back west along the lawn,
+   * while the mist thins (see ferry.ts): the far willows come first as masses
+   * of colour, the water turns from grey to a clear blue-green, the lilies
+   * open one by one, and the sun breaks through. The boat comes alongside the
+   * south lawn and the visitor steps out where the boards used to arrive, the
+   * easel and the bridge before them. The same boat takes them back into the
+   * mist and to the door. The old walk from the landing to the lawn is gone.
+   */
+  ferry: {
+    /** The boat's centreline from the landing (first point) to the lawn (last), room-local. */
+    route: [
+      [4.2, -1.2],
+      [6.2, -1.25],
+      [8.0, -1.9],
+      [9.1, -3.5],
+      [8.7, -5.3],
+      [7.0, -6.3],
+      [5.4, -5.9],
+      [4.1, -4.6],
+      [2.6, -3.85],
+      [0.6, -3.75],
+    ] as Vec2[],
+    /** Cruising speed, m/s. */
+    speed: 1.35,
+    /** Where the visitor steps ashore on the lawn, and which way they then face (the 1899 view). */
+    ashore: { at: [0.1, -5.1] as Vec2, yaw: -0.12 },
+    /** Where the visitor steps back onto the landing, facing the door. */
+    landing: { at: [1.2, -1.2] as Vec2, yaw: Math.PI },
+    /** Walk into one of these (room-local boxes) to board: off the landing's east end, or at the lawn's edge beside the boat. */
+    board: {
+      landing: { x0: 1.5, x1: 2.4, z0: -2.3, z1: -0.1 },
+      lawn: { x0: -1.4, x1: 2.4, z0: -4.9, z1: -4.3 },
+    },
+    /** Reed clumps either side of the first stretch, so the boat leaves down a narrow lane (x0 … x1, the two banks' z). */
+    lane: { x0: 4.6, x1: 8.4, north: -2.75, south: 0.25 },
+  },
 } as const;
 
 /** The bridge deck's height above the lawn at x (a parabolic arch). */
@@ -213,7 +254,7 @@ export const garden: RoomDef = {
   wallHeight: 6,
   doorways: [{ wall: GARDEN_OUTLINE.length - 1, offset: 0, width: 2.6, height: 3.8 }],
   intro:
-    '印象派畫家把畫架搬到戶外，想畫的不是東西本身，而是落在東西上的光。門外是莫內在吉維尼親手造的睡蓮池，沿著棧道走，光會從清晨一路走到黃昏。',
+    '印象派畫家把畫架搬到戶外，想畫的不是東西本身，而是落在東西上的光。門外有一艘小船，會載你穿過晨霧，到莫內在吉維尼親手造的睡蓮池；沿著池岸走，光會從清晨一路走到黃昏。',
   // At its true size, on the painter's easel (wall 4 is only a stand-in the easel overrides).
   paintings: [
     {
@@ -232,5 +273,17 @@ export const garden: RoomDef = {
     },
   ],
   levels: BRIDGE_LEVELS,
+  // The old walk from the landing to the lawn is water now: the boat (GARDEN.ferry) is the way across.
+  blocked: [
+    {
+      kind: 'pool',
+      outline: [
+        [-1.0, -2.42],
+        [1.0, -2.42],
+        [1.0, -4.45],
+        [-1.0, -4.45],
+      ],
+    },
+  ],
   frame: 'antiqueGilt',
 };

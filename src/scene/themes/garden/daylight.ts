@@ -75,19 +75,53 @@ export const DAY = {
   tint: M.tint.clone(),
 };
 
-/** The garden's fog, read by Atmosphere every frame (themes/index.ts). */
-export const GARDEN_FOG = { color: MORNING.haze, density: M.fogDensity };
+/** The garden's fog, read by Atmosphere every frame (themes/index.ts); `ease` lets it follow the mist closely. */
+export const GARDEN_FOG = { color: MORNING.haze, density: M.fogDensity, ease: 8 };
+
+/**
+ * The mist the visitor is carried through on the way in (ferry.ts), as one
+ * number, `clear`: 0 is the thick mist at the door, 1 the garden as it is.
+ * In between, things come back in the order a painter would lay them in:
+ * the willows first as soft masses of colour, then the water turning from
+ * grey to a clear, lit blue-green, then the lilies opening one by one
+ * (`lilies`), and last the sun breaking through (`sun`).
+ */
+export const MIST = {
+  clear: 1,
+  /** How far the lilies have opened, 0..1 (each pad at its own moment). */
+  lilies: 1,
+  /** How much of the sun is through, 0..1. */
+  sun: 1,
+  /** Whether the landing at the door (and its arch) is drawn: only while it is in the mist or near. */
+  landing: true,
+};
+
+/** The colours the mist passes through: the door's own pearl-green, then a gold where the sun first shows through it. */
+const MIST_GREY = new THREE.Color(MORNING.veil.base).lerp(new THREE.Color('#c9cdbb'), 0.35);
+const MIST_GOLD = new THREE.Color('#efe4c2');
+/** The pond under the mist, and the lit blue-green it turns as the mist lifts. */
+const WATER_GREY = new THREE.Color('#7d8478');
+const WATER_LIT = new THREE.Color('#3f7f76');
+const MIST_FOG = 0.16;
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+const _c = new THREE.Color();
+let lastX = NaN;
+let lastClear = NaN;
 
-/** Sets the light for a visitor at room-local x (the walk runs east, from morning into noon). */
-export function setDaylight(x: number) {
+/**
+ * Sets the light for a visitor at room-local x (the walk runs east, from
+ * morning into noon), seen through mist of clearness `clear` (MIST).
+ */
+export function setDaylight(x: number, clear = 1) {
   const { from, to } = GARDEN.noon.light;
   const t = smooth(from, to, x);
-  if (t === DAY.t) return;
+  if (t === DAY.t && x === lastX && clear === lastClear) return;
+  lastX = x;
+  lastClear = clear;
   DAY.t = t;
   DAY.sunDir.copy(MORNING.sunDir).lerp(NOON.sunDir, t).normalize();
   DAY.sunColor.copy(MORNING.sunColor).lerp(NOON.sunColor, t);
@@ -102,6 +136,34 @@ export function setDaylight(x: number) {
   DAY.air.copy(M.air).lerp(NOON.air, t);
   DAY.deep.copy(M.deep).lerp(NOON.deep, t);
   DAY.tint.copy(M.tint).lerp(NOON.tint, t);
+  let density = THREE.MathUtils.lerp(M.fogDensity, NOON.fogDensity, t);
+
+  MIST.clear = clear;
+  MIST.lilies = smooth(0.4, 0.88, clear);
+  MIST.sun = smooth(0.55, 0.95, clear);
+  if (clear < 1) {
+    const mist = 1 - clear;
+    // Thick at the door (a few metres' sight), thinning fast at first, so the far willows come back early as colour.
+    density = density * Math.pow(MIST_FOG / density, Math.pow(mist, 1.6));
+    // The mist's colour: pearl-green, warming to gold as the sun gets into it, then the morning's own haze.
+    const gold = smooth(0.35, 0.7, clear) * (1 - smooth(0.8, 1, clear));
+    _c.copy(MIST_GREY).lerp(MIST_GOLD, gold);
+    DAY.haze.lerp(_c, smooth(0.0, 0.85, mist));
+    DAY.air.lerp(_c, smooth(0.1, 0.9, mist));
+    // The sky is the mist, the sun a pale disc in it before it breaks through.
+    DAY.zenith.lerp(_c, smooth(0.05, 0.75, mist));
+    DAY.horizon.lerp(_c, smooth(0.0, 0.6, mist));
+    DAY.sunColor.multiplyScalar(0.3 + 0.7 * MIST.sun);
+    DAY.sunStrength *= 0.28 + 0.72 * MIST.sun;
+    // Mist is bright: it scatters the light all round, so shade is lifted and nothing goes dark in it.
+    DAY.fill *= 1.35 - 0.35 * MIST.sun;
+    DAY.skyFill.lerp(_c, mist * 0.6);
+    DAY.groundFill.lerp(_c, mist * 0.45);
+    // The water: grey under the mist, a lit blue-green as it lifts, then its own colour.
+    const lit = smooth(0.3, 0.65, clear) * (1 - smooth(0.85, 1, clear));
+    DAY.deep.lerp(WATER_LIT, lit * 0.8).lerp(WATER_GREY, 1 - smooth(0.25, 0.6, clear));
+    DAY.tint.lerp(_c.setRGB(0.78, 0.92, 0.88), lit * 0.5).lerp(_c.setRGB(0.95, 0.96, 0.93), (1 - smooth(0.25, 0.6, clear)) * 0.6);
+  }
   GARDEN_FOG.color = `#${DAY.haze.getHexString()}`;
-  GARDEN_FOG.density = THREE.MathUtils.lerp(M.fogDensity, NOON.fogDensity, t);
+  GARDEN_FOG.density = density;
 }
