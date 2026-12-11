@@ -33,7 +33,6 @@ const VIEWS = [
   ['14-noon-back', 40.8, -7.9, Math.PI / 2 - 0.3, 0.0],
 ];
 
-// QUERY=debug&msaa shoots the same views with multisampling on in the garden (to compare edges).
 const { page, errors, close } = await openMuseum({ query: process.env.QUERY ?? 'debug' });
 await page.waitForTimeout(Number(process.env.WAIT ?? 8000));
 const only = process.env.ONLY?.split(',');
