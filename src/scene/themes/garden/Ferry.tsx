@@ -277,10 +277,14 @@ export function Ferry({ rotation }: { rotation: number }) {
 const BANK_VERTEX = /* glsl */ `
 varying vec2 vUv;
 varying float vDist;
+varying vec3 vView;
+varying vec3 vNormal;
 void main() {
   vUv = uv;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vDist = -mv.z;
+  vView = -mv.xyz;
+  vNormal = normalMatrix * normal;
   gl_Position = projectionMatrix * mv;
 }`;
 const BANK_FRAGMENT = /* glsl */ `
@@ -290,17 +294,21 @@ uniform float uSeed;
 uniform float uAlpha;
 varying vec2 vUv;
 varying float vDist;
+varying vec3 vView;
+varying vec3 vNormal;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 void main() {
+  // Seen edge-on a sheet would show as a pale streak: it fades as it turns away (per pixel: a wide sheet turns a lot across the view).
+  float facing = abs(dot(normalize(vNormal), normalize(vView)));
   vec2 p = vUv * vec2(9.0, 2.6) + vec2(uSeed, 0.0);
   float n = noise(p + vec2(uTime * 0.04, 0.0)) * 0.6 + noise(p * 2.3 - vec2(uTime * 0.03, uSeed)) * 0.4;
-  float body = smoothstep(1.02, 0.45, vUv.y + (n - 0.5) * 0.45);
+  float body = smoothstep(1.02, 0.3, vUv.y + (n - 0.5) * 0.5);
   float sides = smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x);
-  float a = uAlpha * body * sides * (0.65 + 0.5 * n) * smoothstep(0.6, 2.2, vDist);
+  float a = uAlpha * body * sides * (0.65 + 0.5 * n) * smoothstep(0.6, 2.2, vDist) * smoothstep(0.12, 0.45, facing);
   gl_FragColor = vec4(uColor * (1.02 + 0.06 * n), clamp(a, 0.0, 1.0));
   #include <colorspace_fragment>
 }`;
@@ -308,7 +316,7 @@ void main() {
 function MistBank() {
   const sheets = useMemo(
     () =>
-      [-2.75, -3.1, -3.45, -3.8].map((z, i) => {
+      [-3.0, -3.35, -3.7, -4.05].map((z, i) => {
         const m = new THREE.ShaderMaterial({
           vertexShader: BANK_VERTEX,
           fragmentShader: BANK_FRAGMENT,
@@ -316,7 +324,7 @@ function MistBank() {
             uColor: { value: new THREE.Color() },
             uTime: { value: 0 },
             uSeed: { value: i * 3.7 },
-            uAlpha: { value: 0.8 },
+            uAlpha: { value: 0.68 },
           },
           transparent: true,
           depthWrite: false,
@@ -346,7 +354,7 @@ function MistBank() {
       u.uTime.value += dt;
       // The mist's colour as it is now, a shade lighter: a bank of it is denser, so brighter in the morning light.
       u.uColor.value.copy(DAY.haze).multiplyScalar(1.04);
-      u.uAlpha.value = 0.8 * (1 - MIST.clear / 0.2);
+      u.uAlpha.value = 0.68 * (1 - MIST.clear / 0.2);
     }
   });
   return <primitive object={group} />;

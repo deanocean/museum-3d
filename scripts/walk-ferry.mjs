@@ -52,7 +52,7 @@ expect(st.side === 'landing' && st.phase === 'moored' && st.clear === 0, `landin
 await page.evaluate(() => window.__museum.teleportLocal('garden', 1.8, -1.2, -Math.PI / 2, 0));
 st = await ride('in', (s) => s.phase === 'moored' && s.side === 'lawn');
 expect(Math.hypot(st.lx - 0.1, st.lz + 5.1) < 0.05, `set ashore on the lawn at (${st.lx}, ${st.lz})`);
-expect(Math.abs(st.yaw + 0.12) < 0.15, `facing the bridge (yaw ${st.yaw})`);
+expect(Math.abs(st.yaw + 0.38) < 0.15, `facing the bridge (yaw ${st.yaw})`);
 expect(st.room === 'garden' && st.inside, 'inside the garden');
 // The walk is water: trying to walk back to the landing goes nowhere.
 await page.keyboard.down('KeyS');

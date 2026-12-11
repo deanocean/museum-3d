@@ -103,6 +103,8 @@ const MIST_GOLD = new THREE.Color('#efe4c2');
 const WATER_GREY = new THREE.Color('#7d8478');
 const WATER_LIT = new THREE.Color('#3f7f76');
 const MIST_FOG = 0.16;
+/** The sun's colour as it first breaks through the mist. */
+const BURST = new THREE.Color(1.0, 0.78, 0.5);
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -139,8 +141,8 @@ export function setDaylight(x: number, clear = 1) {
   let density = THREE.MathUtils.lerp(M.fogDensity, NOON.fogDensity, t);
 
   MIST.clear = clear;
-  MIST.lilies = smooth(0.4, 0.88, clear);
-  MIST.sun = smooth(0.55, 0.95, clear);
+  MIST.lilies = smooth(0.42, 0.86, clear);
+  MIST.sun = smooth(0.52, 0.9, clear);
   if (clear < 1) {
     const mist = 1 - clear;
     // Thick at the door (a few metres' sight), thinning fast at first, so the far willows come back early as colour.
@@ -154,7 +156,11 @@ export function setDaylight(x: number, clear = 1) {
     DAY.zenith.lerp(_c, smooth(0.05, 0.75, mist));
     DAY.horizon.lerp(_c, smooth(0.0, 0.6, mist));
     DAY.sunColor.multiplyScalar(0.3 + 0.7 * MIST.sun);
-    DAY.sunStrength *= 0.28 + 0.72 * MIST.sun;
+    DAY.sunStrength *= 0.4 + 0.6 * MIST.sun;
+    // The moment the sun breaks through: for a few seconds its light is warmer and stronger than the day's own.
+    const burst = Math.sin(Math.PI * smooth(0.55, 1.0, clear));
+    DAY.sunColor.lerp(BURST, burst * 0.45).multiplyScalar(1 + burst * 0.5);
+    DAY.sunStrength *= 1 + burst * 0.6;
     // Mist is bright: it scatters the light all round, so shade is lifted and nothing goes dark in it.
     DAY.fill *= 1.35 - 0.35 * MIST.sun;
     DAY.skyFill.lerp(_c, mist * 0.6);

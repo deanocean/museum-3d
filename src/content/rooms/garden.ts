@@ -159,7 +159,7 @@ export const GARDEN = {
     /** Cruising speed, m/s. */
     speed: 1.35,
     /** Where the visitor steps ashore on the lawn, and which way they then face (the 1899 view). */
-    ashore: { at: [0.1, -5.1] as Vec2, yaw: -0.12 },
+    ashore: { at: [0.1, -5.1] as Vec2, yaw: -0.38 },
     /** Where the visitor steps back onto the landing, facing the door. */
     landing: { at: [1.2, -1.2] as Vec2, yaw: Math.PI },
     /** Walk into one of these (room-local boxes) to board: off the landing's east end, or at the lawn's edge beside the boat. */

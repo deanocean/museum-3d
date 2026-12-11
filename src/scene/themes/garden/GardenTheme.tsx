@@ -97,7 +97,7 @@ export function GardenTheme({ room }: ThemeProps) {
       {/* The door stands on the landing: out of sight once the mist has lifted (see Ferry). */}
       <group ref={door}>
         {def.doorways.map((d, i) => (
-          <LightDoor key={i} roomId={def.id} wall={room.walls[d.wall]} offset={d.offset} width={d.width} height={d.height} look={MORNING.veil} line={false} clearFrom={2.8} />
+          <LightDoor key={i} roomId={def.id} wall={room.walls[d.wall]} offset={d.offset} width={d.width} height={d.height} look={MORNING.veil} line={false} clearFrom={2.8} dimFrom={1.1} />
         ))}
       </group>
     </group>
@@ -459,6 +459,12 @@ function keepTriangles(geometry: THREE.BufferGeometry, keep: (z: number) => bool
 function revealing<M extends THREE.Material>(material: M, late: number): M {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uReveal = { get value() { return MIST.lilies; } } as unknown as THREE.IUniform;
+    // Before the sun is through, the mist's own light: a pad in shade must not read as a black hole in the water.
+    shader.uniforms.uLift = { get value() { return 0.45 * (1 - MIST.sun); } } as unknown as THREE.IUniform;
+    shader.fragmentShader = 'uniform float uLift;\n' + shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * uLift;',
+    );
     shader.vertexShader = 'uniform float uReveal;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>

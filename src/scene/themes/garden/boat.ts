@@ -178,8 +178,9 @@ export function buildBoat(): THREE.Group {
 
   const planks = tilingMap('oak_veneer_01');
   // Orange paint over oak: the grain still shows faintly through it.
-  const paint = new THREE.MeshStandardMaterial({ map: planks, color: '#e07a3c', roughness: 0.55 });
-  const varnish = new THREE.MeshStandardMaterial({ map: planks, color: '#a97b52', roughness: 0.42 });
+  const paint = new THREE.MeshStandardMaterial({ map: planks, color: '#f08a3a', roughness: 0.55 });
+  // Inside too the boat is La Yole's orange, a varnished, deeper shade of it.
+  const varnish = new THREE.MeshStandardMaterial({ map: planks, color: '#e07a38', roughness: 0.42 });
   const trim = new THREE.MeshStandardMaterial({ map: planks, color: '#8a5a34', roughness: 0.45 });
   const cream = new THREE.MeshStandardMaterial({ color: '#efe5cf', roughness: 0.5 });
   const cloth = new THREE.MeshStandardMaterial({ map: stripes(), roughness: 0.9 });
