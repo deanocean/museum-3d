@@ -55,8 +55,9 @@ void main() {
   float top = 4.5 + 5.5 * crowns + 1.2 * bumps;
   // Willow strands hanging from the crowns: vertical strokes, thin and irregular.
   float strands = pnoise(vec2(u * 900.0, y * 0.35), 900.0);
-  float edge = top - y + (strands - 0.5) * 2.2;
-  float alpha = smoothstep(-0.2, 1.6, edge);
+  // Feathered, not combed: a hard comb of strokes read as rain streaks or a broken image against the sky.
+  float edge = top - y + (strands - 0.5) * 1.0;
+  float alpha = smoothstep(-0.6, 2.6, edge);
   if (alpha < 0.01) discard;
 
   // Colour: deep blue-green in the body, sunlit yellow-green on the crowns, each dab a little different.
@@ -71,9 +72,8 @@ void main() {
   light += (sunSide - 0.5) * 0.5;
   vec3 col = mix(deep, mid, smoothstep(0.1, 0.5, light + 0.3 * (dab - 0.5)));
   col = mix(col, lit, smoothstep(0.45, 0.95, light + 0.35 * (dab - 0.5)));
-  // Touches of violet in the shade and of rose blossom here and there.
+  // Touches of violet in the shade.
   col = mix(col, vec3(0.30, 0.26, 0.36), 0.35 * smoothstep(0.65, 0.9, dab) * (1.0 - light));
-  col = mix(col, vec3(0.85, 0.62, 0.62), 0.5 * smoothstep(0.975, 0.995, hash(floor(vec2(u * 700.0, y * 2.0)))) * step(y, top - 1.0) * step(1.0, y));
   // The band sits in the haze: always partly dissolved, more toward its feathered top.
   col = mix(col, uHaze, 0.25 + 0.25 * smoothstep(top - 3.0, top + 1.0, y));
   gl_FragColor = vec4(col, alpha);
@@ -85,34 +85,29 @@ const HEIGHT = 13;
 
 export function PaintedShore() {
   const mesh = useMemo(() => {
-    // An open elliptical band round each pond, 1.42× its size, standing in the water so its foot meets its reflection;
-    // where it would cut across the other pond it is left out, so the two bands meet round the neck between them.
-    const ponds = [GARDEN.pond, GARDEN.noon.pond];
-    const within = (p: (typeof ponds)[number], x: number, z: number, k: number) => Math.hypot((x - p.cx) / p.rx, (z - p.cz) / p.rz) < k;
-    const seg = 256;
+    // One closed band round both ponds, far behind the willows on their shores: no ends to catch
+    // the eye where it would have broken off at the neck between the ponds.
+    const west = GARDEN.pond.cx - GARDEN.pond.rx;
+    const east = GARDEN.noon.pond.cx + GARDEN.noon.pond.rx;
+    const cx = (west + east) / 2;
+    const cz = (GARDEN.pond.cz + GARDEN.noon.pond.cz) / 2;
+    const rx = ((east - west) / 2) * 1.25;
+    const rz = Math.max(GARDEN.pond.rz, GARDEN.noon.pond.rz) * 1.65;
+    const seg = 384;
     const pos: number[] = [];
     const uv: number[] = [];
     const idx: number[] = [];
-    ponds.forEach((pond, n) => {
-      const other = ponds[1 - n];
-      const { cx, cz, rx, rz } = pond;
-      const base = pos.length / 3;
-      const keep: boolean[] = [];
-      for (let i = 0; i <= seg; i++) {
-        const a = (i / seg) * Math.PI * 2;
-        const x = cx + Math.cos(a) * rx * 1.42;
-        const z = cz + Math.sin(a) * rz * 1.42;
-        pos.push(x, GARDEN.waterY - 0.4, z, x, GARDEN.waterY - 0.4 + HEIGHT, z);
-        // The second band's noise runs on from the first's, so the two never repeat each other.
-        uv.push(i / seg + n * 0.37, 0, i / seg + n * 0.37, 1);
-        keep.push(!within(other, x, z, 1.25));
-      }
-      for (let i = 0; i < seg; i++) {
-        if (!keep[i] || !keep[i + 1]) continue;
-        const v = base + 2 * i;
-        idx.push(v, v + 2, v + 1, v + 1, v + 2, v + 3);
-      }
-    });
+    for (let i = 0; i <= seg; i++) {
+      const a = (i / seg) * Math.PI * 2;
+      const x = cx + Math.cos(a) * rx;
+      const z = cz + Math.sin(a) * rz;
+      pos.push(x, GARDEN.waterY - 0.4, z, x, GARDEN.waterY - 0.4 + HEIGHT, z);
+      uv.push(i / seg, 0, i / seg, 1);
+    }
+    for (let i = 0; i < seg; i++) {
+      const v = 2 * i;
+      idx.push(v, v + 2, v + 1, v + 1, v + 2, v + 3);
+    }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));

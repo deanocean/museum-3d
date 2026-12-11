@@ -8,11 +8,11 @@ import { writeFile } from 'node:fs/promises';
 import { openMuseum } from './lib/headless.mjs';
 
 const VIEWS = [
-  ['01-landing', 0, -3.4, 0, 0.0],
-  ['02-bridge-profile', 0, -5.5, -0.8, 0.0],
-  ['03-on-bridge', 4.2, -9.1, -Math.PI / 2, 0.0],
-  ['05-easel-view', 14.0, -10.0, 1.42, -0.06],
-  ['07-island-back', 15.5, -8.5, Math.PI / 2 - 0.2, 0.0],
+  ['01-landing', 0, -3.0, 0, 0.0],
+  ['02-painting-view', 0.1, -4.2, -0.12, -0.02],
+  ['04-on-bridge', -1.6, -11.1, -Math.PI / 2, 0.0],
+  ['09-pergola-inside', 14.4, -11.1, -Math.PI / 2, 0.05],
+  ['11-noon-easel-view', 23.25, -11.4, -1.855, -0.04],
 ];
 
 const { page, errors, close } = await openMuseum({ viewport: { width: 1280, height: 720 } });

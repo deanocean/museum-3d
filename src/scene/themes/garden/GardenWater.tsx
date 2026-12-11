@@ -94,9 +94,9 @@ const shader = {
 export function GardenWater() {
   const water = useMemo(() => {
     const r = new Reflector(new THREE.PlaneGeometry(170, 170), {
-      // Half resolution: the garden's painted haze softens the reflection anyway.
-      textureWidth: 512,
-      textureHeight: 512,
+      // Fine enough across that willow strands and the bridge's rails do not stair-step in the water.
+      textureWidth: 1024,
+      textureHeight: 640,
       clipBias: 0.002,
       shader,
     });

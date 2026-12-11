@@ -35,10 +35,11 @@ export function swaying<M extends THREE.MeshStandardMaterial>(material: M, kind:
         transformed.z += cos(uWindTime * 1.1 + ph * 1.7) * 0.035 * h * h;`,
     );
     if (kind === 'willow') {
-      shader.fragmentShader = 'varying float vShade;\n' + shader.fragmentShader.replace(
-        '#include <color_fragment>',
-        '#include <color_fragment>\n diffuseColor.rgb *= mix(0.55, 1.0, vShade);',
-      );
+      shader.fragmentShader = ('varying float vShade;\n' + shader.fragmentShader)
+        .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(0.55, 1.0, vShade);')
+        // Leaf cards carry the crown's own normals (outward from its middle): seen from behind they
+        // still face out, so three's back-face flip is undone (it turned every crown's top black from below).
+        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal *= faceDirection;\n#endif');
     }
   };
   material.customProgramCacheKey = () => `garden-${kind}`;
