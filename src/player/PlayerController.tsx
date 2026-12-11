@@ -222,6 +222,8 @@ export function PlayerController() {
           pos: [...pos.current],
           yaw: yaw.current,
           vel: [vel.current.x, vel.current.y],
+          /** The eye's height (world), for checking steps and levels. */
+          eye: +camera.position.y.toFixed(3),
         };
       },
       state() {

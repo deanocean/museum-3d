@@ -1,7 +1,8 @@
+import { useFrame } from '@react-three/fiber';
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { GARDEN } from '../../../content/rooms/garden';
-import { DAY } from './daylight';
+import { DAY, MIST } from './daylight';
 
 /**
  * The far shore, painted rather than modelled: one band of trees all round
@@ -132,5 +133,9 @@ export function PaintedShore() {
     m.renderOrder = -5; // after the sky, before anything else see-through
     return m;
   }, []);
+  // Its south side runs behind the channel, through the harbour: from the harbour (in the mist) it is not drawn.
+  useFrame(() => {
+    mesh.visible = !MIST.landing;
+  });
   return <primitive object={mesh} />;
 }

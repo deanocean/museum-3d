@@ -10,11 +10,12 @@ import { BOAT, buildBoat, buildMooring } from './boat';
 import { DAY, MIST } from './daylight';
 
 /**
- * The way into the garden: the boat at the landing (GARDEN.ferry). Walk into
- * it and it carries you, seated, down the route while the mist lifts
- * (MIST.clear, read by daylight.ts), and sets you ashore on the lawn; from
- * there it takes you back into the mist and to the door. You can look round
- * freely the whole way; the view turns with the boat.
+ * The way into the garden: the boat at the harbour's quay (GARDEN.ferry).
+ * Walk through the arch into it and it carries you, seated, up the channel
+ * into thick mist (MIST.thick) and out over the pond while the mist lifts
+ * (MIST.clear, read by daylight.ts), and sets you ashore on the jetty; from
+ * there it takes you back into the mist and to the harbour. You can look
+ * round freely the whole way; the view turns with the boat.
  *
  * While carrying, it drives the player controller through `carrier`, which
  * the controller ticks first thing each frame, so boat and eye always agree.
@@ -50,14 +51,23 @@ const smooth = (a: number, b: number, x: number) => {
 };
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const inBox = (p: THREE.Vector3, b: { x0: number; x1: number; z0: number; z1: number }) => p.x >= b.x0 && p.x <= b.x1 && p.z >= b.z0 && p.z <= b.z1;
-/** On the landing at the door (room-local), where the mist stays thick. */
-const onLanding = (p: THREE.Vector3) => p.z > GARDEN.landing.z0 - 0.05 && Math.abs(p.x) < GARDEN.landing.x1 + 0.3;
+/** On the harbour's side of the channel (room-local): the quay, the steps, the terrace at the door. */
+const onLanding = (p: THREE.Vector3) => p.z > (GARDEN.channel.z0 + GARDEN.channel.z1) / 2;
 
 /** How clear the air is `f` of the way along a crossing (dir +1 in, −1 out). */
 function clearness(f: number, dir: number) {
-  // In: some five seconds of mist, then the garden comes back over the next eight or so.
-  // Out: the mist closes in sooner, and the door is there in it.
-  return dir > 0 ? smooth(0.27, 0.9, f) : 1 - smooth(0.05, 0.62, f);
+  // In: the channel's mist, then out on the pond the garden comes back over the last stretch, the boat slowing into the jetty.
+  // Out: the mist closes in as the boat enters the channel, and the harbour is there in it.
+  const { lift } = F.mist;
+  return dir > 0 ? smooth(lift, 0.97, f) : 1 - smooth(0.02, 1 - lift - 0.02, f);
+}
+
+/** How thick the channel's mist is `f` of the way along (the same stretch of water either way). */
+function thickness(f: number, dir: number) {
+  const u = dir > 0 ? f : 1 - f;
+  const [a, b] = F.mist.thick;
+  // It thins only as the pond's mist starts to lift, so the jetty ahead is not given away in it.
+  return smooth(a, b, u) * (1 - smooth(F.mist.lift - 0.04, F.mist.lift + 0.1, u));
 }
 
 export function Ferry({ rotation }: { rotation: number }) {
@@ -121,6 +131,7 @@ export function Ferry({ rotation }: { rotation: number }) {
       const pose = playerRig.pose?.();
       if (pose) parent.worldToLocal(local.set(pose[0], 0, pose[1]));
       let clear = st.side === 'landing' ? 0 : 1;
+      let thick = 0;
 
       if (st.phase === 'moored' && st.letGo) {
         // Set ashore last frame, exactly where the step ends: the visitor walks on from here.
@@ -178,6 +189,7 @@ export function Ferry({ rotation }: { rotation: number }) {
         carrier.y = eye.y;
         carrier.z = eye.z;
         clear = clearness(f, st.dir);
+        thick = thickness(f, st.dir);
         if (remaining < 0.004 && !st.paused) {
           st.phase = 'alighting';
           st.t = 0;
@@ -210,7 +222,8 @@ export function Ferry({ rotation }: { rotation: number }) {
       }
 
       MIST.clear = clear;
-      // The landing (and its arch and lantern) is drawn only while the mist hides the lawn from it, or the visitor is on it.
+      MIST.thick = thick;
+      // The harbour (and its arch and lantern) is drawn only while the mist hides the pond from it, or the visitor is on it.
       MIST.landing = st.side === 'landing' ? st.phase !== 'sailing' || clear < 0.04 : st.phase === 'sailing' && clear < 0.04;
       mooring.visible = MIST.landing;
     };
@@ -261,18 +274,20 @@ export function Ferry({ rotation }: { rotation: number }) {
     <>
       <MistBank />
       <primitive object={boat} />
-      {/* The mooring post off the landing's east end, its lantern a warm point in the mist. */}
-      <primitive object={mooring} position={[GARDEN.landing.x1 + 0.12, 0, -0.35]} />
+      {/* The mooring post at the quay's corner beside the boat, its lantern a warm point in the mist. */}
+      <primitive object={mooring} position={[GARDEN.harbour.quay.x1 - 0.15, 0, GARDEN.harbour.quay.z0 + 0.12]} />
     </>
   );
 }
 
 /**
- * A bank of mist lying on the water between the landing and the lawn, so that
- * from the door the garden is not there yet, only the boat and the lane of
- * reeds leading off east. Drawn only while the landing is (MIST.landing).
- * Soft billows, thick low down and thinning upward, in the mist's own colour;
- * a sheet the visitor comes close to melts away rather than show its edge.
+ * Banks of mist lying on the channel. From the quay, one ahead of the boat:
+ * the way on is white, only the boat, the arch and the reeds either side are
+ * there (drawn with the harbour, MIST.landing). From the pond, one at the
+ * channel's mouth, so that looking back the way leads into mist and the
+ * harbour is not there. Soft billows, thick low down and thinning upward, in
+ * the mist's own colour; a sheet the visitor comes close to melts away rather
+ * than show its edge.
  */
 const BANK_VERTEX = /* glsl */ `
 varying vec2 vUv;
@@ -314,48 +329,58 @@ void main() {
 }`;
 
 function MistBank() {
-  const sheets = useMemo(
-    () =>
-      [-3.0, -3.35, -3.7, -4.05].map((z, i) => {
-        const m = new THREE.ShaderMaterial({
-          vertexShader: BANK_VERTEX,
-          fragmentShader: BANK_FRAGMENT,
-          uniforms: {
-            uColor: { value: new THREE.Color() },
-            uTime: { value: 0 },
-            uSeed: { value: i * 3.7 },
-            uAlpha: { value: 0.68 },
-          },
-          transparent: true,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-          fog: false,
-        });
-        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(17, 4.2), m);
-        // From well west of the landing to past the lawn's eastern tip, standing on the water.
-        mesh.position.set(-2.0 + i * 0.2, GARDEN.waterY + 2.1, z);
-        mesh.renderOrder = 5 + i;
-        mesh.userData.bake = 'skip';
-        return mesh;
-      }),
-    [],
-  );
-  useEffect(() => () => sheets.forEach((m) => (m.material as THREE.Material).dispose()), [sheets]);
-  const group = useMemo(() => {
-    const g = new THREE.Group();
-    sheets.forEach((m) => g.add(m));
-    return g;
-  }, [sheets]);
+  const make = (zs: readonly number[], width: number, seed: number) =>
+    zs.map((z, i) => {
+      const m = new THREE.ShaderMaterial({
+        vertexShader: BANK_VERTEX,
+        fragmentShader: BANK_FRAGMENT,
+        uniforms: {
+          uColor: { value: new THREE.Color() },
+          uTime: { value: 0 },
+          uSeed: { value: seed + i * 3.7 },
+          uAlpha: { value: 0.68 },
+        },
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        fog: false,
+      });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, 4.2), m);
+      mesh.position.set(-0.1 + i * 0.08, GARDEN.waterY + 2.1, z);
+      mesh.renderOrder = 5 + i;
+      mesh.userData.bake = 'skip';
+      return mesh;
+    });
+  // Only the channel's width (its banks rise either side): wider, a sheet would cut a hard line into the grass.
+  const banks = useMemo(() => ({ harbour: make([7.0, 6.6, 6.2, 5.8], 4.6, 0), pond: make([4.6, 5.1, 5.6], 4.6, 11) }), []);
+  useEffect(() => () => [...banks.harbour, ...banks.pond].forEach((m) => (m.material as THREE.Material).dispose()), [banks]);
+  const groups = useMemo(() => {
+    const g = (list: THREE.Mesh[]) => {
+      const grp = new THREE.Group();
+      list.forEach((m) => grp.add(m));
+      return grp;
+    };
+    return { harbour: g(banks.harbour), pond: g(banks.pond) };
+  }, [banks]);
   useFrame((_, dt) => {
-    group.visible = MIST.landing && MIST.clear < 0.2;
-    if (!group.visible) return;
-    for (const m of sheets) {
-      const u = (m.material as THREE.ShaderMaterial).uniforms;
-      u.uTime.value += dt;
-      // The mist's colour as it is now, a shade lighter: a bank of it is denser, so brighter in the morning light.
-      u.uColor.value.copy(DAY.haze).multiplyScalar(1.04);
-      u.uAlpha.value = 0.68 * (1 - MIST.clear / 0.2);
-    }
+    groups.harbour.visible = MIST.landing && MIST.clear < 0.2;
+    groups.pond.visible = !MIST.landing;
+    const tint = (list: THREE.Mesh[], alpha: number) => {
+      for (const m of list) {
+        const u = (m.material as THREE.ShaderMaterial).uniforms;
+        u.uTime.value += dt;
+        // The mist's colour as it is now, a shade lighter: a bank of it is denser, so brighter in the morning light.
+        u.uColor.value.copy(DAY.haze).multiplyScalar(1.04);
+        u.uAlpha.value = alpha;
+      }
+    };
+    if (groups.harbour.visible) tint(banks.harbour, 0.68 * (1 - MIST.clear / 0.2));
+    if (groups.pond.visible) tint(banks.pond, 0.38);
   });
-  return <primitive object={group} />;
+  return (
+    <>
+      <primitive object={groups.harbour} />
+      <primitive object={groups.pond} />
+    </>
+  );
 }
