@@ -43,7 +43,7 @@ export function GardenTheme({ room }: ThemeProps) {
   useFrame((_, delta) => {
     WIND.time += Math.min(delta, 0.1);
     // The light follows the visitor along the walk, from morning into noon.
-    if (root.current) setDaylight(root.current.worldToLocal(eye.copy(camera.position)).x, MIST.clear);
+    if (root.current) setDaylight(root.current.worldToLocal(eye.copy(camera.position)).x, MIST.clear, MIST.thick);
     if (door.current) door.current.visible = MIST.landing;
     const s = sun.current;
     if (s) {
@@ -75,7 +75,8 @@ export function GardenTheme({ room }: ThemeProps) {
   }, [scene, camera]);
 
   return (
-    <group ref={root} position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
+    // The garden lies below the lobby (GARDEN.floor): steps go down from the door to the harbour.
+    <group ref={root} position={[placement.position[0], GARDEN.floor, placement.position[1]]} rotation-y={placement.rotation}>
       <GardenSky />
       <GardenWater />
       <PaintedShore />
@@ -94,8 +95,8 @@ export function GardenTheme({ room }: ThemeProps) {
       />
       <hemisphereLight ref={hemi} args={[MORNING.skyFill, MORNING.groundFill, MORNING.fill]} />
       <Ferry rotation={placement.rotation} />
-      {/* The door stands on the landing: out of sight once the mist has lifted (see Ferry). */}
-      <group ref={door}>
+      {/* The door stands on the terrace at the lobby's level: out of sight once the mist has lifted (see Ferry). */}
+      <group ref={door} position-y={-GARDEN.floor}>
         {def.doorways.map((d, i) => (
           <LightDoor key={i} roomId={def.id} wall={room.walls[d.wall]} offset={d.offset} width={d.width} height={d.height} look={MORNING.veil} line={false} clearFrom={2.8} dimFrom={1.1} />
         ))}
@@ -131,14 +132,14 @@ function Built({ assets }: { assets: GardenAssets }) {
     calmGround(shore);
     // The painter's things: an old walnut easel and a palette of wet colours.
     const easelWood = new THREE.MeshStandardMaterial({ map: planks, color: new THREE.Color('#5c4a3a'), roughness: 0.75 });
-    const palette = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 });
+    const palette = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
     // Wisteria over the pergola: leaf sprays and hanging racemes, swaying like the willow strands.
     const wisteria = swaying(
       new THREE.MeshStandardMaterial({ map: wisteriaMap, alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.8 }),
       'willow',
     );
     const live = { willow, iron, roses, shore, easel: easelWood, palette, wisteria } as Record<string, THREE.Material>;
-    // The landing at the door, its arch and roses: shown only while the mist hides them from the lawn (MIST.landing).
+    // The harbour at the door, its arch and roses: shown only while the mist hides them from the pond (MIST.landing).
     const landing: THREE.Mesh[] = [];
     const bakedMats: { m: THREE.MeshBasicMaterial; gain: number }[] = [];
     scene.updateMatrixWorld(true);
@@ -171,12 +172,9 @@ function Built({ assets }: { assets: GardenAssets }) {
         });
         if (role === 'ground') calmGround(m.material as THREE.MeshBasicMaterial);
         bakedMats.push({ m: m.material as THREE.MeshBasicMaterial, gain: (m.material as THREE.MeshBasicMaterial).lightMapIntensity });
-        // (three's loader drops the ':' from node names: 'baked:boards' arrives as 'bakedboards'.)
-        if (name.replace(':', '') === 'bakedboards') {
-          // The boards are the landing and the old walk to the lawn; the walk is water now (the boat crosses it).
-          m.geometry = keepTriangles(m.geometry, (z) => z > GARDEN.landing.z0 - 0.015);
-          landing.push(m);
-        } else baked.push(m);
+        // (three's loader drops the ':' from node names: 'baked:harbour' arrives as 'bakedharbour'.)
+        if (name.replace(':', '') === 'bakedharbour') landing.push(m);
+        else baked.push(m);
       } else {
         m.material = live[role] ?? bark;
         if (['livearch', 'liveroses'].includes(name.replace(':', ''))) landing.push(m);
@@ -210,7 +208,7 @@ function Built({ assets }: { assets: GardenAssets }) {
       // The whole tree's bounds for every part, so a trunk and its crown come and go together.
       const box = new THREE.Box3();
       for (const m of src) box.union(new THREE.Box3().setFromBufferAttribute(m.geometry.getAttribute('position') as THREE.BufferAttribute));
-      for (const m of src) g.add(new Scatter([{ geometry: m.geometry, upTo: Infinity }], m.userData.mat === 'willow' ? farLeaves : (m.material as THREE.Material), matrices, { mirrorY: GARDEN.waterY, bounds: box.getBoundingSphere(new THREE.Sphere()) }));
+      for (const m of src) g.add(new Scatter([{ geometry: m.geometry, upTo: Infinity }], m.userData.mat === 'willow' ? farLeaves : (m.material as THREE.Material), matrices, { mirrorY: GARDEN.waterY + GARDEN.floor, bounds: box.getBoundingSphere(new THREE.Sphere()) }));
     }
     return g;
   }, [parts, meta]);
@@ -328,8 +326,8 @@ function Lilies({ assets, pads }: { assets: GardenAssets; pads: Map<string, THRE
     const reeds = pads.get('reeds');
     if (reeds) {
       const mat = swaying(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), 'reeds');
-      const spots = [...meta.reeds.filter(([x, z]) => clearOf(x, z, 0.8)), ...laneReeds()];
-      g.add(new Scatter([{ geometry: reeds.geometry, upTo: Infinity }], mat, spots.map(([x, z, s, yaw]) => at(x, GARDEN.waterY + 0.05, z, yaw, s)), { mirrorY: GARDEN.waterY }));
+      const spots = [...meta.reeds.filter(([x, z]) => clearOf(x, z, 0.8)), ...channelReeds()];
+      g.add(new Scatter([{ geometry: reeds.geometry, upTo: Infinity }], mat, spots.map(([x, z, s, yaw]) => at(x, GARDEN.waterY + 0.05, z, yaw, s)), { mirrorY: GARDEN.waterY + GARDEN.floor }));
     }
     return g;
   }, [meta, pads, assets.padMap]);
@@ -407,15 +405,15 @@ function keepFarWillow([x, z, s]: readonly number[], k: number) {
 const FERRY_LANE = routeSamples(0.5);
 
 /**
- * With the walk gone, the visitor on the lawn looks back across open water to the bank behind the
- * landing, which the door used to fill: a few willows there, clear of the door's line, so it is
- * not a bare hill. (x, z, scale, yaw; any index works, k mod 3 picks the model.)
+ * The south bank, either side of the channel's mouth: from the jetty the visitor looks back to
+ * willows framing the way they came, the channel running off between them into the mist.
+ * (x, z, scale, yaw; any index works, k mod 3 picks the model.)
  */
 const SOUTH_BANK_WILLOWS: number[][] = [
-  [-4.2, 4.3, 1.1, 0.6],
-  [3.4, 4.9, 1.2, 2.2],
-  [-8.6, 3.2, 1.0, 4.1],
-  [8.2, 4.4, 1.15, 5.0],
+  [-6.0, 5.6, 1.1, 0.6],
+  [5.6, 6.4, 1.2, 2.2],
+  [-9.4, 3.0, 1.0, 4.1],
+  [8.8, 4.2, 1.15, 5.0],
 ];
 
 /** Share of each plant's spots that stay (the rest of the list is left out). */
@@ -434,20 +432,6 @@ class BuiltGuard extends Component<{ children: ReactNode }, { failed: boolean }>
   render() {
     return this.state.failed ? null : this.props.children;
   }
-}
-
-/** Keeps only the triangles whose centre's z passes `keep` (geometry in the room's frame). */
-function keepTriangles(geometry: THREE.BufferGeometry, keep: (z: number) => boolean): THREE.BufferGeometry {
-  const pos = geometry.getAttribute('position');
-  const src = geometry.index ? Array.from(geometry.index.array) : Array.from({ length: pos.count }, (_, i) => i);
-  const out: number[] = [];
-  for (let i = 0; i < src.length; i += 3) {
-    const z = (pos.getZ(src[i]) + pos.getZ(src[i + 1]) + pos.getZ(src[i + 2])) / 3;
-    if (keep(z)) out.push(src[i], src[i + 1], src[i + 2]);
-  }
-  const g = geometry.clone();
-  g.setIndex(out);
-  return g;
 }
 
 /**
@@ -479,23 +463,16 @@ function revealing<M extends THREE.Material>(material: M, late: number): M {
   return material;
 }
 
-/** Reeds either side of the boat's first stretch, so it leaves the landing down a narrow lane of water. */
-function laneReeds(): number[][] {
+/** Reeds along both edges of the channel, thick, so in the mist the boat glides between two walls of them. */
+function channelReeds(): number[][] {
   const out: number[][] = [];
-  const lane = routeSamples(0.3);
-  const { x0, x1 } = GARDEN.ferry.lane;
-  for (let i = 1; i < lane.length; i++) {
-    const [x, z] = lane[i];
-    if (x < x0 || x > x1 || lane[i][1] < lane[0][1] - 1.2) continue;
-    const [px, pz] = lane[i - 1];
-    const len = Math.hypot(x - px, z - pz) || 1;
-    const nx = -(z - pz) / len;
-    const nz = (x - px) / len;
-    for (const side of [-1, 1]) {
-      for (let k = 0; k < 2; k++) {
-        const r = unit(i * 7.1 + side * 3.3 + k * 1.7);
-        const off = 1.2 + r * 0.6 + k * 0.45;
-        out.push([x + nx * off * side + (unit(i + k * 9.1) - 0.5) * 0.25, z + nz * off * side, 0.85 + 0.45 * unit(i * 3.7 + k), unit(i * 5.3 + side) * 6.283]);
+  const { x0, x1, z0, z1 } = GARDEN.channel;
+  let i = 0;
+  for (let z = z0 + 1.2; z < z1 - 0.2; z += 0.38) {
+    for (const [edge, side] of [[x0, -1], [x1, 1]] as const) {
+      for (let k = 0; k < 2; k++, i++) {
+        const x = edge - side * (0.25 - k * 0.45 - unit(i * 3.1) * 0.25);
+        out.push([x, z + (unit(i * 7.7) - 0.5) * 0.3, 0.9 + 0.5 * unit(i * 1.9), unit(i * 5.3) * 6.283]);
       }
     }
   }

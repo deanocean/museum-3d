@@ -6,7 +6,7 @@ import { tilingMap } from './assets';
  * The boat that carries the visitor into the garden: a small double-ended
  * rowing boat of the kind the Seine boaters took out at Chatou, painted the
  * warm orange of Renoir's La Yole, varnished inside, with red-and-white
- * striped cushions on its seats, a pair of oars shipped along the thwarts
+ * striped cushions on its seats, a pair of oars left trailing in their locks,
  * and a boater's straw hat left on the end seat.
  *
  * Boat frame: +x along the keel (either end may lead), +y up, origin on the
@@ -237,29 +237,32 @@ export function buildBoat(): THREE.Group {
     cushion(u * HALF_L, 0.235, w * 1.55, 0.38);
   }
 
-  // Oarlocks, and the oars shipped along the thwarts, blades toward one end.
+  // Oarlocks, and the oars left in them as the rower let go: handles inboard ahead of the seat,
+  // blades trailing astern alongside the hull, just above the water.
   for (const side of [-1, 1]) {
     const lock = hullPoint(0.16, 1, side, 0, new THREE.Vector3()).add(new THREE.Vector3(0, 0.05, 0));
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.007, 6, 12, Math.PI), brass);
     ring.position.copy(lock);
     ring.rotation.y = Math.PI / 2;
     boat.add(ring);
-    const z = side * (midW - 0.1);
-    const a = new THREE.Vector3(-1.25, 0.22, z);
-    const b = new THREE.Vector3(1.05, 0.26, z * 0.85);
-    boat.add(new THREE.Mesh(rod([a, b], 0.019, 8), varnish));
+    const d = new THREE.Vector3(-1, -0.16, side * 0.2).normalize();
+    const a = lock.clone().addScaledVector(d, -0.8).add(new THREE.Vector3(0, 0, -side * 0.06));
+    const b = lock.clone().addScaledVector(d, 1.25);
+    boat.add(new THREE.Mesh(rod([a, lock, b], 0.019, 8), varnish));
     // Leather sleeve where the oar works in its lock.
-    const sleeve = new THREE.Mesh(rod([a.clone().lerp(b, 0.48), a.clone().lerp(b, 0.62)], 0.023, 8), new THREE.MeshStandardMaterial({ color: '#4a3326', roughness: 0.7 }));
+    const sleeve = new THREE.Mesh(rod([lock.clone().addScaledVector(d, -0.08), lock.clone().addScaledVector(d, 0.1)], 0.023, 8), new THREE.MeshStandardMaterial({ color: '#4a3326', roughness: 0.7 }));
     boat.add(sleeve);
+    const along = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), d);
     const blade = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8), varnish);
     blade.scale.set(0.27, 0.008, 0.075);
-    blade.position.copy(b).add(new THREE.Vector3(0.24, 0.02, z * -0.03));
-    blade.rotation.z = 0.06;
+    blade.quaternion.copy(along);
+    blade.position.copy(b).addScaledVector(d, 0.22);
     boat.add(blade);
     // The blade's tip painted, as racing oars were.
     const tip = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 6), cream);
     tip.scale.set(0.07, 0.0085, 0.06);
-    tip.position.copy(blade.position).add(new THREE.Vector3(0.2, 0.001, 0));
+    tip.quaternion.copy(along);
+    tip.position.copy(blade.position).addScaledVector(d, 0.2);
     boat.add(tip);
   }
 

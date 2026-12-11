@@ -30,8 +30,8 @@ export const ROOM_PLACEMENTS: readonly RoomPlacement[] = [
   { roomId: 'figurative', position: [25 * Math.SQRT1_2, 25 * Math.SQRT1_2], rotation: (-3 * Math.PI) / 4 },
   // South-west of the lobby, its doorway (local z = 0, wall 17) facing the lobby's wall 5 down a 3 m passage; the ridge runs on away from the lobby.
   { roomId: 'sublime', position: [-11 * Math.SQRT1_2, 11 * Math.SQRT1_2], rotation: (3 * Math.PI) / 4 },
-  // West of the lobby, its doorway (local z = 0) facing the lobby's wall 6 down a 3 m passage; the pond opens away from the lobby.
-  { roomId: 'garden', position: [-11, 0], rotation: Math.PI / 2 },
+  // West of the lobby, its doorway (local z = 16, the harbour's door) facing the lobby's wall 6 down a 3 m passage; the pond opens away from the lobby.
+  { roomId: 'garden', position: [-27, 0], rotation: Math.PI / 2 },
 ];
 
 export const PASSAGES: readonly PassageLink[] = [

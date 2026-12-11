@@ -151,7 +151,8 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
   garden: {
     Component: GardenTheme,
     // Open morning light: only a soft key, so the work reads like the pond round it.
-    spot: { color: '#fff4e2', intensity: 6, distance: 4, belowCeiling: 3, fixture: false },
+    // (The garden lies 0.6 m below the lobby: GARDEN.floor.)
+    spot: { color: '#fff4e2', intensity: 6, distance: 4, belowCeiling: 3.6, fixture: false },
     label: 'dark',
     labels: false,
     environment: { zenith: '#c9d8e6', horizon: '#e9dfc9', ground: '#4c5a36', intensity: 0.5 },
@@ -163,8 +164,9 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     isolated: true,
     veil: MORNING.veil,
     warmViews: [
-      [0, -1, 0, 0],
-      [0, -7, 0.6, 0],
+      [0, 12.8, 0, 0],
+      [-2.6, -1.4, 0.2, 0],
+      [-4.6, -7, 0.6, 0],
       [13.5, -9.5, 0.9, 0],
     ],
     passage: { wall: '#cfc6b2', floor: '#3d3a30', light: '#fff3dc' },

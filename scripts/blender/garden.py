@@ -103,8 +103,10 @@ BANKS = {k: [tuple(p) for p in v] for k, v in SPEC["banks"].items()}
 OUTLINE_ALL = [tuple(p) for p in SPEC["outline"]]
 OUTLINE = [p for p in OUTLINE_ALL if p[0] <= 10.0]
 BR = SPEC["bridge"]
-L = SPEC["landing"]
-W = SPEC["walk"]
+HB = SPEC["harbour"]
+J = SPEC["jetty"]
+CH = SPEC["channel"]
+TOP = -SPEC["floor"]  # the terrace at the door, at the lobby's floor (the garden's own 0 is below it)
 
 
 def deck_y(x):
@@ -113,11 +115,16 @@ def deck_y(x):
 
 
 def on_boards(x, z, margin=0.0):
-    """Over the landing, the walk or the bridge (room-local), with a margin."""
-    for r in (L, W):
+    """Over the harbour's boards, the jetty or the bridge (room-local), with a margin."""
+    for r in (HB["quay"], HB["stairs"], HB["terrace"], J):
         if r["x0"] - margin <= x <= r["x1"] + margin and r["z0"] - margin <= z <= r["z1"] + margin:
             return True
     return BR["x0"] - margin <= x <= BR["x1"] + margin and BR["zN"] - margin <= z <= BR["zS"] + margin
+
+
+def in_channel(x, z, m=0.0):
+    """On the channel's water or the harbour at its head (room-local)."""
+    return CH["x0"] - m <= x <= CH["x1"] + m and z >= CH["z0"] - m
 
 
 def bank_dist(x, z):
@@ -233,12 +240,12 @@ def place(x, z, y, yaw=0.0, pitch=0.0, roll=0.0):
     )
 
 
-# ---- boards: landing and walk --------------------------------------------------------
+# ---- boards: the harbour --------------------------------------------------------
 PLANK_W, PLANK_GAP, PLANK_T = 0.145, 0.012, 0.036
 
 
-def deck(builder, x0, x1, z0, z1, joists):
-    """Planks running across x (the walk goes along z), joists under them, piles under the joists."""
+def deck(builder, x0, x1, z0, z1, joists, y=0.0):
+    """Planks running across x (the walk goes along z), joists under them, piles under the joists; its top at y."""
     z = z1 - 0.005
     while z - PLANK_W > z0 - 0.01:
         zc = z - PLANK_W / 2
@@ -250,26 +257,41 @@ def deck(builder, x0, x1, z0, z1, joists):
         for a, b in zip(cuts, cuts[1:]):
             w = PLANK_W - rng.uniform(0, 0.012)
             sag = rng.uniform(-0.004, 0.003)
-            m = place((a + b) / 2, zc, -PLANK_T / 2 + sag, yaw=0, pitch=rng.uniform(-0.004, 0.004), roll=rng.uniform(-0.012, 0.012))
+            m = place((a + b) / 2, zc, y - PLANK_T / 2 + sag, yaw=0, pitch=rng.uniform(-0.004, 0.004), roll=rng.uniform(-0.012, 0.012))
             builder.box(m, b - a - 0.006, w, PLANK_T, uv_off=(rng.random(), rng.random()))
         z -= PLANK_W + PLANK_GAP
     for jx in joists:
-        m = place(jx, (z0 + z1) / 2, -PLANK_T - 0.075)
+        m = place(jx, (z0 + z1) / 2, y - PLANK_T - 0.075)
         builder.box(Matrix.Translation(m.translation) @ Matrix.Rotation(math.pi / 2, 4, "Z"), z1 - z0, 0.07, 0.15)
         n = max(2, round((z1 - z0) / 1.6) + 1)
         for i in range(n):
             pz = z1 - 0.15 - (z1 - z0 - 0.3) * i / (n - 1)
-            builder.cylinder(B(jx, BED, pz), B(jx, -PLANK_T - 0.15, pz), 0.075 + rng.uniform(-0.01, 0.01))
+            builder.cylinder(B(jx, BED, pz), B(jx, y - PLANK_T - 0.15, pz), 0.075 + rng.uniform(-0.01, 0.01))
     # Fascia boards along the long sides.
     for fx in (x0 - 0.05, x1 + 0.05):
-        m = place(fx, (z0 + z1) / 2, -0.09)
+        m = place(fx, (z0 + z1) / 2, y - 0.09)
         builder.box(Matrix.Translation(m.translation) @ Matrix.Rotation(math.pi / 2, 4, "Z"), z1 - z0, 0.03, 0.16)
 
 
-boards = Builder("baked:boards")
-deck(boards, L["x0"], L["x1"], L["z0"], L["z1"], [L["x0"] + 0.2, -0.7, 0.7, L["x1"] - 0.2])
-deck(boards, W["x0"], W["x1"], W["z0"], W["z1"] + 0.02, [W["x0"] + 0.15, W["x1"] - 0.15])
-boards.finish(BAKED, {"mat": "planks"})
+# The harbour behind the door: a terrace at the lobby's level, steps down, the quay the boat waits at.
+harbour = Builder("baked:harbour")
+T, S, Q = HB["terrace"], HB["stairs"], HB["quay"]
+deck(harbour, T["x0"], T["x1"], T["z0"] - 0.02, T["z1"], [T["x0"] + 0.2, 0.0, T["x1"] - 0.2], y=TOP)
+deck(harbour, Q["x0"], Q["x1"], Q["z0"], Q["z1"] + 0.02, [Q["x0"] + 0.2, -0.9, 0.5, Q["x1"] - 0.2])
+n_steps = S["steps"]
+rise = TOP / (n_steps + 1)
+run = (S["z1"] - S["z0"]) / n_steps
+for i in range(n_steps):
+    top = TOP - rise * (i + 1)
+    zc = S["z1"] - run * (i + 0.5)
+    # A thick oak tread with a little nosing, and the riser board under its front edge.
+    harbour.box(place((S["x0"] + S["x1"]) / 2, zc - 0.02, top - 0.025, pitch=rng.uniform(-0.004, 0.004)), S["x1"] - S["x0"] - 0.1, run + 0.06, 0.05, uv_off=(rng.random(), rng.random()))
+    harbour.box(place((S["x0"] + S["x1"]) / 2, S["z1"] - run * i - 0.01, top + rise / 2 - 0.03), S["x1"] - S["x0"] - 0.14, 0.03, rise + 0.01, uv_off=(rng.random(), rng.random()))
+# The last riser, down onto the quay, and stringers along both sides from terrace to quay.
+harbour.box(place((S["x0"] + S["x1"]) / 2, S["z0"] + 0.01, rise / 2 - 0.03), S["x1"] - S["x0"] - 0.14, 0.03, rise + 0.01)
+for sx in (S["x0"] + 0.02, S["x1"] - 0.02):
+    harbour.prism([B(sx, TOP + 0.04, S["z1"] + 0.05), B(sx, 0.04, S["z0"] - 0.05)], 0.06, 0.3)
+harbour.finish(BAKED, {"mat": "planks"})
 
 # ---- the Japanese bridge ---------------------------------------------------------------
 bridge_wood = Builder("baked:bridge-deck")
@@ -716,33 +738,47 @@ def willow_materials():
 BARK_MAT, WILLOW_MAT = willow_materials()
 
 
-def garden_arch():
-    """A green iron arch over the way in, after the arches of Monet's Grande Allee:
-    two hoops joined by bars, standing on the landing just inside the door."""
+def arch_frame(cx, cz, half, along_x=True):
+    """Map (u across the arch, y, w through it) to Blender: the arch spans x (along_x) or z, centred at (cx, cz)."""
+    def F(u, y, w):
+        return B(cx + u, y, cz + w) if along_x else B(cx + w, y, cz + u)
+    return F
+
+
+ARCHES = [
+    # Over the quay's water edge in the harbour (drawn only with the harbour), and over the jetty's end, answering it.
+    ("", arch_frame(0.0, HB["arch"], 1.5), 1.5),
+    ("-jetty", arch_frame(J["arch"], (J["z0"] + J["z1"]) / 2, (J["z1"] - J["z0"]) / 2 - 0.08, along_x=False), (J["z1"] - J["z0"]) / 2 - 0.08),
+]
+
+
+def garden_arch(tag, F, half):
+    """A green iron arch, after the arches of Monet's Grande Allee: two hoops joined by bars."""
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
-    half, rise = 1.5, 2.55
-    for z in (-0.12, -0.52):
-        pts = [B(-half, -0.02, z), B(-half, rise, z)]
-        pts += [B(-half * math.cos(a), rise + half * 0.62 * math.sin(a), z) for a in np.linspace(0.12, math.pi - 0.12, 15)]
-        pts += [B(half, rise, z), B(half, -0.02, z)]
+    rise = 2.55
+    for w in (0.2, -0.2):
+        pts = [F(-half, -0.02, w), F(-half, rise, w)]
+        pts += [F(-half * math.cos(a), rise + half * 0.62 * math.sin(a), w) for a in np.linspace(0.12, math.pi - 0.12, 15)]
+        pts += [F(half, rise, w), F(half, -0.02, w)]
         tube(bm, uv, pts, 0.032, 0.032, sides=6)
     for a in np.linspace(0, math.pi, 7):
-        x, y = -half * math.cos(float(a)), rise + half * 0.62 * math.sin(float(a))
-        tube(bm, uv, [B(x, y, -0.12), B(x, y, -0.52)], 0.02, 0.02, sides=5)
+        u, y = -half * math.cos(float(a)), rise + half * 0.62 * math.sin(float(a))
+        tube(bm, uv, [F(u, y, 0.2), F(u, y, -0.2)], 0.02, 0.02, sides=5)
     for y in (0.6, 1.3, 2.0):
-        for x in (-half, half):
-            tube(bm, uv, [B(x, y, -0.12), B(x, y, -0.52)], 0.02, 0.02, sides=5)
-    me = bpy.data.meshes.new("live:arch")
+        for u in (-half, half):
+            tube(bm, uv, [F(u, y, 0.2), F(u, y, -0.2)], 0.02, 0.02, sides=5)
+    me = bpy.data.meshes.new(f"live:arch{tag}")
     bm.to_mesh(me)
     bm.free()
-    obj = bpy.data.objects.new("live:arch", me)
+    obj = bpy.data.objects.new(f"live:arch{tag}", me)
     LIVE.objects.link(obj)
     obj["mat"] = "iron"
     obj.data.materials.append(BARK_MAT)
 
 
-garden_arch()
+for tag, F, half in ARCHES:
+    garden_arch(tag, F, half)
 
 
 def rose_texture():
@@ -782,38 +818,44 @@ def rose_texture():
     im.save()
 
 
-def rose_cards():
+def rose_cards(tag, F, half):
     """Cards of rose leaves crowding the arch's hoops and top, every way round."""
-    rose_texture()
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
-    half, rise = 1.5, 2.55
+    rise = 2.55
     spots = []
     for a in np.linspace(0.0, math.pi, 22):
         spots.append((-half * math.cos(float(a)), rise + half * 0.62 * math.sin(float(a))))
     for y in np.linspace(0.5, 2.5, 7):
         spots += [(-half, float(y)), (half, float(y))]
-    for x, y in spots:
+    for u, y in spots:
         for _ in range(3):
-            c = B(x + rng.uniform(-0.12, 0.12), y + rng.uniform(-0.12, 0.12), rng.uniform(-0.62, -0.02))
+            c = F(u + rng.uniform(-0.12, 0.12), y + rng.uniform(-0.12, 0.12), rng.uniform(-0.3, 0.3))
             size = rng.uniform(0.35, 0.6)
             rot = Matrix.Rotation(rng.uniform(0, math.pi), 3, "Z") @ Matrix.Rotation(rng.uniform(-0.6, 0.6), 3, "X")
             corners = [rot @ Vector((dx * size, 0, dz * size)) for dx, dz in ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5))]
             f = bm.faces.new([bm.verts.new(c + k) for k in corners])
-            for loop, (u, v) in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
-                loop[uv].uv = (u, v)
-    me = bpy.data.meshes.new("live:roses")
+            for loop, (uu, vv) in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+                loop[uv].uv = (uu, vv)
+    me = bpy.data.meshes.new(f"live:roses{tag}")
     bm.to_mesh(me)
     bm.free()
-    obj = bpy.data.objects.new("live:roses", me)
+    obj = bpy.data.objects.new(f"live:roses{tag}", me)
     LIVE.objects.link(obj)
     obj["mat"] = "roses"
     obj.data.materials.append(WILLOW_MAT)
 
 
-rose_cards()
+rose_texture()
+for tag, F, half in ARCHES:
+    rose_cards(tag, F, half)
 for i, spec in enumerate(SPEC["willows"]):
     t, s = willow(i, spec)
+    t.data.materials.append(BARK_MAT)
+    s.data.materials.append(WILLOW_MAT)
+# The north bank's two, behind the bridge (5 and 6: noon's are 3 and 4).
+for i, spec in enumerate(SPEC["northWillows"]):
+    t, s = willow(5 + i, spec)
     t.data.materials.append(BARK_MAT)
     s.data.materials.append(WILLOW_MAT)
 
@@ -1021,7 +1063,7 @@ while z > -21:
     while x < 14:
         px, pz = x + rng.uniform(-0.2, 0.2), z + rng.uniform(-0.2, 0.2)
         x += rng.uniform(0.24, 0.38)
-        if abs(px) < 2.6 and pz > -0.6 or not lily_spot(px, pz) or not in_pond(px, pz):
+        if in_channel(px, pz, 0.5) or not lily_spot(px, pz) or not in_pond(px, pz):
             continue
         if on_boards(px, pz, 0.35) or bank_dist(px, pz) > -0.3:
             continue
@@ -1036,12 +1078,12 @@ while z > -21:
 # middle and far water each read differently.
 for _ in range(900):
     px, pz = rng.uniform(-15, 14), rng.uniform(-21, 1.5)
-    if lily_spot(px, pz) or rng.random() < 0.6 or on_boards(px, pz, 0.35) or bank_dist(px, pz) > -0.3 or not in_pond(px, pz) or abs(px) < 2.6 and pz > -0.6:
+    if lily_spot(px, pz) or rng.random() < 0.6 or on_boards(px, pz, 0.35) or bank_dist(px, pz) > -0.3 or not in_pond(px, pz) or in_channel(px, pz, 0.5):
         continue
     meta["lilies"].append([round(px, 3), round(pz, 3), round(rng.uniform(0.08, 0.2), 3), round(rng.uniform(0, 6.283), 3), rng.randrange(3)])
-# The foreground of the 1899 view (between the lawn and the bridge), beside the boards coming in,
-# north of the bridge, and east of the island.
-for cx, cz in ((0.4, -8.7), (2.8, -9.0), (-2.0, -9.2), (-2.6, -1.6), (2.9, -2.2), (5.4, -6.4), (-1.5, -13.4), (11.6, -9.2)):
+# The foreground of the 1899 view (between the jetty and the bridge, in drifts across it, open
+# water between them for the sky), north of the bridge, and east of the island.
+for cx, cz in ((0.9, -3.7), (-1.9, -4.7), (2.8, -5.1), (-0.5, -6.5), (1.9, -7.7), (0.4, -8.9), (2.8, -9.2), (-2.0, -9.3), (5.4, -6.4), (-1.5, -13.4), (11.6, -9.2)):
     for _ in range(26):
         a, rr = rng.uniform(0, 6.283), 1.3 * math.sqrt(rng.random())
         px, pz = cx + math.cos(a) * rr, cz + math.sin(a) * rr
@@ -1063,8 +1105,8 @@ for key, poly in BANKS.items():
             z = z0 + (z1 - z0) * t + rng.uniform(-0.3, 0.3)
             if on_boards(x, z, 0.45) or inside(OUTLINE, x, z) or signed_dist(OUTLINE, x, z) > -0.4:
                 continue
-            # The shore below the 1899 view stays open: nothing tall between the visitor and the lilies.
-            if -2.4 < x < 2.8 and -8.2 < z < -5.5:
+            # Nothing tall right in front of the jetty, between the visitor and the lilies.
+            if -3.7 < x < 0 and -6.4 < z < 0.4:
                 continue
             meta["reeds"].append([round(x, 3), round(z, 3), round(rng.uniform(0.7, 1.25), 3), round(rng.uniform(0, 6.283), 3)])
 
@@ -1076,7 +1118,7 @@ def scatter(model, count, ok, scale=(0.8, 1.2), y=None, tries=40, r=None):
         if len(out) >= count:
             break
         x = r.uniform(-12, 11)
-        z = r.uniform(-17, -3.5)
+        z = r.uniform(-19, 2.0)
         if not ok(x, z):
             continue
         gy = y if y is not None else ground_y(x, z)
@@ -1153,11 +1195,15 @@ def under_noon_walk(x, z, m=0.0):
 def shore_y(x, z):
     e = pond_e(x, z)
     if e < 1:
-        return -0.06 - min(1.0, (1 - e) * 9) * 0.9
+        y = -0.06 - min(1.0, (1 - e) * 9) * 0.9
+        # The pond's rim stands a little above the water: where the channel comes in it is cut through.
+        return harbour_cut(x, z, y) if z > -1.0 else y
     y = -0.04 + min(1.0, (e - 1) * 2.5) * (1.2 + 1.4 * (noise.noise(Vector((x * 0.1, z * 0.1, 2.0))) + 0.5))
     # Round the noon pond the far bank lies low, a line of reeds and grass sinking into the haze.
     if noon_e(x, z) < pond_e0(x, z):
         y = -0.04 + (y + 0.04) * 0.3
+    if z > 0:
+        y = harbour_cut(x, z, y)
     # The neck between the ponds is cut down where the boardwalk crosses it, the banks rising on either side.
     dz = abs(z - (NW["z0"] + NW["z1"]) / 2)
     if NW["x0"] < x < NW["x1"] and dz < 2.6:
@@ -1169,6 +1215,34 @@ def shore_y(x, z):
     if w < 1.0:
         low = min(y, -0.1 + max(0.0, dz - 1.1) * 0.09)
         y = low + (y - low) * min(1.0, w)
+    return y
+
+
+def rect_sd(x, z, r):
+    """Signed distance to a box (x0 … x1, z0 … z1), positive inside."""
+    dx = max(r["x0"] - x, x - r["x1"])
+    dz = max(r["z0"] - z, z - r["z1"])
+    if dx <= 0 and dz <= 0:
+        return -max(dx, dz)
+    return -math.hypot(max(dx, 0.0), max(dz, 0.0))
+
+
+def harbour_cut(x, z, y):
+    """The channel and the harbour cut down through the pond's southern bank: water between banks
+    of earth that rise either side, the quay over water, and the steps down a cutting from the door."""
+    BANK = 0.85  # how steeply the cut's sides rise
+    # The channel and the basin under the quay: water, its bed shelving away from the sides.
+    for r in (dict(x0=CH["x0"], x1=CH["x1"], z0=CH["z0"] - 4.0, z1=CH["z1"]), HB["quay"]):
+        sd = rect_sd(x, z, r)
+        h = WATER - 0.08 - min(1.0, sd * 1.4) * 0.5 if sd > 0 else WATER + 0.05 + (-sd) * BANK
+        y = min(y, h)
+    # Under the steps and terrace the ground follows the boards, a little below them.
+    for r in (HB["stairs"], HB["terrace"]):
+        sd = rect_sd(x, z, r)
+        t = min(1.0, max(0.0, (z - HB["stairs"]["z0"]) / (HB["stairs"]["z1"] - HB["stairs"]["z0"])))
+        base = TOP * t - 0.08
+        h = base if sd > 0 else base + (-sd) * BANK
+        y = min(y, h)
     return y
 
 
@@ -1224,8 +1298,8 @@ def ring_spots(count, e0, e1, behind_door_clear=True):
         x, z = P["cx"] + math.cos(a) * P["rx"] * e, P["cz"] + math.sin(a) * P["rz"] * e
         if pond_e0(x, z) < 1.04:
             continue
-        if behind_door_clear and abs(x) < 2.0 and z > 0:
-            continue  # the passage from the lobby comes in here
+        if behind_door_clear and abs(x) < 3.6 and z > 0.5:
+            continue  # the channel and the harbour come in here
         out.append((x, z))
     return out
 
@@ -1261,7 +1335,7 @@ def easel(E=None, ground=None, tag=""):
     on the folding stool beside it. The page hangs the real canvas on it
     (GARDEN.easel); here are only the wood, the palette's paint and their shadows."""
     E = E or SPEC["easel"]
-    ground = ground or ground_y
+    ground = ground or (lambda x, z: 0.0 if on_boards(x, z, 0.05) else ground_y(x, z))
     ax, az = E["at"]
     yaw, tilt, C = E["yaw"], E["tilt"], E["centre"]
     cw, ch = E["canvas"]
@@ -1311,10 +1385,12 @@ def easel(E=None, ground=None, tag=""):
     obj.data.materials.append(BARK_MAT)
 
     # The stool to the canvas's right, the palette on it, a basket in the grass.
-    sx_, sz_ = ax + 0.55 * r[0] + 0.85 * f[0], az + 0.55 * r[1] + 0.85 * f[1]
+    su, sv = E.get("stool", (0.55, 0.85))
+    sx_, sz_ = ax + su * r[0] + sv * f[0], az + su * r[1] + sv * f[1]
     sy_ = ground(sx_, sz_)
     meta["plants"].setdefault("folding_wooden_stool", []).append([round(sx_, 3), round(sy_, 3), round(sz_, 3), round(yaw + 0.5, 3), 1.0])
-    bx, bz = ax - 0.75 * r[0] + 0.35 * f[0], az - 0.75 * r[1] + 0.35 * f[1]
+    bu, bv = E.get("basket", (-0.75, 0.35))
+    bx, bz = ax + bu * r[0] + bv * f[0], az + bu * r[1] + bv * f[1]
     meta["plants"].setdefault("wicker_basket_01", []).append([round(bx, 3), round(ground(bx, bz), 3), round(bz, 3), round(yaw - 0.4, 3), 1.0])
 
     # Palette: a kidney of thin board with a thumb hole, and the morning's colours on it.
@@ -1402,6 +1478,11 @@ def boardwalk_x(builder, x0, x1, z0, z1, piles=True):
     for fz in (z0 - 0.04, z1 + 0.04):
         builder.box(place((x0 + x1) / 2, fz, -0.09), x1 - x0, 0.03, 0.16)
 
+
+# The jetty off the west shore, the boat's landing on the pond (morning boards, the morning's light).
+jetty = Builder("baked:jetty")
+boardwalk_x(jetty, J["x0"] - 0.3, J["x1"], J["z0"], J["z1"])
+jetty.finish(BAKED, {"mat": "planks"})
 
 noon_boards = Builder("baked:noon-boards")
 boardwalk_x(noon_boards, NW["x0"], NW["x1"], NW["z0"], NW["z1"])

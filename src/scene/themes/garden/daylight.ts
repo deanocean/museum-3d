@@ -92,13 +92,17 @@ export const MIST = {
   lilies: 1,
   /** How much of the sun is through, 0..1. */
   sun: 1,
-  /** Whether the landing at the door (and its arch) is drawn: only while it is in the mist or near. */
+  /** Whether the harbour at the door (and its arch) is drawn: only while it is in the mist or near. */
   landing: true,
+  /** The channel's thick mist, 0..1, on top of `clear`: from the quay the way on is white; in it, a few metres' sight. */
+  thick: 0,
 };
 
 /** The colours the mist passes through: the door's own pearl-green, then a gold where the sun first shows through it. */
 const MIST_GREY = new THREE.Color(MORNING.veil.base).lerp(new THREE.Color('#c9cdbb'), 0.35);
 const MIST_GOLD = new THREE.Color('#efe4c2');
+/** The thick of it, in the channel: nearly white, a breath of green. */
+const MIST_WHITE = new THREE.Color('#e4e8dc');
 /** The pond under the mist, and the lit blue-green it turns as the mist lifts. */
 const WATER_GREY = new THREE.Color('#7d8478');
 const WATER_LIT = new THREE.Color('#3f7f76');
@@ -113,17 +117,20 @@ const smooth = (a: number, b: number, x: number) => {
 const _c = new THREE.Color();
 let lastX = NaN;
 let lastClear = NaN;
+let lastThick = NaN;
 
 /**
  * Sets the light for a visitor at room-local x (the walk runs east, from
  * morning into noon), seen through mist of clearness `clear` (MIST).
  */
-export function setDaylight(x: number, clear = 1) {
+export function setDaylight(x: number, clear = 1, thick = 0) {
   const { from, to } = GARDEN.noon.light;
   const t = smooth(from, to, x);
-  if (t === DAY.t && x === lastX && clear === lastClear) return;
+  if (t === DAY.t && x === lastX && clear === lastClear && thick === lastThick) return;
   lastX = x;
   lastClear = clear;
+  lastThick = thick;
+  MIST.thick = thick;
   DAY.t = t;
   DAY.sunDir.copy(MORNING.sunDir).lerp(NOON.sunDir, t).normalize();
   DAY.sunColor.copy(MORNING.sunColor).lerp(NOON.sunColor, t);
@@ -147,9 +154,11 @@ export function setDaylight(x: number, clear = 1) {
     const mist = 1 - clear;
     // Thick at the door (a few metres' sight), thinning fast at first, so the far willows come back early as colour.
     density = density * Math.pow(MIST_FOG / density, Math.pow(mist, 1.6));
+    // In the channel the mist closes right in, whiter: the boat, the reeds at its sides, and nothing else.
+    density *= 1 + 1.6 * thick;
     // The mist's colour: pearl-green, warming to gold as the sun gets into it, then the morning's own haze.
     const gold = smooth(0.35, 0.7, clear) * (1 - smooth(0.8, 1, clear));
-    _c.copy(MIST_GREY).lerp(MIST_GOLD, gold);
+    _c.copy(MIST_GREY).lerp(MIST_GOLD, gold).lerp(MIST_WHITE, thick * 0.5);
     DAY.haze.lerp(_c, smooth(0.0, 0.85, mist));
     DAY.air.lerp(_c, smooth(0.1, 0.9, mist));
     // The sky is the mist, the sun a pale disc in it before it breaks through.
