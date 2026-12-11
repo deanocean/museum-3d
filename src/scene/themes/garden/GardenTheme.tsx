@@ -9,9 +9,10 @@ import { loadGarden, loadModelParts, tilingMap, type GardenAssets } from './asse
 import { GardenSky, MORNING } from './GardenSky';
 import { DAY, MIST, setDaylight } from './daylight';
 import { Ferry, FERRY, routeSamples } from './Ferry';
+import { HarbourFacade } from './Facade';
 import { GardenWater } from './GardenWater';
 import { PaintedShore } from './PaintedShore';
-import { Scatter, simplified, updateScatters } from './scatter';
+import { Scatter, SCATTER_REACH, simplified, updateScatters } from './scatter';
 import { swaying, WIND } from './wind';
 
 /**
@@ -40,8 +41,11 @@ export function GardenTheme({ room }: ThemeProps) {
   const hemi = useRef<THREE.HemisphereLight>(null);
   const target = useMemo(() => new THREE.Object3D(), []);
   const eye = useMemo(() => new THREE.Vector3(), []);
-  useFrame((_, delta) => {
+  useFrame(({ scene: sc }, delta) => {
     WIND.time += Math.min(delta, 0.1);
+    // What the haze hides entirely is not drawn: past where the fog leaves under half a percent.
+    const fog = sc.fog as THREE.FogExp2 | null;
+    SCATTER_REACH.far = fog && fog.density > 0.004 ? Math.ceil((2.3 / fog.density) * 2) / 2 : Infinity;
     // The light follows the visitor along the walk, from morning into noon.
     if (root.current) setDaylight(root.current.worldToLocal(eye.copy(camera.position)).x, MIST.clear, MIST.thick);
     if (door.current) door.current.visible = MIST.landing;
@@ -95,11 +99,12 @@ export function GardenTheme({ room }: ThemeProps) {
       />
       <hemisphereLight ref={hemi} args={[MORNING.skyFill, MORNING.groundFill, MORNING.fill]} />
       <Ferry rotation={placement.rotation} />
-      {/* The door stands on the terrace at the lobby's level, outlined in light and veiled so it reads from the quay: out of sight once the mist has lifted (see Ferry). */}
+      {/* The door stands on the terrace at the lobby's level, in the museum's outer wall, veiled so it reads from the quay: out of sight once the mist has lifted (see Ferry). */}
       <group ref={door} position-y={-GARDEN.floor}>
         {def.doorways.map((d, i) => (
-          <LightDoor key={i} roomId={def.id} wall={room.walls[d.wall]} offset={d.offset} width={d.width} height={d.height} look={MORNING.veil} lineColor="#fff1d6" clearFrom={7} dimFrom={1.1} />
+          <LightDoor key={i} roomId={def.id} wall={room.walls[d.wall]} offset={d.offset} width={d.width} height={d.height} look={MORNING.veil} line={false} clearFrom={7} dimFrom={1.1} />
         ))}
+        <HarbourFacade width={def.doorways[0].width} height={def.doorways[0].height} />
       </group>
     </group>
   );
@@ -123,7 +128,8 @@ function Built({ assets }: { assets: GardenAssets }) {
     barkMap.repeat.set(2, 1);
     const bark = new THREE.MeshStandardMaterial({ map: barkMap, color: '#8a8070', roughness: 0.95 });
     const willow = swaying(
-      new THREE.MeshStandardMaterial({ map: willowLeaves, alphaTest: 0.15, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.85, color: '#b8c4a2' }),
+      // Lit a little from within, warm: in the canvas even a willow's depths are yellow-green light, never a dark wall.
+      new THREE.MeshStandardMaterial({ map: willowLeaves, alphaTest: 0.15, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.85, color: '#c4cc9e', emissive: '#4a5424', emissiveIntensity: 0.45 }),
       'willow',
     );
     const roses = new THREE.MeshStandardMaterial({ map: rosesMap, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.8 });
@@ -138,7 +144,9 @@ function Built({ assets }: { assets: GardenAssets }) {
       new THREE.MeshStandardMaterial({ map: wisteriaMap, alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.8 }),
       'willow',
     );
-    const live = { willow, iron, roses, shore, easel: easelWood, palette, wisteria } as Record<string, THREE.Material>;
+    // The bridge's fascia: the same painted green as its rails, as one smooth sweep.
+    const fascia = new THREE.MeshStandardMaterial({ color: '#4f7a68', roughness: 0.85 });
+    const live = { willow, iron, roses, shore, easel: easelWood, palette, wisteria, fascia } as Record<string, THREE.Material>;
     // The harbour at the door, its arch and roses: shown only while the mist hides them from the pond (MIST.landing).
     const landing: THREE.Mesh[] = [];
     const bakedMats: { m: THREE.MeshBasicMaterial; gain: number }[] = [];
@@ -157,15 +165,17 @@ function Built({ assets }: { assets: GardenAssets }) {
       m.matrixAutoUpdate = false;
       if (role === 'planks' || role === 'paint' || role === 'ground') {
         const weathered = mesh.userData.tone === 'weathered';
+        // The bridge's deck, painted like its rails: worn grey-green, so from the bank it reads as one green arch.
+        const painted = mesh.userData.tone === 'painted';
         m.material = new THREE.MeshBasicMaterial({
           map: role === 'ground' ? ground : role === 'paint' ? null : planks,
           vertexColors: role === 'ground',
           color:
             role === 'paint'
-              ? new THREE.Color('#8a9e7c')
+              ? new THREE.Color('#93b09e')
               : role === 'ground'
                 ? new THREE.Color().setRGB(1.45, 1.42, 1.3)
-                : weathered ? new THREE.Color().setRGB(0.66, 0.64, 0.66) : new THREE.Color().setRGB(0.82, 0.8, 0.74),
+                : weathered ? new THREE.Color().setRGB(0.66, 0.64, 0.66) : painted ? new THREE.Color().setRGB(0.5, 0.66, 0.6) : new THREE.Color().setRGB(0.82, 0.8, 0.74),
           lightMap,
           // Under the noon sun the bake runs hot: these boards are held below white, grey wood rather than blond.
           lightMapIntensity: weathered ? gain * 0.55 : gain,
@@ -221,8 +231,26 @@ function Built({ assets }: { assets: GardenAssets }) {
     };
   }, []);
   const landingSet = useRef<THREE.Group>(null);
-  useFrame(() => {
+  // Each baked or live piece's bounds in world space, to leave out what the haze hides (SCATTER_REACH).
+  const reach = useMemo(
+    () =>
+      [...parts.baked, ...parts.live].map((m) => {
+        if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+        return { m, local: m.geometry.boundingSphere!.clone().applyMatrix4(m.matrix), world: new THREE.Sphere() };
+      }),
+    [parts],
+  );
+  useFrame(({ camera }) => {
     if (landingSet.current) landingSet.current.visible = MIST.landing;
+    const far = SCATTER_REACH.far;
+    const parent = landingSet.current?.parent;
+    if (parent) {
+      parent.updateWorldMatrix(true, false);
+      for (const r of reach) {
+        r.world.copy(r.local).applyMatrix4(parent.matrixWorld);
+        r.m.visible = r.world.center.distanceTo(camera.position) - r.world.radius <= far;
+      }
+    }
     // Under the mist the baked boards and banks are lit by its grey; the sun's share comes back with the sun.
     const k = 0.62 + 0.38 * MIST.sun;
     for (const { m, gain } of parts.bakedMats) m.lightMapIntensity = gain * k;
@@ -297,12 +325,15 @@ function Lilies({ assets, pads }: { assets: GardenAssets; pads: Map<string, THRE
       const colors = list.map((_, i) => {
         const h = Math.sin(i * 12.9898 + v * 78.233) * 43758.5453;
         const f = h - Math.floor(h);
-        // Three families: fresh yellow-green, deep blue-green, and bronzed old pads.
+        // As the 1899 canvas lays them in: fresh yellow-green, pale sky-catching jade, deep blue-green,
+        // rose and rust where old pads turn, and a lilac where the sky lies on them.
         const g2 = Math.abs(h * 7.7) % 1;
-        // Held down from the painted texture's own colour: in full sun bright pads read as plastic.
-        if (g2 < 0.5) return new THREE.Color().setRGB(0.78 + 0.18 * f, 0.84 + 0.1 * f, 0.66 + 0.08 * f);
-        if (g2 < 0.85) return new THREE.Color().setRGB(0.6 + 0.1 * f, 0.74 + 0.08 * f, 0.8 + 0.12 * f);
-        return new THREE.Color().setRGB(0.96 + 0.12 * f, 0.8 + 0.08 * f, 0.6);
+        if (g2 < 0.32) return new THREE.Color().setRGB(1.2 + 0.2 * f, 1.28 + 0.1 * f, 0.72 + 0.08 * f);
+        if (g2 < 0.5) return new THREE.Color().setRGB(1.0 + 0.12 * f, 1.28 + 0.08 * f, 1.15 + 0.1 * f);
+        if (g2 < 0.66) return new THREE.Color().setRGB(0.72 + 0.1 * f, 0.92 + 0.08 * f, 1.0 + 0.12 * f);
+        if (g2 < 0.8) return new THREE.Color().setRGB(1.65 + 0.15 * f, 1.0 + 0.08 * f, 0.95 + 0.06 * f);
+        if (g2 < 0.9) return new THREE.Color().setRGB(1.5 + 0.1 * f, 0.86 + 0.06 * f, 0.6);
+        return new THREE.Color().setRGB(1.35 + 0.1 * f, 1.15 + 0.06 * f, 1.6 + 0.08 * f);
       });
       // Pads lie on the water: their mirror image would sit right under them, unseen, for a third of the pond's triangles.
       g.add(new Scatter([{ geometry: src.geometry, upTo: Infinity }], padMat, list, { layer: UNMIRRORED_LAYER, colors }));
@@ -312,7 +343,8 @@ function Lilies({ assets, pads }: { assets: GardenAssets; pads: Map<string, THRE
       const mat = revealing(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide, emissive: '#3a2a2a', emissiveIntensity: 0.25 }), 0.15);
       const flowers = meta.flowers.filter(([x, z]) => clearOf(x, z, 0.85));
       // Mostly white, some pink and rose, as Monet planted them.
-      const hue = [new THREE.Color(1, 1, 1), new THREE.Color(1, 0.78, 0.84), new THREE.Color(1, 0.62, 0.72), new THREE.Color(1, 0.96, 0.82)];
+      // White above all, then the yellow lilies the 1899 canvas dots across the pond, and a few pink.
+      const hue = [new THREE.Color(1, 1, 1), new THREE.Color(1, 0.8, 0.22), new THREE.Color(1, 0.74, 0.8), new THREE.Color(1, 0.96, 0.82)];
       // In the noon pond pink and coral, as in the 1906 canvas.
       const noonHue = [new THREE.Color(1, 0.7, 0.76), new THREE.Color(1, 0.55, 0.52), new THREE.Color(1, 0.84, 0.88), new THREE.Color(1, 1, 1)];
       const colors = flowers.map(([x], i) => {
@@ -410,6 +442,12 @@ const FERRY_LANE = routeSamples(0.5);
  * (x, z, scale, yaw; any index works, k mod 3 picks the model.)
  */
 const SOUTH_BANK_WILLOWS: number[][] = [
+  // Behind the bridge, beyond the north bank's two: a closed wall of green, as the 1899 canvas has no sky.
+  [-6.2, -19.6, 1.3, 0.9],
+  [-1.0, -21.0, 1.45, 2.6],
+  [4.4, -19.8, 1.3, 4.4],
+  [8.6, -17.6, 1.2, 1.3],
+  [-10.4, -16.4, 1.2, 3.3],
   [-6.0, 5.6, 1.1, 0.6],
   [5.6, 6.4, 1.2, 2.2],
   [-9.4, 3.0, 1.0, 4.1],

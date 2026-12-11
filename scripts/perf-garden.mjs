@@ -7,7 +7,7 @@
 import { writeFile } from 'node:fs/promises';
 import { openMuseum } from './lib/headless.mjs';
 
-const VIEWS = [
+const VIEWS = process.env.VIEWS ? JSON.parse(process.env.VIEWS) : [
   ['01-landing', 0, -3.0, 0, 0.0],
   ['02-painting-view', 0.1, -4.2, -0.12, -0.02],
   ['04-on-bridge', -1.6, -11.1, -Math.PI / 2, 0.0],

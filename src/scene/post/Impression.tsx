@@ -30,6 +30,7 @@ uniform float uMist;
 uniform float uTime;
 uniform vec3 uSun; // the sun's place on screen (ndc x, y) and how much of it is in view
 uniform vec3 uSunGlow;
+uniform float uBurst; // the moment the sun breaks through the lifting mist, 0..1..0
 
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -99,13 +100,29 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     col += uSunGlow * glow * uSun.z * mix(0.35, 1.0, fogged);
   }
 
-  // Colour, a little even up close so the whole reads as one canvas: blue-violet shadows, warm lights, high key, fuller colour.
+  // The sun breaking through: the whole view floods warm, and shafts of light slant down through
+  // the last of the mist ahead, before the shadows settle into a clear morning.
+  if (uBurst > 0.001) {
+    float aspect = texelSize.y / texelSize.x;
+    vec2 q = uv * vec2(aspect, 1.0);
+    float across = dot(q, normalize(vec2(1.0, 0.55)));
+    float shaft = smoothstep(0.5, 0.92, vnoise(vec2(across * 7.0, uTime * 0.04))) * smoothstep(0.0, 0.9, uv.y);
+    float aired = sky ? 0.6 : smoothstep(2.5, 14.0, dist);
+    col += vec3(1.0, 0.82, 0.55) * shaft * aired * 0.32 * uBurst;
+    col = mix(col, col * vec3(1.18, 1.07, 0.88) + vec3(0.05, 0.035, 0.0), uBurst * 0.75);
+  }
+
+  // Colour, a little even up close so the whole reads as one canvas: blue-violet shadows, warm lights, high key.
+  // Monet's greens are never a screen's green: what is purely green turns toward olive, ochre and
+  // a cool jade, and the whole is held a little below full saturation, warm in the lights.
   float g = s * (0.35 + 0.65 * reach);
+  float gx = max(col.g - max(col.r, col.b), 0.0);
+  col += vec3(0.62, -0.04, -0.1) * gx * g;
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
   float l = lum / (1.0 + lum);
-  vec3 tint = mix(vec3(0.86, 0.9, 1.12), vec3(1.07, 1.02, 0.88), smoothstep(0.15, 0.6, l));
-  col = mix(col, col * tint, 0.8 * g);
-  col = mix(vec3(lum), col, 1.0 + 0.3 * g);
+  vec3 tint = mix(vec3(0.9, 0.9, 1.08), vec3(1.12, 1.04, 0.8), smoothstep(0.12, 0.55, l));
+  col = mix(col, col * tint, 0.85 * g);
+  col = mix(vec3(lum), col, 1.0 - 0.05 * g);
   col *= 1.0 + 0.12 * g;
   // Lift the darkest darks toward violet: no black in a plein-air canvas.
   col += vec3(0.03, 0.026, 0.05) * (1.0 - smoothstep(0.0, 0.3, l)) * g;
@@ -134,6 +151,7 @@ class ImpressionEffect extends Effect {
         ['uTime', new THREE.Uniform(0)],
         ['uSun', new THREE.Uniform(new THREE.Vector3())],
         ['uSunGlow', new THREE.Uniform(new THREE.Color())],
+        ['uBurst', new THREE.Uniform(0)],
       ]),
     });
   }
@@ -166,6 +184,10 @@ export const Impression = forwardRef<ImpressionEffect>(function Impression(_, re
     const mist = currentRoomId === 'garden' ? 1 - MIST.clear : 0;
     effect.uniforms.get('uMist')!.value = mist;
     effect.uniforms.get('uTime')!.value += dt;
+    // The sun's moment: rises as the mist thins past halfway, peaks, and settles as it clears.
+    const c = currentRoomId === 'garden' ? MIST.clear : 1;
+    const t = Math.min(1, Math.max(0, (c - 0.5) / 0.48));
+    effect.uniforms.get('uBurst')!.value = c < 0.999 ? Math.sin(Math.PI * t * t * (3 - 2 * t)) : 0;
     const sunU = effect.uniforms.get('uSun')!.value as THREE.Vector3;
     if (mist > 0.001) {
       sun.dir.copy(DAY.sunDir).applyAxisAngle(_up, GARDEN_ROTATION);
