@@ -9,8 +9,8 @@ export const MORNING = {
   sunColor: new THREE.Color(...(meta.sun.color as [number, number, number])),
   sunStrength: meta.sun.strength,
   zenith: new THREE.Color('#8fb0cf'),
-  horizon: new THREE.Color('#efe3cb'),
-  haze: '#e6dcc6',
+  horizon: new THREE.Color('#e2e6d2'),
+  haze: '#d9dfc8',
   skyFill: '#c9d8e6',
   groundFill: '#4c5a36',
   fill: 1.1,
@@ -50,10 +50,10 @@ const M = {
   haze: new THREE.Color(MORNING.haze),
   skyFill: new THREE.Color(MORNING.skyFill),
   groundFill: new THREE.Color(MORNING.groundFill),
-  air: new THREE.Color('#d8dcbc'),
+  air: new THREE.Color('#cdd8bc'),
   deep: new THREE.Color('#3b4a34'),
   tint: new THREE.Color(0.72, 0.86, 0.66).lerp(new THREE.Color(1, 1, 1), 0.45),
-  fogDensity: 0.018,
+  fogDensity: 0.014,
   clouds: 0,
 };
 

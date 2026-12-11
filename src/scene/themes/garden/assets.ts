@@ -17,7 +17,6 @@ export interface GardenMeta {
   flowers: Spot[]; // x, z, scale, yaw
   reeds: Spot[]; // x, z, scale, yaw
   farWillows: Spot[]; // x, z, scale, yaw
-  bamboo?: Spot[]; // x, y, z, yaw, scale
   plants: Record<string, Spot[]>; // x, y, z, yaw, scale
   lightmap: { range: number };
   sun: { dir: [number, number, number]; strength: number; color: [number, number, number]; sky: number };
@@ -28,7 +27,7 @@ export interface GardenAssets {
   lightMap: THREE.Texture;
   willowLeaves: THREE.Texture;
   rosesMap: THREE.Texture;
-  bambooMap: THREE.Texture;
+  padMap: THREE.Texture;
   wisteriaMap: THREE.Texture;
   meta: GardenMeta;
 }
@@ -63,7 +62,7 @@ export function loadGarden(): Promise<GardenAssets> {
     track('lightmap.png', tex.loadAsync(`${BASE}lightmap.png`)),
     track('willow.png', tex.loadAsync(`${BASE}willow.png`)),
     track('roses.png', tex.loadAsync(`${BASE}roses.png`)),
-    track('bamboo.png', tex.loadAsync(`${BASE}bamboo.png`)),
+    track('lilypad.png', tex.loadAsync(`${BASE}lilypad.png`)),
     track('wisteria.png', tex.loadAsync(`${BASE}wisteria.png`)),
     track(
       'meta.json',
@@ -73,11 +72,12 @@ export function loadGarden(): Promise<GardenAssets> {
       }),
     ),
     simplifierReady,
-  ]).then(([gltf, lightMap, willowLeaves, rosesMap, bambooMap, wisteriaMap, meta]) => {
+  ]).then(([gltf, lightMap, willowLeaves, rosesMap, padMap, wisteriaMap, meta]) => {
     clearTimeout(slow);
     if (useMuseum.getState().loadNotice?.startsWith('光之花園還在載入')) useMuseum.setState({ loadNotice: null });
-    bambooMap.colorSpace = THREE.SRGBColorSpace;
-    bambooMap.flipY = false;
+    padMap.colorSpace = THREE.SRGBColorSpace;
+    padMap.flipY = false;
+    padMap.anisotropy = 8;
     rosesMap.colorSpace = THREE.SRGBColorSpace;
     rosesMap.flipY = false;
     wisteriaMap.colorSpace = THREE.SRGBColorSpace;
@@ -93,7 +93,7 @@ export function loadGarden(): Promise<GardenAssets> {
     willowLeaves.wrapS = willowLeaves.wrapT = THREE.RepeatWrapping;
     willowLeaves.flipY = false;
     willowLeaves.anisotropy = 4;
-    return { scene: gltf.scene, lightMap, willowLeaves, rosesMap, bambooMap, wisteriaMap, meta };
+    return { scene: gltf.scene, lightMap, willowLeaves, rosesMap, padMap, wisteriaMap, meta };
   });
   return loading;
 }

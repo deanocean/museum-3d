@@ -14,7 +14,7 @@ public/models/garden/:
                                 set on one lightmap atlas
                        willow:* trunks and hanging strands (COLOR_0: r = way down
                                 the strand, g = phase, b = shade), lit live, sway
-                       asset:*  lily pads, a water lily and a clump of reeds, at the
+                       asset:*  lily pads (lilypad.png), a water lily and a clump of reeds, at the
                                 origin, for the page to scatter (see meta.json)
   lightmap.png       the atlas: sun, sky and their bounce (8-bit sRGB / range)
   willow.png         a strand of willow leaves, alpha cut out
@@ -98,10 +98,10 @@ def signed_dist(poly, x, z):
 
 
 BANKS = {k: [tuple(p) for p in v] for k, v in SPEC["banks"].items()}
-# The walkable outline of the morning garden alone: the noon boardwalk's points (all east of
-# the island, x > 16.8) are left out, so what was placed for the morning stays where it was.
+# The walkable outline of the morning garden alone: the noon boardwalk's far points (east of
+# the island, x > 10) are left out.
 OUTLINE_ALL = [tuple(p) for p in SPEC["outline"]]
-OUTLINE = [p for p in OUTLINE_ALL if p[0] <= 16.8]
+OUTLINE = [p for p in OUTLINE_ALL if p[0] <= 10.0]
 BR = SPEC["bridge"]
 L = SPEC["landing"]
 W = SPEC["walk"]
@@ -339,13 +339,19 @@ def bank_height(x, z, poly):
     if sd < 0:
         # Under the water: a soft slope down to the bed.
         t = min(1.0, -sd / 1.4)
-        return -0.06 - (BED + 0.2 + 0.06) * -1 * (t * t * (3 - 2 * t))
+        top = WATER + 0.035
+        return top + (BED + 0.2 - top) * (t * t * (3 - 2 * t))
+    # The last half metre before the water slopes gently down to it: a soft, wet margin, never a step.
+    beach = sd / 0.5
+    shelf = WATER + 0.035 + (0.0 - WATER - 0.035) * (beach * beach * (3 - 2 * beach)) if beach < 1 else None
     lawn = inside(OUTLINE, x, z) or signed_dist(OUTLINE, x, z) > -0.5
     if lawn:
-        return -0.02 + 0.015 * noise.noise(Vector((x * 0.9, z * 0.9, 0.3)))
+        y = -0.02 + 0.015 * noise.noise(Vector((x * 0.9, z * 0.9, 0.3)))
+        return y if shelf is None else min(y, shelf)
     # Away from the path the ground swells gently.
     swell = min(1.0, sd / 2.5)
-    return -0.03 + swell * (0.16 + 0.18 * (noise.noise(Vector((x * 0.25, z * 0.25, 1.7))) + 0.5))
+    y = -0.03 + swell * (0.16 + 0.18 * (noise.noise(Vector((x * 0.25, z * 0.25, 1.7))) + 0.5))
+    return y if shelf is None else min(y, shelf)
 
 
 def ground_colour(x, z, poly):
@@ -353,9 +359,9 @@ def ground_colour(x, z, poly):
     sd = signed_dist(poly, x, z)
     n1 = noise.noise(Vector((x * 0.18, z * 0.18, 3.1)))
     n2 = noise.noise(Vector((x * 0.45, z * 0.45, 7.7)))
-    lush, olive, straw = Vector((0.31, 0.38, 0.19)), Vector((0.37, 0.37, 0.22)), Vector((0.50, 0.46, 0.32))
+    lush, olive, straw = Vector((0.28, 0.40, 0.17)), Vector((0.34, 0.40, 0.19)), Vector((0.44, 0.45, 0.24))
     c = lush.lerp(olive, min(1, max(0, 0.5 + n1)))
-    c = c.lerp(straw, min(1, max(0, n2 * 0.9 - 0.15)))
+    c = c.lerp(straw, min(1, max(0, n2 * 0.6 - 0.25)))
     wet = Vector((0.25, 0.26, 0.16))  # damp, mossy, never a black ring
     t = min(1, max(0, (0.25 - sd) / 0.45))
     c = c.lerp(wet, t)
@@ -403,7 +409,7 @@ def bank_mesh(name, poly, step=0.25):
 
 
 for key, poly in BANKS.items():
-    bank_mesh(f"baked:bank-{key}", poly)
+    bank_mesh(f"baked:bank-{key}", poly, step=0.2)
 
 
 # ---- willows ---------------------------------------------------------------------------
@@ -439,21 +445,26 @@ def willow_texture():
         sl[m, :3] = rgb
         sl[m, 3] = 1.0
 
-    # Inner mass.
-    for _ in range(26000):
-        cy = r.uniform(-10, h * 0.9)
-        edge = 0.06 + 0.08 * r.random()
-        cx = r.uniform(512 * edge * r.random(), 512 * (1 - edge * r.random()))
-        k = r.integers(len(palette))
-        lift = 1.0 + 0.25 * (1 - cy / h)
-        dab(0, 512, cx, cy, r.uniform(8, 15), r.uniform(2.6, 4.6), palette[k] * lift * r.uniform(0.85, 1.12))
-    for tx, te in zip(r.uniform(0, 512, 110), h * r.uniform(0.86, 0.995, 110)):
-        y, x = h * 0.85, tx
-        while y < te:
+    # Four leaf clumps, 512 x 512 each, stacked down the left half: hanging leaves crowded into a
+    # lobed, ragged blob, lit at the top and shaded under, thinning to loose leaves at its edge so
+    # no card ever shows a straight side.
+    for slot in range(4):
+        y0c = slot * 512
+        cx0, cy0 = 256, y0c + 256
+        lobes = [r.uniform(0, 6.283) for _ in range(3)]
+        def radius(th):
+            return 185 * (1 + 0.13 * math.sin(3 * th + lobes[0]) + 0.08 * math.sin(5 * th + lobes[1]) + 0.05 * math.sin(8 * th + lobes[2]))
+        for _ in range(5200):
+            th = r.uniform(0, 2 * math.pi)
+            # Denser at the heart, a loose scatter of single leaves at the rim.
+            rr = radius(th) * (r.random() ** 0.62)
+            cx = cx0 + math.cos(th) * rr
+            cy = cy0 + math.sin(th) * rr * 0.92
+            up = (cy0 - cy) / 200.0  # +1 at the top of the clump
             k = r.integers(len(palette))
-            dab(0, 512, x + r.uniform(-4, 4), y, r.uniform(7, 12), r.uniform(1.8, 3.0), palette[k] * r.uniform(0.9, 1.15))
-            y += r.uniform(9, 16)
-            x += r.uniform(-1.5, 1.5)
+            lift = 0.78 + 0.32 * max(-1.0, min(1.0, up)) + 0.1 * (1 - rr / 185)
+            ang = math.radians(r.uniform(-38, 38))
+            dab(0, 512, cx, cy, r.uniform(13, 21), r.uniform(3.0, 4.8), palette[k] * lift * r.uniform(0.88, 1.1), ang)
     # Two branchlets, each a bundle of three stems so a strand reads full, not a single line.
     for slot in range(2):
         lo, hi = 512 + slot * 256, 512 + (slot + 1) * 256
@@ -521,22 +532,24 @@ def willow(index, spec):
         tube(bm, uv, [foot + Vector((0, 0, 0.7)), foot + out * 0.35 + Vector((0, 0, 0.2)), foot + out * 0.7 + Vector((0, 0, -0.1))], 0.16, 0.05, sides=5)
     crown_c = top + Vector((0, 0, H * 0.18))
     limb_tips, branches = [], []
-    for k in range(7):
-        a = 2 * math.pi * k / 7 + rng.uniform(-0.3, 0.3)
+    # A few heavy limbs spreading from the fork, not a bundle of poles: they lean well out
+    # before they rise into the crown.
+    for k in range(5):
+        a = 2 * math.pi * k / 5 + rng.uniform(-0.35, 0.35)
         out = Vector((math.cos(a), math.sin(a), 0))
-        tip = crown_c + out * R * rng.uniform(0.45, 0.65) + Vector((0, 0, H * rng.uniform(0.32, 0.46)))
-        mid = top + out * R * 0.15 + Vector((0, 0, H * 0.3))
+        tip = crown_c + out * R * rng.uniform(0.5, 0.7) + Vector((0, 0, H * rng.uniform(0.2, 0.32)))
+        mid = top + out * R * rng.uniform(0.3, 0.4) + Vector((0, 0, H * 0.1))
         # The bare limb stops short of its tip, inside the foliage: no dark stick pokes out over the crown.
-        pts = [bezier(top, mid, tip, t) for t in np.linspace(0, 0.78, 6)]
-        tube(bm, uv, pts, 0.13, 0.05, sides=5)
+        pts = [bezier(top, mid, tip, t) for t in np.linspace(0, 0.82, 7)]
+        tube(bm, uv, pts, 0.17, 0.06, sides=8)
         limb_tips.append((tip, a))
     # Secondary branches arch out from each limb over the dome, to a lobed, uneven rim:
     # the strands of the curtain hang from them.
     seed = rng.uniform(0, 100)
     z_peak = crown_c.z + H * 0.5
     for tip, a in limb_tips:
-        for j in range(rng.randint(3, 5)):
-            b = a + rng.uniform(-0.6, 0.6)
+        for j in range(rng.randint(4, 6)):
+            b = a + rng.uniform(-0.7, 0.7)
             out = Vector((math.cos(b), math.sin(b), 0))
             lobe = 1 + 0.25 * noise.noise(Vector((math.cos(b) * 1.4 + seed, math.sin(b) * 1.4, 0.3)))
             reach = R * rng.uniform(0.75, 1.05) * lobe
@@ -562,87 +575,68 @@ def willow(index, spec):
     uv = bm.loops.layers.uv.new("UVMap")
     col = bm.loops.layers.color.new("Col")
     normals = {}
-    # The dark inner mass, so the crown is never see-through at its heart.
-    for layer, (f_r, shade, hem) in enumerate(((0.55, 0.42, 1.6),)):
-        n = max(10, int(2 * math.pi * R * f_r / 0.6))
-        a0 = rng.uniform(0, 6.283)
-        for s in range(n):
-            a = a0 + 2 * math.pi * (s + rng.uniform(-0.25, 0.25)) / n
-            out = Vector((math.cos(a), math.sin(a), 0))
-            side = Vector((-out.y, out.x, 0))
-            # Lobes: the crown bulges and dips round its rim, so no two willows are drums.
-            lobe = 1 + 0.22 * noise.noise(Vector((math.cos(a) * 1.3 + seed, math.sin(a) * 1.3, layer * 0.7)))
-            ring = R * f_r * lobe
-            top = z_peak - 0.9 + rng.uniform(-0.35, 0.2)  # kept under the strands' roots
-            dome_h = ring * rng.uniform(0.45, 0.65)
-            shoulder_z = top - dome_h
-            # Outer hem ragged: some strands nearly to the water, some a metre or two short.
-            bottom = WATER + hem + rng.uniform(0.0, 1.6) + (1.0 if rng.random() < 0.25 else 0.0)
-            prof = []
-            for th in np.linspace(0.08, math.pi / 2, 6):
-                th = float(th)
-                prof.append((ring * math.sin(th), shoulder_z + dome_h * math.cos(th)))
-            for t in np.linspace(0, 1, 7)[1:]:
-                t = float(t)
-                prof.append((ring * (1 + 0.07 * t - 0.05 * t * t), shoulder_z - (shoulder_z - bottom) * t))
-            path = [crown_c + out * d + Vector((0, 0, z - crown_c.z)) for d, z in prof]
-            dist = [0.0]
-            for p0, p1 in zip(path, path[1:]):
-                dist.append(dist[-1] + (p1 - p0).length)
-            total = dist[-1]
-            arc = 2 * math.pi / n * rng.uniform(1.25, 1.5) / 2  # half the strip's angular width
-            u0 = rng.random()
-            phase = rng.random()
-            prev = None
-            for (d, _z), p, dd in zip(prof, path, dist):
-                t = dd / total
-                hw = max(0.12, d * arc)
-                v0, v1 = bm.verts.new(p - side * hw), bm.verts.new(p + side * hw)
-                for v in (v0, v1):
-                    q = v.co - ell_c
-                    normals[v] = Vector((q.x / ell_r.x ** 2, q.y / ell_r.y ** 2, max(q.z, -ell_r.z * 0.3) / ell_r.z ** 2)).normalized()
-                if prev:
-                    quad = [prev[0], prev[1], v1, v0]
-                    gn = (prev[1].co - prev[0].co).cross(v0.co - prev[0].co)
-                    if gn.dot(out + Vector((0, 0, 0.5))) < 0:
-                        quad = list(reversed(quad))
-                    f = bm.faces.new(quad)
-                    for loop in f.loops:
-                        lv = loop.vert
-                        tt = prev[2] if lv in (prev[0], prev[1]) else t
-                        w_here = prev[3] if lv in (prev[0], prev[1]) else hw
-                        sgn = 1 if lv in (prev[1], v1) else -1
-                        loop[uv].uv = (0.25 + sgn * 0.23, 1 - tt)
-                        # Darker inside and low down, where little light gets in; lit on the dome.
-                        lit = 0.12 if dd < dist[5] else 0.0
-                        loop[col] = (max(0.0, min(1.0, (tt - 0.25) / 0.75)), phase, min(1.0, shade * (0.72 + 0.28 * (1 - tt)) + lit), 1)
-                prev = (v0, v1, t, hw)
 
-    # The secondary branches themselves, clothed in leaves (the mass texture), so above
-    # the curtain they read as leafy sprays, not bare dark ribs.
-    bm.faces.ensure_lookup_table()
-    for pts in branches:
-        before = len(bm.faces)
-        tube(bm, uv, pts, 0.09, 0.05, sides=5)
-        bm.faces.ensure_lookup_table()
-        for f in bm.faces[before:]:
-            for loop in f.loops:
-                u_, v_ = loop[uv].uv
-                loop[uv].uv = (0.04 + 0.42 * (u_ % 1.0), 0.35 + 0.3 * min(1.0, v_ / 3.0))
-                loop[col] = (0.0, rng.random(), 0.85, 1)
-            for v in f.verts:
-                q = v.co - ell_c
-                normals[v] = Vector((q.x / ell_r.x ** 2, q.y / ell_r.y ** 2, max(q.z, -ell_r.z * 0.3) / ell_r.z ** 2)).normalized()
+    def ell_normal(co):
+        q = co - ell_c
+        return Vector((q.x / ell_r.x ** 2, q.y / ell_r.y ** 2, max(q.z, -ell_r.z * 0.3) / ell_r.z ** 2)).normalized()
+
+    def clump(c, facing, size, shade, sway, roll):
+        """A square card of one of the four leaf clumps, centred on c, turned to `facing`
+        and rolled about it; its normals are the crown's, so all of them shade as one cloud."""
+        f = facing.normalized()
+        right = f.cross(Vector((0, 0, 1)))
+        if right.length < 0.2:
+            right = Vector((1, 0, 0))
+        right.normalize()
+        up = right.cross(f).normalized()
+        rot = Matrix.Rotation(roll, 3, f)
+        right, up = rot @ right, rot @ up
+        slot = rng.randrange(4)
+        v_lo, v_hi = 1 - (slot + 1) * 0.25, 1 - slot * 0.25
+        h = size / 2
+        corners = [c - right * h - up * h, c + right * h - up * h, c + right * h + up * h, c - right * h + up * h]
+        vs = [bm.verts.new(p) for p in corners]
+        for v in vs:
+            normals[v] = ell_normal(v.co)
+        face = bm.faces.new(vs)
+        phase = rng.random()
+        for loop, (u_, v_) in zip(face.loops, ((0.0, v_lo), (0.5, v_lo), (0.5, v_hi), (0.0, v_hi))):
+            loop[uv].uv = (u_ * 0.98 + 0.005, v_ * 0.995 + 0.0025)
+            loop[col] = (sway, phase, shade, 1)
+
+    # The crown: overlapping clumps over a lobed dome, from the shoulder (where the strands
+    # leave it) to the top, facing outward; darker ones within so the heart is never sky.
+    # Low and broad, no higher than the branches the strands fall from: a willow is a fountain, not a cap.
+    dome_c = crown_c + Vector((0, 0, H * 0.1))
+    dome_r, dome_h = R * 0.76, H * 0.27
+    n_out = int(11 * R * R)
+    for _ in range(n_out):
+        a = rng.uniform(0, 2 * math.pi)
+        el = math.asin(rng.uniform(-0.25, 1.0))
+        lobe = 1 + 0.18 * noise.noise(Vector((math.cos(a) * 1.3 + seed, math.sin(a) * 1.3, el)))
+        d = Vector((math.cos(a) * math.cos(el) * dome_r * lobe, math.sin(a) * math.cos(el) * dome_r * lobe, math.sin(el) * dome_h))
+        c = dome_c + d * rng.uniform(0.86, 1.02)
+        facing = Vector((d.x / dome_r, d.y / dome_r, d.z / dome_h * 0.45)) + Vector((rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4), rng.uniform(-0.2, 0.3)))
+        size = rng.uniform(1.1, 1.7) * (R / 3.6) ** 0.5
+        shade = 0.68 + 0.32 * max(0.0, math.sin(el))
+        clump(c, facing, size, min(1.0, shade * rng.uniform(0.9, 1.08)), 0.04 + 0.06 * (1 - math.sin(el)), rng.uniform(0, 6.283))
+
     # The curtain: strands hanging from the secondary branches, each a card of the
     # branchlet texture facing outward, the outer ones nearly to the water, so the
     # silhouette is ragged and light comes through between them.
-    n_strands = int(90 * R)
+    n_strands = int(110 * R)
     for _ in range(n_strands):
-        pts = rng.choice(branches)
-        t0 = rng.uniform(0.0, 1.0) ** 0.6
-        i0 = min(len(pts) - 2, int(t0 * (len(pts) - 1)))
-        f0 = t0 * (len(pts) - 1) - i0
-        root = pts[i0].lerp(pts[i0 + 1], f0) + Vector((rng.uniform(-0.15, 0.15), rng.uniform(-0.15, 0.15), 0))
+        if rng.random() < 0.28:
+            # Under the dome too, shorter: the crown hangs as one curtain, never a cap on a bare pole.
+            ia = rng.uniform(0, 2 * math.pi)
+            ir = R * rng.uniform(0.15, 0.55)
+            root = crown_c + Vector((math.cos(ia) * ir, math.sin(ia) * ir, H * rng.uniform(0.02, 0.18)))
+        else:
+            pts = rng.choice(branches)
+            t0 = rng.uniform(0.0, 1.0) ** 0.6
+            i0 = min(len(pts) - 2, int(t0 * (len(pts) - 1)))
+            f0 = t0 * (len(pts) - 1) - i0
+            root = pts[i0].lerp(pts[i0 + 1], f0) + Vector((rng.uniform(-0.15, 0.15), rng.uniform(-0.15, 0.15), 0))
         rel = root - crown_c
         rel.z = 0
         d = rel.length
@@ -825,50 +819,76 @@ for i, spec in enumerate(SPEC["willows"]):
 
 
 # ---- assets for the page to scatter: lily pads, a water lily, reeds ----------------------
+def lily_pad_texture():
+    """Lily pads, 512 x 512, four in a 2 x 2 atlas: round, notched to the centre, veins
+    running out from it, mottled with bronze and lighter green, the rim a little darker
+    and turned up into the light. Alpha soft over a pixel or two at the outline."""
+    s_ = 512
+    img = np.zeros((s_, s_, 4), np.float32)
+    r = np.random.default_rng(31)
+    yy, xx = np.mgrid[0:256, 0:256].astype(np.float32)
+    bases = [(0.24, 0.40, 0.13), (0.20, 0.34, 0.16), (0.30, 0.42, 0.14), (0.26, 0.33, 0.12)]
+    for k in range(4):
+        dx, dy = xx - 128, yy - 128
+        rad = np.hypot(dx, dy) / 118.0
+        ang = np.arctan2(dy, dx)
+        notch_at = r.uniform(0, 2 * math.pi)
+        notch_w = math.radians(r.uniform(14, 22))
+        da = np.angle(np.exp(1j * (ang - notch_at)))
+        wob = 1 + 0.012 * np.sin(ang * 3 + k) + 0.006 * np.sin(ang * 7 + 2 * k)
+        # Inside the disc, and outside the notch's wedge (which narrows to the centre).
+        edge = wob - rad
+        notch = np.abs(da) - notch_w * np.clip(rad, 0.0, 1.0) ** 0.3
+        alpha = np.clip(edge * 70, 0, 1) * np.clip(notch * 40 + 0.5 * (rad < 0.06), 0, 1)
+        base = np.array(bases[k], np.float32)
+        # Mottling: soft blotches at three scales (smooth value noise, no grid in it).
+        def smooth_noise(cells):
+            g = r.random((cells + 2, cells + 2)).astype(np.float32)
+            fx, fy = xx / 256 * cells, yy / 256 * cells
+            ix, iy = fx.astype(int), fy.astype(int)
+            tx, ty = fx - ix, fy - iy
+            tx, ty = tx * tx * (3 - 2 * tx), ty * ty * (3 - 2 * ty)
+            a0 = g[iy, ix] * (1 - tx) + g[iy, ix + 1] * tx
+            a1 = g[iy + 1, ix] * (1 - tx) + g[iy + 1, ix + 1] * tx
+            return a0 * (1 - ty) + a1 * ty - 0.5
+        n1 = 1.1 * smooth_noise(4) + 0.6 * smooth_noise(9) + 0.3 * smooth_noise(19)
+        c = base[None, None, :] * (1 + 0.22 * n1[..., None])
+        bronze = np.array((0.42, 0.30, 0.14), np.float32)
+        c = c + (bronze - c) * np.clip((n1 - 0.2) * 2.5, 0, 1)[..., None] * 0.7
+        # Veins: fine light lines out from the centre.
+        vein = np.abs(np.sin(ang * 9 + 0.5 * np.sin(rad * 4 + k)))
+        c *= (1 + 0.07 * np.clip(1 - vein / 0.1, 0, 1) * np.clip(rad * 3, 0, 1) * (1 - rad * 0.6))[..., None]
+        # Towards the rim a little darker, then the upturned rim catching light.
+        c *= (1 - 0.18 * np.clip((rad - 0.7) / 0.25, 0, 1))[..., None]
+        rim = np.clip(1 - np.abs(edge) * 30, 0, 1)
+        c = c + (np.array((0.55, 0.52, 0.26)) - c) * (rim * 0.55)[..., None]
+        oy, ox = (k // 2) * 256, (k % 2) * 256
+        img[oy:oy + 256, ox:ox + 256, :3] = np.clip(c, 0, 1)
+        img[oy:oy + 256, ox:ox + 256, 3] = alpha
+    img = img[::-1]
+    im = bpy.data.images.new("lilypads", s_, s_, alpha=True)
+    im.pixels[:] = img.ravel()
+    im.filepath_raw = os.path.abspath(os.path.join(OUT, "lilypad.png"))
+    im.file_format = "PNG"
+    im.save()
+
+
 def lily_pad(index):
-    """A pad of radius 1 (scaled per instance), notched to the centre, its rim lifting a little.
-
-    Kept light (90 triangles): some 4500 are scattered over the pond."""
+    """A pad of radius 1 (scaled per instance): one textured quad (lilypad.png, quadrant
+    `index`), so its outline is round and its face mottled, never a fan of facets."""
     bm = bmesh.new()
-    col = bm.loops.layers.color.new("Col")
-    notch = math.radians(rng.uniform(16, 26))
-    rings, segs = 3, 18
-    centre = bm.verts.new((0, 0, 0.004))
-    grid = []
-    for k in range(1, rings + 1):
-        r = k / rings
-        ring = []
-        for i in range(segs + 1):
-            a = notch / 2 + (2 * math.pi - notch) * i / segs
-            wob = 1 + 0.03 * math.sin(a * 5 + index)
-            lift = 0.03 * r ** 4 + 0.008 * math.sin(a * 3 + index * 2) * r
-            ring.append(bm.verts.new((math.cos(a) * r * wob, math.sin(a) * r * wob, lift)))
-        grid.append(ring)
-    base = (0.16 + 0.05 * index, 0.28 + 0.03 * index, 0.09, 1)
-
-    def shade(r, a):
-        vein = 0.92 + 0.08 * math.cos(a * 22)
-        edge = 0.75 + 0.25 * (1 - r ** 6)
-        k = vein * edge
-        return (base[0] * k + (0.06 if r > 0.95 else 0), base[1] * k, base[2] * k, 1)
-
-    for i in range(segs):
-        f = bm.faces.new([centre, grid[0][i], grid[0][i + 1]])
-        for loop in f.loops:
-            loop[col] = shade(0.1, i)
-    for k in range(rings - 1):
-        for i in range(segs):
-            q = [grid[k][i], grid[k + 1][i], grid[k + 1][i + 1], grid[k][i + 1]]
-            f = bm.faces.new(q)
-            for loop, rk in zip(f.loops, [k, k + 1, k + 1, k]):
-                loop[col] = shade((rk + 1) / rings, i)
+    uv = bm.loops.layers.uv.new("UVMap")
+    u0, v0 = (index % 2) * 0.5, (index // 2) * 0.5
+    vs = [bm.verts.new((x, y, 0.004)) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    f = bm.faces.new(vs)
+    # Image rows run top-down in the atlas (it was flipped on save); glTF's v runs down too.
+    for loop, (a_, b_) in zip(f.loops, ((0, 1), (1, 1), (1, 0), (0, 0))):
+        loop[uv].uv = (u0 + a_ * 0.5, 1 - (v0 + b_ * 0.5))
     me = bpy.data.meshes.new(f"asset:lily-pad-{index}")
     bm.to_mesh(me)
     bm.free()
     obj = bpy.data.objects.new(me.name, me)
     ASSETS.objects.link(obj)
-    for p in me.polygons:
-        p.use_smooth = True
     return obj
 
 
@@ -961,66 +981,7 @@ def reed_clump():
     return obj
 
 
-def bamboo_texture():
-    """Sprays of narrow bamboo leaves fanning from a twig, 256 x 256, alpha cut out."""
-    sz = 256
-    img = np.zeros((sz, sz, 4), np.float32)
-    yy, xx = np.mgrid[0:sz, 0:sz].astype(np.float32)
-    r = random.Random(5)
-    for _ in range(26):
-        cx, cy = r.uniform(60, sz - 60), r.uniform(60, sz - 60)
-        ang = r.uniform(0, math.pi * 2)
-        ln, wd = r.uniform(40, 70), r.uniform(4, 7)
-        ca, sa = math.cos(ang), math.sin(ang)
-        u = (xx - cx) * ca + (yy - cy) * sa
-        v = -(xx - cx) * sa + (yy - cy) * ca
-        t = np.clip(u / ln, 0, 1)
-        m = (u > 0) & (u < ln) & (np.abs(v) < wd * np.sin(np.pi * np.clip(t * 0.9 + 0.08, 0, 1)))
-        g = r.uniform(0, 1)
-        img[m, :3] = [0.30 + 0.1 * g, 0.40 + 0.1 * g, 0.16 + 0.06 * g]
-        img[m, 3] = 1
-    img = img[::-1]
-    im = bpy.data.images.new("bamboo", sz, sz, alpha=True)
-    im.pixels[:] = img.ravel()
-    im.filepath_raw = os.path.abspath(os.path.join(OUT, "bamboo.png"))
-    im.file_format = "PNG"
-    im.save()
-
-
-def bamboo_clump():
-    """A clump of bamboo, 4-6 m: slender culms leaning out, leaf sprays on their upper two thirds."""
-    bamboo_texture()
-    bm = bmesh.new()
-    uv = bm.loops.layers.uv.new("UVMap")
-    col = bm.loops.layers.color.new("Col")
-    for c in range(16):
-        a = rng.uniform(0, 2 * math.pi)
-        root = Vector((math.cos(a) * rng.uniform(0, 0.5), math.sin(a) * rng.uniform(0, 0.5), -0.1))
-        h = rng.uniform(3.5, 6.2)
-        lean = Vector((math.cos(a), math.sin(a), 0)) * rng.uniform(0.2, 0.9)
-        pts = [root + Vector((0, 0, h * t)) + lean * (t * t) for t in np.linspace(0, 1, 6)]
-        n0 = len(bm.verts)
-        tube(bm, uv, pts, 0.03, 0.015, sides=5)
-        for v in bm.verts[n0:] if hasattr(bm.verts, "__getitem__") else []:
-            pass
-        for k in range(14):
-            t = rng.uniform(0.35, 1.0)
-            p = root + Vector((0, 0, h * t)) + lean * (t * t)
-            size = rng.uniform(0.5, 0.9)
-            rot = Matrix.Rotation(rng.uniform(0, math.pi * 2), 3, "Z") @ Matrix.Rotation(rng.uniform(-0.9, 0.3), 3, "X")
-            corners = [rot @ Vector((dx * size, 0, dz * size)) for dx, dz in ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5))]
-            f = bm.faces.new([bm.verts.new(p + q) for q in corners])
-            for loop, (u, v) in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
-                loop[uv].uv = (u, v)
-                loop[col] = (1, 1, 1, 1)
-    me = bpy.data.meshes.new("asset:bamboo")
-    bm.to_mesh(me)
-    bm.free()
-    obj = bpy.data.objects.new(me.name, me)
-    ASSETS.objects.link(obj)
-
-
-bamboo_clump()
+lily_pad_texture()
 for i in range(3):
     lily_pad(i)
 lily_flower()
@@ -1049,13 +1010,18 @@ def lily_spot(x, z):
     return False
 
 
-z = 6.0
-while z > -31:
-    x = -19.0
-    while x < 27:
+def in_pond(x, z, k=0.97):
+    P_ = SPEC["pond"]
+    return math.hypot((x - P_["cx"]) / P_["rx"], (z - P_["cz"]) / P_["rz"]) < k
+
+
+z = 3.0
+while z > -21:
+    x = -15.0
+    while x < 14:
         px, pz = x + rng.uniform(-0.2, 0.2), z + rng.uniform(-0.2, 0.2)
         x += rng.uniform(0.24, 0.38)
-        if math.hypot(px, pz) < 2.5 or pz > 1.5 or not lily_spot(px, pz):
+        if abs(px) < 2.6 and pz > -0.6 or not lily_spot(px, pz) or not in_pond(px, pz):
             continue
         if on_boards(px, pz, 0.35) or bank_dist(px, pz) > -0.3:
             continue
@@ -1068,18 +1034,20 @@ while z > -31:
 # Layers between the drifts: a scatter of single small pads on the open water, and a few
 # rafts of big old pads near the boards and bridge with buds and full blooms, so near,
 # middle and far water each read differently.
-for _ in range(1400):
-    px, pz = rng.uniform(-19, 27), rng.uniform(-31, 1.5)
-    if lily_spot(px, pz) or rng.random() < 0.6 or on_boards(px, pz, 0.35) or bank_dist(px, pz) > -0.3 or math.hypot(px, pz) < 2.5:
+for _ in range(900):
+    px, pz = rng.uniform(-15, 14), rng.uniform(-21, 1.5)
+    if lily_spot(px, pz) or rng.random() < 0.6 or on_boards(px, pz, 0.35) or bank_dist(px, pz) > -0.3 or not in_pond(px, pz) or abs(px) < 2.6 and pz > -0.6:
         continue
     meta["lilies"].append([round(px, 3), round(pz, 3), round(rng.uniform(0.08, 0.2), 3), round(rng.uniform(0, 6.283), 3), rng.randrange(3)])
-for cx, cz in ((3.2, -6.0), (-3.0, -5.2), (6.5, -12.3), (12.0, -5.2), (1.5, -12.6), (9.0, -6.6)):
+# The foreground of the 1899 view (between the lawn and the bridge), beside the boards coming in,
+# north of the bridge, and east of the island.
+for cx, cz in ((0.4, -8.7), (2.8, -9.0), (-2.0, -9.2), (-2.6, -1.6), (2.9, -2.2), (5.4, -6.4), (-1.5, -13.4), (11.6, -9.2)):
     for _ in range(26):
         a, rr = rng.uniform(0, 6.283), 1.3 * math.sqrt(rng.random())
         px, pz = cx + math.cos(a) * rr, cz + math.sin(a) * rr
         if on_boards(px, pz, 0.3) or bank_dist(px, pz) > -0.25:
             continue
-        meta["lilies"].append([round(px, 3), round(pz, 3), round(rng.uniform(0.3, 0.52), 3), round(rng.uniform(0, 6.283), 3), rng.randrange(3)])
+        meta["lilies"].append([round(px, 3), round(pz, 3), round(rng.uniform(0.17, 0.34), 3), round(rng.uniform(0, 6.283), 3), rng.randrange(3)])
         if rng.random() < 0.22:
             meta["flowers"].append([round(px, 3), round(pz, 3), round(rng.choice((0.55, 1.1, 1.35)), 3), round(rng.uniform(0, 6.283), 3)])
 
@@ -1095,6 +1063,9 @@ for key, poly in BANKS.items():
             z = z0 + (z1 - z0) * t + rng.uniform(-0.3, 0.3)
             if on_boards(x, z, 0.45) or inside(OUTLINE, x, z) or signed_dist(OUTLINE, x, z) > -0.4:
                 continue
+            # The shore below the 1899 view stays open: nothing tall between the visitor and the lilies.
+            if -2.4 < x < 2.8 and -8.2 < z < -5.5:
+                continue
             meta["reeds"].append([round(x, 3), round(z, 3), round(rng.uniform(0.7, 1.25), 3), round(rng.uniform(0, 6.283), 3)])
 
 
@@ -1104,8 +1075,8 @@ def scatter(model, count, ok, scale=(0.8, 1.2), y=None, tries=40, r=None):
     for _ in range(count * tries):
         if len(out) >= count:
             break
-        x = r.uniform(-14, 19)
-        z = r.uniform(-18, -4)
+        x = r.uniform(-12, 11)
+        z = r.uniform(-17, -3.5)
         if not ok(x, z):
             continue
         gy = y if y is not None else ground_y(x, z)
@@ -1135,7 +1106,6 @@ scatter("grass_medium_02", 140, lambda x, z: 0.2 < bank_dist(x, z) and off_path(
 scatter("fern_02", 16, lambda x, z: 0.8 < bank_dist(x, z) and off_path(x, z, 0.8) and near_willow(x, z, 2.6), (0.6, 0.9))
 scatter("shrub_02", 7, lambda x, z: 2.0 < bank_dist(x, z) and off_path(x, z, 1.5), (0.35, 0.55))
 scatter("shrub_03", 18, lambda x, z: 0.6 < bank_dist(x, z) and off_path(x, z, 0.6), (0.9, 1.3))
-scatter("shrub_04", 10, lambda x, z: 0.4 < bank_dist(x, z) and off_path(x, z, 0.5), (0.9, 1.3))
 scatter("periwinkle_plant", 14, lambda x, z: 0.3 < bank_dist(x, z) and off_path(x, z, 0.35), (1.0, 1.5))
 scatter("nettle_plant", 12, lambda x, z: 0.0 < bank_dist(x, z) < 1.0 and off_path(x, z, 0.5), (0.9, 1.3))
 scatter("rock_moss_set_02", 0, lambda x, z: 0.0 < bank_dist(x, z) < 0.6 and off_path(x, z, 0.4) and abs(z - (BR["zN"] + BR["zS"]) / 2) < 3, (0.25, 0.35))
@@ -1147,7 +1117,6 @@ scatter("grass_medium_01", 40, lambda x, z: 0.1 < bank_dist(x, z) and off_path(x
 scatter("grass_medium_02", 120, lambda x, z: 0.2 < bank_dist(x, z) and off_path(x, z, 0.3), r=more)
 scatter("fern_02", 24, lambda x, z: 0.8 < bank_dist(x, z) and off_path(x, z, 0.8) and near_willow(x, z, 2.6), (0.6, 0.9), r=more)
 scatter("shrub_03", 18, lambda x, z: 0.6 < bank_dist(x, z) and off_path(x, z, 0.6), (0.9, 1.3), r=more)
-scatter("shrub_04", 10, lambda x, z: 0.4 < bank_dist(x, z) and off_path(x, z, 0.5), (0.9, 1.3), r=more)
 scatter("periwinkle_plant", 30, lambda x, z: 0.3 < bank_dist(x, z) and off_path(x, z, 0.35), (1.0, 1.5), r=more)
 scatter("nettle_plant", 14, lambda x, z: 0.0 < bank_dist(x, z) < 1.0 and off_path(x, z, 0.5), (0.9, 1.3), r=more)
 # Trees round the far shore of the pond, lost in the morning haze.
@@ -1193,6 +1162,13 @@ def shore_y(x, z):
     dz = abs(z - (NW["z0"] + NW["z1"]) / 2)
     if NW["x0"] < x < NW["x1"] and dz < 2.6:
         y = min(y, -0.12 + max(0.0, dz - 1.1) * 0.55)
+    # Round the neck the banks stay low and soft either side of the pergola, no ridge beside the walk;
+    # the lowering fades out over a few metres, so it never leaves a cliff where it stops.
+    ox = max(NW["x0"] - x, x - NW["x1"], 0.0)
+    w = min(1.0, ox / 5.0) ** 2 + min(1.0, max(0.0, dz - 6.0) / 6.0) ** 2
+    if w < 1.0:
+        low = min(y, -0.1 + max(0.0, dz - 1.1) * 0.09)
+        y = low + (y - low) * min(1.0, w)
     return y
 
 
@@ -1218,7 +1194,7 @@ def shore_mesh(step=0.7):
                 sd = (c[1] - 1) * min(P["rx"], P["rz"])
                 n1 = noise.noise(Vector((c[2] * 0.15, c[3] * 0.15, 3.3)))
                 base = Vector((0.27, 0.36, 0.16)).lerp(Vector((0.34, 0.35, 0.2)), min(1, max(0, 0.5 + n1)))
-                base = base.lerp(Vector((0.16, 0.15, 0.1)), min(1, max(0, (0.5 - sd) / 0.7)))
+                base = base.lerp(Vector((0.2, 0.22, 0.12)), min(1, max(0, (0.25 - sd) / 0.4)) * 0.8)
                 loop[col] = (base.x, base.y, base.z, 1)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     for f in bm.faces:
@@ -1272,10 +1248,8 @@ def add_shore(model, count, e0, e1, scale):
 
 add_shore("shrub_02", 18, 1.1, 1.7, (0.7, 1.1))
 add_shore("shrub_03", 46, 1.04, 1.4, (1.2, 1.8))
-add_shore("shrub_04", 14, 1.04, 1.4, (1.2, 1.8))
 add_shore("grass_medium_02", 40, 1.02, 1.3, (1.0, 1.4))
 add_shore("nettle_plant", 12, 1.02, 1.15, (1.0, 1.4))
-meta["bamboo"] = [[round(x, 2), round(shore_y(x, z), 2), round(z, 2), round(rng.uniform(0, 6.283), 3), round(rng.uniform(1.0, 1.5), 3)] for x, z in ring_spots(40, 1.12, 1.6)]
 for x, z in ring_spots(70, 1.0, 1.06):
     meta["reeds"].append([round(x, 3), round(z, 3), round(rng.uniform(0.8, 1.3), 3), round(rng.uniform(0, 6.283), 3)])
 
@@ -1402,7 +1376,7 @@ easel()
 rng = random.Random(1906)
 NOON_OBJECTS = []
 # How much of each list the morning filled, so its spots can be cleared from the noon pond afterwards.
-morning_counts = {"farWillows": len(meta["farWillows"]), "bamboo": len(meta["bamboo"]), "reeds": len(meta["reeds"]), "lilies": len(meta["lilies"]), "flowers": len(meta["flowers"])}
+morning_counts = {"farWillows": len(meta["farWillows"]), "reeds": len(meta["reeds"]), "lilies": len(meta["lilies"]), "flowers": len(meta["flowers"])}
 morning_plants = {k: len(v) for k, v in meta["plants"].items()}
 NP = NOON["pergola"]
 ND = NOON["deck"]
@@ -1654,7 +1628,7 @@ for _ in range(400):
     # Long across the view from the deck (along z), as the drifts lie in the painting.
     rafts.append((cx, cz, rng.uniform(1.8, 4.5), rng.uniform(0.5, 1.1), rng.uniform(-0.25, 0.25)))
 # Rafts hugging the deck's edges, so lilies are close enough to look down into.
-for cx, cz, a, b in ((36.6, -13.6, 1.8, 0.7), (42.0, -13.5, 1.4, 0.6), (43.4, -7.4, 0.7, 1.5), (35.2, -6.4, 1.9, 0.8), (39.4, -5.9, 1.2, 0.6), (31.0, -11.6, 2.2, 0.8), (30.0, -7.4, 1.8, 0.7)):
+for cx, cz, a, b in ((21.8, -15.0, 1.8, 0.7), (27.2, -14.9, 1.4, 0.6), (28.6, -8.8, 0.7, 1.5), (20.4, -7.8, 1.9, 0.8), (24.6, -7.3, 1.2, 0.6), (18.8, -13.0, 2.2, 0.8), (18.2, -8.8, 1.8, 0.7)):
     rafts.append((cx, cz, b, a, 0.0))
 noon_pads = 0
 for cx, cz, hz, hx, rot in rafts:
@@ -1679,7 +1653,7 @@ for _ in range(500):
     meta["lilies"].append([round(px, 3), round(pz, 3), round(rng.uniform(0.1, 0.22), 3), round(rng.uniform(0, 6.283), 3), rng.randrange(3)])
     noon_pads += 1
 
-# ---- the noon pond's shore: reeds, the willow ring, shrubs and bamboo -------------------------
+# ---- the noon pond's shore: reeds, the willow ring and shrubs -------------------------
 for poly in ISLETS:
     n = len(poly)
     for i in range(n):
@@ -1747,7 +1721,6 @@ def clear(lst, n, xi, zi, ok=morning_ok):
 
 
 meta["farWillows"] = clear(meta["farWillows"], morning_counts["farWillows"], 0, 1, crown_ok)
-meta["bamboo"] = clear(meta["bamboo"], morning_counts["bamboo"], 0, 2)
 meta["reeds"] = clear(meta["reeds"], morning_counts["reeds"], 0, 1)
 meta["lilies"] = clear(meta["lilies"], morning_counts["lilies"], 0, 1, water_ok)
 meta["flowers"] = clear(meta["flowers"], morning_counts["flowers"], 0, 1, water_ok)

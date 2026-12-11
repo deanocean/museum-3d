@@ -89,12 +89,11 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   col += vec3(0.03, 0.026, 0.05) * (1.0 - smoothstep(0.0, 0.3, l)) * g;
 
   // Broken colour: each dab a touch warmer or cooler, greener or rosier.
+  // Not on the open sky, where square dabs read as a low-quality image rather than paint.
+  float bb = sky ? 0.0 : b;
   vec2 jr = vec2(hash12(cellId + 17.0), hash12(cellId + 53.0)) - 0.5;
-  col *= 1.0 + vec3(jr.x * 0.12, jr.y * 0.07, -jr.x * 0.1) * b;
-  col *= 1.0 + (cr - 0.5) * 0.08 * b;
-
-  // Canvas grain, faint.
-  col *= 1.0 + (hash12(floor(px)) - 0.5) * 0.025 * b;
+  col *= 1.0 + vec3(jr.x * 0.08, jr.y * 0.05, -jr.x * 0.07) * bb;
+  col *= 1.0 + (cr - 0.5) * 0.05 * bb;
 
   outputColor = vec4(max(col, vec3(0.0)), inputColor.a);
 }

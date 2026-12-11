@@ -115,7 +115,7 @@ function Built({ assets }: { assets: GardenAssets }) {
     barkMap.repeat.set(2, 1);
     const bark = new THREE.MeshStandardMaterial({ map: barkMap, color: '#8a8070', roughness: 0.95 });
     const willow = swaying(
-      new THREE.MeshStandardMaterial({ map: willowLeaves, alphaTest: 0.3, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.75, color: '#c4cba8' }),
+      new THREE.MeshStandardMaterial({ map: willowLeaves, alphaTest: 0.15, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.85, color: '#b8c4a2' }),
       'willow',
     );
     const roses = new THREE.MeshStandardMaterial({ map: rosesMap, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.8 });
@@ -137,8 +137,8 @@ function Built({ assets }: { assets: GardenAssets }) {
       if (!mesh.isMesh) return;
       const role = (mesh.userData.mat as string | undefined) ?? '';
       const name = mesh.name;
-      if (name.includes('lily-pad') || name.includes('lily-flower') || name.includes('reeds') || name.includes('bamboo')) {
-        asset.set(name.includes('lily-pad') ? `pad${name.slice(-1)}` : name.includes('flower') ? 'flower' : name.includes('bamboo') ? 'bamboo' : 'reeds', mesh);
+      if (name.includes('lily-pad') || name.includes('lily-flower') || name.includes('reeds')) {
+        asset.set(name.includes('lily-pad') ? `pad${name.slice(-1)}` : name.includes('flower') ? 'flower' : 'reeds', mesh);
         return;
       }
       const m = mesh.clone();
@@ -174,9 +174,9 @@ function Built({ assets }: { assets: GardenAssets }) {
     const g = new THREE.Group();
     // Seen through the haze, far crowns are light, not shadow: paler and warmer, lit a little from within, as Monet lays in a far bank.
     const farLeaves = swaying(parts.willow.clone(), 'willow');
-    farLeaves.color.set('#e4ecb4');
-    farLeaves.emissive.set('#56683a');
-    farLeaves.emissiveIntensity = 0.55;
+    farLeaves.color.set('#d2dfb6');
+    farLeaves.emissive.set('#4a6244');
+    farLeaves.emissiveIntensity = 0.5;
     for (let v = 0; v < 3; v++) {
       const src = parts.live.filter((m) => (m.userData.mat === 'willow' || m.userData.mat === 'bark') && m.name.endsWith(String(v)) && m.name.includes('willow'));
       const foot = GARDEN.willows[v].at;
@@ -222,7 +222,8 @@ function calmGround(m: THREE.Material) {
       '#include <map_fragment>',
       `#include <map_fragment>
       float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-      diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, 0.25) / max(0.05, 0.42);`,
+      // Most of the photo's contrast: the leaf litter's light and dark read as a lawn's soft texture, not as straw.
+      diffuseColor.rgb = mix(vec3(0.42), mix(vec3(lum), diffuseColor.rgb, 0.2), 0.72) / 0.42;`,
     );
   };
   m.customProgramCacheKey = () => 'garden-ground';
@@ -246,24 +247,27 @@ function Lilies({ assets, pads }: { assets: GardenAssets; pads: Map<string, THRE
   const group = useMemo(() => {
     const g = new THREE.Group();
     const y = GARDEN.waterY + 0.006;
-    const padMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide });
+    // Painted pads (lilypad.png): a round, notched, mottled face, its outline soft under the multisampling.
+    // Matte (Lambert): a pad's waxy sheen would catch the low sun and wash whole rafts to white.
+    const padMat = new THREE.MeshLambertMaterial({ map: assets.padMap, alphaTest: 0.35, alphaToCoverage: true, side: THREE.DoubleSide });
     for (let v = 0; v < 3; v++) {
       const src = pads.get(`pad${v}`);
       if (!src) continue;
-      const list = meta.lilies.filter((l) => l[4] === v).map(([x, z, s, yaw]) => at(x, y, z, yaw, s));
+      // Each pad a hair above the last, so where two overlap one lies cleanly over the other.
+      const list = meta.lilies.filter((l) => l[4] === v).map(([x, z, s, yaw], i) => at(x, y + (i % 9) * 0.0015 + v * 0.0004, z, yaw, s));
       // Young pads fresher, old ones bronzed at the rim: a little hue and value per pad.
       const colors = list.map((_, i) => {
         const h = Math.sin(i * 12.9898 + v * 78.233) * 43758.5453;
         const f = h - Math.floor(h);
         // Three families: fresh yellow-green, deep blue-green, and bronzed old pads.
         const g2 = Math.abs(h * 7.7) % 1;
-        if (g2 < 0.5) return new THREE.Color().setRGB(0.9 + 0.35 * f, 1.0 + 0.15 * f, 0.7 + 0.1 * f);
-        if (g2 < 0.85) return new THREE.Color().setRGB(0.7 + 0.15 * f, 0.85 + 0.1 * f, 0.85 + 0.15 * f);
-        return new THREE.Color().setRGB(1.15 + 0.2 * f, 0.9 + 0.1 * f, 0.65);
+        // Held down from the painted texture's own colour: in full sun bright pads read as plastic.
+        if (g2 < 0.5) return new THREE.Color().setRGB(0.78 + 0.18 * f, 0.84 + 0.1 * f, 0.66 + 0.08 * f);
+        if (g2 < 0.85) return new THREE.Color().setRGB(0.6 + 0.1 * f, 0.74 + 0.08 * f, 0.8 + 0.12 * f);
+        return new THREE.Color().setRGB(0.96 + 0.12 * f, 0.8 + 0.08 * f, 0.6);
       });
       // Pads lie on the water: their mirror image would sit right under them, unseen, for a third of the pond's triangles.
-      // Past a dozen metres a pad is a few pixels across: a coarser outline there.
-      g.add(new Scatter([{ geometry: src.geometry, upTo: 12 }, { geometry: simplified(src.geometry, 0.3), upTo: Infinity }], padMat, list, { layer: UNMIRRORED_LAYER, colors }));
+      g.add(new Scatter([{ geometry: src.geometry, upTo: Infinity }], padMat, list, { layer: UNMIRRORED_LAYER, colors }));
     }
     const flower = pads.get('flower');
     if (flower) {
@@ -285,13 +289,8 @@ function Lilies({ assets, pads }: { assets: GardenAssets; pads: Map<string, THRE
       const mat = swaying(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide }), 'reeds');
       g.add(new Scatter([{ geometry: reeds.geometry, upTo: Infinity }], mat, meta.reeds.map(([x, z, s, yaw]) => at(x, GARDEN.waterY + 0.05, z, yaw, s)), { mirrorY: GARDEN.waterY }));
     }
-    const bamboo = pads.get('bamboo');
-    if (bamboo && meta.bamboo) {
-      const mat = swaying(new THREE.MeshStandardMaterial({ map: assets.bambooMap, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.8, color: '#e8ecd8' }), 'reeds');
-      g.add(new Scatter([{ geometry: bamboo.geometry, upTo: Infinity }], mat, meta.bamboo.map(([x, y, z, yaw, s]) => at(x, y, z, yaw, s)), { mirrorY: GARDEN.waterY }));
-    }
     return g;
-  }, [meta, pads, assets.bambooMap]);
+  }, [meta, pads, assets.padMap]);
   return <primitive object={group} />;
 }
 
@@ -362,7 +361,7 @@ function keepFarWillow([x, z]: readonly number[], k: number) {
 }
 
 /** Share of each plant's spots that stay (the rest of the list is left out). */
-const PLANT_KEEP: Record<string, number> = { grass_medium_02: 0.45, grass_medium_01: 0.7, shrub_03: 0.6, shrub_04: 0.7, nettle_plant: 0.6 };
+const PLANT_KEEP: Record<string, number> = { grass_medium_02: 0.6, grass_medium_01: 0.8, shrub_03: 0.6, nettle_plant: 0.5 };
 
 /** If building the garden from its files throws, say so on screen instead of leaving an empty pond. */
 class BuiltGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
