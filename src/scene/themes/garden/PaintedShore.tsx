@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { GARDEN } from '../../../content/rooms/garden';
-import { MORNING } from './GardenSky';
+import { DAY } from './daylight';
 
 /**
  * The far shore, painted rather than modelled: one band of trees all round
@@ -73,7 +73,7 @@ void main() {
   col = mix(col, lit, smoothstep(0.45, 0.95, light + 0.35 * (dab - 0.5)));
   // Touches of violet in the shade and of rose blossom here and there.
   col = mix(col, vec3(0.30, 0.26, 0.36), 0.35 * smoothstep(0.65, 0.9, dab) * (1.0 - light));
-  col = mix(col, vec3(0.85, 0.62, 0.62), 0.5 * smoothstep(0.93, 0.98, hash(floor(vec2(u * 700.0, y * 2.0)))) * step(y, top - 1.0) * step(1.0, y));
+  col = mix(col, vec3(0.85, 0.62, 0.62), 0.5 * smoothstep(0.975, 0.995, hash(floor(vec2(u * 700.0, y * 2.0)))) * step(y, top - 1.0) * step(1.0, y));
   // The band sits in the haze: always partly dissolved, more toward its feathered top.
   col = mix(col, uHaze, 0.25 + 0.25 * smoothstep(top - 3.0, top + 1.0, y));
   gl_FragColor = vec4(col, alpha);
@@ -85,20 +85,34 @@ const HEIGHT = 13;
 
 export function PaintedShore() {
   const mesh = useMemo(() => {
-    const { cx, cz, rx, rz } = GARDEN.pond;
-    // An open elliptical band, 1.42× the pond, standing in the water so its foot meets its reflection.
+    // An open elliptical band round each pond, 1.42× its size, standing in the water so its foot meets its reflection;
+    // where it would cut across the other pond it is left out, so the two bands meet round the neck between them.
+    const ponds = [GARDEN.pond, GARDEN.noon.pond];
+    const within = (p: (typeof ponds)[number], x: number, z: number, k: number) => Math.hypot((x - p.cx) / p.rx, (z - p.cz) / p.rz) < k;
     const seg = 256;
     const pos: number[] = [];
     const uv: number[] = [];
     const idx: number[] = [];
-    for (let i = 0; i <= seg; i++) {
-      const a = (i / seg) * Math.PI * 2;
-      const x = cx + Math.cos(a) * rx * 1.42;
-      const z = cz + Math.sin(a) * rz * 1.42;
-      pos.push(x, GARDEN.waterY - 0.4, z, x, GARDEN.waterY - 0.4 + HEIGHT, z);
-      uv.push(i / seg, 0, i / seg, 1);
-      if (i < seg) idx.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 1, 2 * i + 2, 2 * i + 3);
-    }
+    ponds.forEach((pond, n) => {
+      const other = ponds[1 - n];
+      const { cx, cz, rx, rz } = pond;
+      const base = pos.length / 3;
+      const keep: boolean[] = [];
+      for (let i = 0; i <= seg; i++) {
+        const a = (i / seg) * Math.PI * 2;
+        const x = cx + Math.cos(a) * rx * 1.42;
+        const z = cz + Math.sin(a) * rz * 1.42;
+        pos.push(x, GARDEN.waterY - 0.4, z, x, GARDEN.waterY - 0.4 + HEIGHT, z);
+        // The second band's noise runs on from the first's, so the two never repeat each other.
+        uv.push(i / seg + n * 0.37, 0, i / seg + n * 0.37, 1);
+        keep.push(!within(other, x, z, 1.25));
+      }
+      for (let i = 0; i < seg; i++) {
+        if (!keep[i] || !keep[i + 1]) continue;
+        const v = base + 2 * i;
+        idx.push(v, v + 2, v + 1, v + 1, v + 2, v + 3);
+      }
+    });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -109,8 +123,8 @@ export function PaintedShore() {
       fragmentShader: fragment,
       uniforms: {
         ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
-        uSunDir: { value: MORNING.sunDir },
-        uHaze: { value: new THREE.Color(MORNING.haze) },
+        uSunDir: { value: DAY.sunDir },
+        uHaze: { value: DAY.haze },
         uHeight: { value: HEIGHT },
       },
       transparent: true,

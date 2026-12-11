@@ -7,6 +7,7 @@ import { LightDoor } from '../NightTheme';
 import type { ThemeProps } from '../types';
 import { loadGarden, loadModelParts, tilingMap, type GardenAssets } from './assets';
 import { GardenSky, MORNING } from './GardenSky';
+import { DAY, setDaylight } from './daylight';
 import { GardenWater } from './GardenWater';
 import { PaintedShore } from './PaintedShore';
 import { Scatter, simplified, updateScatters } from './scatter';
@@ -35,9 +36,25 @@ export function GardenTheme({ room }: ThemeProps) {
     camera.layers.enable(UNMIRRORED_LAYER);
   }, [camera]);
   const sun = useRef<THREE.DirectionalLight>(null);
+  const hemi = useRef<THREE.HemisphereLight>(null);
   const target = useMemo(() => new THREE.Object3D(), []);
+  const eye = useMemo(() => new THREE.Vector3(), []);
   useFrame((_, delta) => {
     WIND.time += Math.min(delta, 0.1);
+    // The light follows the visitor along the walk, from morning into noon.
+    if (root.current) setDaylight(root.current.worldToLocal(eye.copy(camera.position)).x);
+    const s = sun.current;
+    if (s) {
+      s.position.set(DAY.sunDir.x * 40 + 6, DAY.sunDir.y * 40, DAY.sunDir.z * 40 - 9);
+      s.color.copy(DAY.sunColor);
+      s.intensity = DAY.sunStrength * Math.PI * 0.8;
+    }
+    const h = hemi.current;
+    if (h) {
+      h.color.copy(DAY.skyFill);
+      h.groundColor.copy(DAY.groundFill);
+      h.intensity = DAY.fill;
+    }
   });
   // The scattered plants, pads and far willows are sorted for the visitor's eye just before each frame is drawn
   // (once the eye has moved for it), so nothing out of view is drawn and far copies are lighter.
@@ -72,7 +89,7 @@ export function GardenTheme({ room }: ThemeProps) {
         color={MORNING.sunColor}
         intensity={MORNING.sunStrength * Math.PI * 0.8}
       />
-      <hemisphereLight args={[MORNING.skyFill, MORNING.groundFill, MORNING.fill]} />
+      <hemisphereLight ref={hemi} args={[MORNING.skyFill, MORNING.groundFill, MORNING.fill]} />
       {def.doorways.map((door, i) => (
         <LightDoor key={i} roomId={def.id} wall={room.walls[door.wall]} offset={door.offset} width={door.width} height={door.height} look={MORNING.veil} line={false} clearFrom={2.8} />
       ))}
@@ -82,7 +99,7 @@ export function GardenTheme({ room }: ThemeProps) {
 
 /** The Blender garden: baked surfaces, willows, and everything scattered from meta.json. */
 function Built({ assets }: { assets: GardenAssets }) {
-  const { scene, lightMap, meta, willowLeaves, rosesMap } = assets;
+  const { scene, lightMap, meta, willowLeaves, rosesMap, wisteriaMap } = assets;
   const parts = useMemo(() => {
     const baked: THREE.Mesh[] = [];
     const liveMeshes: THREE.Mesh[] = [];
@@ -108,7 +125,12 @@ function Built({ assets }: { assets: GardenAssets }) {
     // The painter's things: an old walnut easel and a palette of wet colours.
     const easelWood = new THREE.MeshStandardMaterial({ map: planks, color: new THREE.Color('#5c4a3a'), roughness: 0.75 });
     const palette = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 });
-    const live = { willow, iron, roses, shore, easel: easelWood, palette } as Record<string, THREE.Material>;
+    // Wisteria over the pergola: leaf sprays and hanging racemes, swaying like the willow strands.
+    const wisteria = swaying(
+      new THREE.MeshStandardMaterial({ map: wisteriaMap, alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.8 }),
+      'willow',
+    );
+    const live = { willow, iron, roses, shore, easel: easelWood, palette, wisteria } as Record<string, THREE.Material>;
     scene.updateMatrixWorld(true);
     scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -123,12 +145,19 @@ function Built({ assets }: { assets: GardenAssets }) {
       m.matrix.copy(mesh.matrixWorld);
       m.matrixAutoUpdate = false;
       if (role === 'planks' || role === 'paint' || role === 'ground') {
+        const weathered = mesh.userData.tone === 'weathered';
         m.material = new THREE.MeshBasicMaterial({
           map: role === 'ground' ? ground : role === 'paint' ? null : planks,
           vertexColors: role === 'ground',
-          color: role === 'paint' ? new THREE.Color('#8a9e7c') : role === 'ground' ? new THREE.Color().setRGB(1.45, 1.42, 1.3) : new THREE.Color().setRGB(0.82, 0.8, 0.74),
+          color:
+            role === 'paint'
+              ? new THREE.Color('#8a9e7c')
+              : role === 'ground'
+                ? new THREE.Color().setRGB(1.45, 1.42, 1.3)
+                : weathered ? new THREE.Color().setRGB(0.66, 0.64, 0.66) : new THREE.Color().setRGB(0.82, 0.8, 0.74),
           lightMap,
-          lightMapIntensity: gain,
+          // Under the noon sun the bake runs hot: these boards are held below white, grey wood rather than blond.
+          lightMapIntensity: weathered ? gain * 0.55 : gain,
         });
         if (role === 'ground') calmGround(m.material as THREE.MeshBasicMaterial);
         baked.push(m);
@@ -138,7 +167,7 @@ function Built({ assets }: { assets: GardenAssets }) {
       }
     });
     return { baked, live: liveMeshes, asset, willow, bark };
-  }, [scene, lightMap, meta, willowLeaves, rosesMap]);
+  }, [scene, lightMap, meta, willowLeaves, rosesMap, wisteriaMap]);
 
   // Far willows round the pond: copies of the three near ones, one instanced draw per part, only those in view (or in the pond's mirror).
   const far = useMemo(() => {
@@ -241,10 +270,12 @@ function Lilies({ assets, pads }: { assets: GardenAssets; pads: Map<string, THRE
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide, emissive: '#3a2a2a', emissiveIntensity: 0.25 });
       // Mostly white, some pink and rose, as Monet planted them.
       const hue = [new THREE.Color(1, 1, 1), new THREE.Color(1, 0.78, 0.84), new THREE.Color(1, 0.62, 0.72), new THREE.Color(1, 0.96, 0.82)];
-      const colors = meta.flowers.map((_, i) => {
+      // In the noon pond pink and coral, as in the 1906 canvas.
+      const noonHue = [new THREE.Color(1, 0.7, 0.76), new THREE.Color(1, 0.55, 0.52), new THREE.Color(1, 0.84, 0.88), new THREE.Color(1, 1, 1)];
+      const colors = meta.flowers.map(([x], i) => {
         const h = Math.sin(i * 7.31 + 1.7) * 43758.5453;
         const f = h - Math.floor(h);
-        return hue[f < 0.5 ? 0 : f < 0.72 ? 1 : f < 0.88 ? 2 : 3];
+        return (x > GARDEN.noon.light.to ? noonHue : hue)[f < 0.5 ? 0 : f < 0.72 ? 1 : f < 0.88 ? 2 : 3];
       });
       const matrices = meta.flowers.map(([x, z, s, yaw]) => at(x, y + 0.01, z, yaw, s));
       g.add(new Scatter([{ geometry: flower.geometry, upTo: 14 }, { geometry: simplified(flower.geometry, 0.35), upTo: Infinity }], mat, matrices, { layer: UNMIRRORED_LAYER, colors }));
@@ -326,8 +357,8 @@ function unit(seed: number) {
  * PaintedShore's one soft band of trees.
  */
 function keepFarWillow([x, z]: readonly number[], k: number) {
-  const { cx, cz, rx, rz } = GARDEN.pond;
-  return Math.hypot((x - cx) / rx, (z - cz) / rz) < 1.4 && unit(k * 3.1 + 0.5) < 0.45;
+  const near = [GARDEN.pond, GARDEN.noon.pond].some(({ cx, cz, rx, rz }) => Math.hypot((x - cx) / rx, (z - cz) / rz) < 1.4);
+  return near && unit(k * 3.1 + 0.5) < 0.45;
 }
 
 /** Share of each plant's spots that stay (the rest of the list is left out). */

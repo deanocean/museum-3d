@@ -8,6 +8,7 @@ import { DelftHouse } from './delft/DelftHouse';
 import { DelftGang } from './delft/Gang';
 import { GardenTheme } from './garden/GardenTheme';
 import { MORNING } from './garden/GardenSky';
+import { GARDEN_FOG } from './garden/daylight';
 import { LobbyTheme } from './LobbyTheme';
 import { NightTheme } from './NightTheme';
 import { SublimeTheme } from './sublime/SublimeTheme';
@@ -156,7 +157,8 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     environment: { zenith: '#c9d8e6', horizon: '#e9dfc9', ground: '#4c5a36', intensity: 0.5 },
     ambience: 'quiet',
     footsteps: 'stone',
-    fog: { color: MORNING.haze, density: 0.018 },
+    // Mutated every frame by the theme: morning haze clears toward noon (daylight.ts).
+    fog: GARDEN_FOG,
     canvasFog: false,
     isolated: true,
     veil: MORNING.veil,

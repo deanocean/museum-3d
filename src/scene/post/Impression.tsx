@@ -1,3 +1,4 @@
+import { DAY } from '../themes/garden/daylight';
 import { useFrame, useThree } from '@react-three/fiber';
 import { BlendFunction, Effect, EffectAttribute } from 'postprocessing';
 import { forwardRef, useImperativeHandle, useMemo } from 'react';
@@ -114,7 +115,7 @@ class ImpressionEffect extends Effect {
 }
 
 /** The rooms painted this way, with the haze each draws its distance into. */
-const ROOMS: Record<string, string> = { garden: '#d8dcbc' };
+const ROOMS: Record<string, THREE.Color> = { garden: DAY.air };
 
 /** The effect, driven each frame: on in the garden (and its doorway), off elsewhere; eases so it never pops. */
 export const Impression = forwardRef<ImpressionEffect>(function Impression(_, ref) {
@@ -125,7 +126,7 @@ export const Impression = forwardRef<ImpressionEffect>(function Impression(_, re
     const { currentRoomId } = useMuseum.getState();
     const haze = currentRoomId ? ROOMS[currentRoomId] : undefined;
     const target = haze ? 1 : 0;
-    if (haze) (effect.uniforms.get('uHaze')!.value as THREE.Color).set(haze);
+    if (haze) (effect.uniforms.get('uHaze')!.value as THREE.Color).copy(haze);
     const u = effect.uniforms.get('uStrength')!;
     u.value += (target - u.value) * Math.min(1, dt * 2);
     if (target === 0 && u.value < 0.002) u.value = 0;

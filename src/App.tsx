@@ -16,9 +16,11 @@ import { Overlay } from './ui/Overlay';
 
 export function App() {
   const quality = useMuseum((s) => s.quality);
-  // Painted rooms blur their own edges: no need for multisampling, ambient occlusion or extra pixels there.
+  // The painted garden needs no ambient occlusion or extra pixels.
   const painted = useMuseum((s) => s.currentRoomId === 'garden');
   const high = quality === 'high' && !painted;
+  // Multisampling stays on in the garden too (Dean, 12/11: the willow strands' edges are softer with it).
+  const msaa = quality === 'high';
   useAudioFollowsRoom();
 
   return (
@@ -38,7 +40,7 @@ export function App() {
           <Prewarm />
           <ScreenshotKey />
         </Suspense>
-        <EffectComposer multisampling={high ? 4 : 0}>
+        <EffectComposer multisampling={msaa ? 4 : 0}>
           {/* Contact shadow where live objects (frames, benches, stanchions) meet walls and floors; kept light, as the bake already darkens the architecture. */}
           <>{high && <N8AO aoRadius={0.4} distanceFalloff={0.6} intensity={1} halfRes quality="medium" />}</>
           <Bloom mipmapBlur luminanceThreshold={0.9} luminanceSmoothing={0.2} intensity={0.6} />
