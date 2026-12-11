@@ -23,6 +23,13 @@ export interface ScatterOptions {
   bounds?: THREE.Sphere;
 }
 
+/**
+ * How far the visitor can see through the haze (m): copies farther than this
+ * are lost in it, so they are not drawn at all. Set each frame from the fog
+ * (GardenTheme); in the thick mist at the harbour that is the whole pond.
+ */
+export const SCATTER_REACH = { far: Infinity };
+
 const _v = new THREE.Vector3();
 const _s = new THREE.Sphere();
 const _frustum = new THREE.Frustum();
@@ -38,6 +45,7 @@ export class Scatter extends THREE.Group {
   private readonly mirrorY?: number;
   private readonly lastView = new THREE.Matrix4();
   private readonly lastParent = new THREE.Matrix4();
+  private lastFar = NaN;
 
   constructor(levels: ScatterLevel[], material: THREE.Material, matrices: THREE.Matrix4[], options: ScatterOptions = {}) {
     super();
@@ -70,7 +78,9 @@ export class Scatter extends THREE.Group {
   /** Sort the copies into levels for this eye; does nothing while neither the eye nor the scatter has moved. */
   update(camera: THREE.Camera) {
     const parent = this.matrixWorld;
-    if (this.lastView.equals(camera.matrixWorld) && this.lastParent.equals(parent)) return;
+    const far = SCATTER_REACH.far;
+    if (this.lastView.equals(camera.matrixWorld) && this.lastParent.equals(parent) && far === this.lastFar) return;
+    this.lastFar = far;
     this.lastView.copy(camera.matrixWorld);
     this.lastParent.copy(parent);
     _frustum.setFromProjectionMatrix(_pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -82,6 +92,7 @@ export class Scatter extends THREE.Group {
       _s.radius = this.radii[i] * scale;
       let seen = _frustum.intersectsSphere(_s);
       const d = _s.center.distanceTo(eye) - _s.radius;
+      if (d > far) continue;
       if (!seen && this.mirrorY !== undefined) {
         _s.center.y = 2 * this.mirrorY - _s.center.y;
         seen = _frustum.intersectsSphere(_s);

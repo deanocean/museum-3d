@@ -317,14 +317,29 @@ x = BR["x0"] + 0.02
 while x < BR["x1"] - 0.05:
     ang = math.atan(slope(x))
     m = place(x, zc, deck_y(x) - PLANK_T / 2, yaw=math.pi / 2, roll=-ang)
-    bridge_wood.box(m, width + 0.14, PLANK_W - rng.uniform(0, 0.01), PLANK_T, uv_off=(rng.random(), rng.random()))
+    bridge_wood.box(m, width - 0.02, PLANK_W - rng.uniform(0, 0.01), PLANK_T, uv_off=(rng.random(), rng.random()))
     step = (PLANK_W + PLANK_GAP) * math.cos(ang)
     x += step
 
-# Arched stringers along both edges, painted.
-for ez in (zN - 0.02, zS + 0.02):
-    path = [B(float(x), deck_y(float(x)) - PLANK_T, ez) for x in np.linspace(BR["x0"] - 0.15, BR["x1"] + 0.15, 40)]
-    bridge_paint.prism(path, 0.07, 0.17)
+# Along both edges a deep painted fascia, as in the 1899 canvas: one smooth green band sweeping
+# over the water, standing a little proud of the deck and hiding the planks' ends.
+# One continuous swept band per side (not a row of boxes, whose seams would stripe it), drawn
+# live so its paint takes the sun as one smooth sweep.
+fascia = Builder("live:bridge-fascia")
+for ez, out in ((zN - 0.03, -1), (zS + 0.03, 1)):
+    rows = []
+    for x in np.linspace(BR["x0"] - 0.15, BR["x1"] + 0.15, 72):
+        x = float(x)
+        top, bot = deck_y(x) + 0.04, deck_y(x) - 0.3
+        zo, zi = ez + out * 0.04, ez - out * 0.04
+        rows.append([fascia.bm.verts.new(B(x, top, zo)), fascia.bm.verts.new(B(x, bot, zo)), fascia.bm.verts.new(B(x, bot, zi)), fascia.bm.verts.new(B(x, top, zi))])
+    for r0, r1 in zip(rows, rows[1:]):
+        for k in range(4):
+            q = [r0[k], r0[(k + 1) % 4], r1[(k + 1) % 4], r1[k]]
+            f = fascia.bm.faces.new(q if out > 0 else list(reversed(q)))
+            for loop in f.loops:
+                loop[fascia.uv].uv = (loop.vert.co.x * 0.3, loop.vert.co.z * 0.3)
+fascia.finish(LIVE, {"mat": "fascia"})
 
 # Railings as in the 1899 painting: three long, smooth rails following the arch, thin and
 # rounded, held by only a few slender posts (about two metres apart), so the bridge reads as
@@ -337,19 +352,18 @@ for ez in (zN - 0.02, zS + 0.02):
         end = i in (0, n_posts - 1)
         h = RAIL_H + (0.06 if end else 0.02)
         base = deck_y(px) - 0.2
-        bridge_paint.box(place(px, ez, base + (h + 0.2) / 2), 0.055, 0.055, h + 0.2)
-    for hgt, r in ((RAIL_H, 0.03), (0.62, 0.022), (0.26, 0.02)):
+        bridge_paint.box(place(px, ez, base + (h + 0.2) / 2), 0.085, 0.085, h + 0.2)
+    for hgt, r in ((RAIL_H, 0.045), (0.62, 0.036), (0.26, 0.034)):
         pts = [B(float(x), deck_y(float(x)) + hgt, ez) for x in np.linspace(BR["x0"] + 0.02, BR["x1"] - 0.02, 64)]
         tube(bridge_paint.bm, bridge_paint.uv, pts, r, r, sides=8)
 
-# Under the arch: pairs of piles from the pond bed with a cross beam under the deck.
-for t in (0.2, 0.5, 0.8):
+# No piles under the arch: in the painting the span is clear, the water running on under it.
+# Hidden cross beams under the deck only, set back from the fascia.
+for t in (0.25, 0.5, 0.75):
     px = BR["x0"] + (BR["x1"] - BR["x0"]) * t
-    top = deck_y(px) - PLANK_T - 0.24
-    for ez in (zN + 0.05, zS - 0.05):
-        bridge_paint.cylinder(B(px, BED, ez), B(px, top, ez), 0.065, sides=14)
-    bridge_paint.box(place(px, zc, top - 0.05, yaw=math.pi / 2), width + 0.2, 0.08, 0.1)
-bridge_wood.finish(BAKED, {"mat": "planks"})
+    bridge_paint.box(place(px, zc, deck_y(px) - PLANK_T - 0.08, yaw=math.pi / 2), width - 0.1, 0.1, 0.14)
+# The deck boards are painted too, a worn grey-green under the visitor's feet.
+bridge_wood.finish(BAKED, {"mat": "planks", "tone": "painted"})
 bridge_paint.finish(BAKED, {"mat": "paint"})
 
 # ---- banks -----------------------------------------------------------------------------
@@ -589,7 +603,7 @@ def willow(index, spec):
     trunk_obj["mat"] = "bark"
 
     # The crown's ellipsoid: centre and radii (Blender frame), for shading normals.
-    top_z = crown_c.z + H * 0.5
+    top_z = crown_c.z + H * 0.6
     ell_c = Vector((crown_c.x, crown_c.y, (top_z + WATER + 0.6) / 2))
     ell_r = Vector((R * 1.05, R * 1.05, (top_z - WATER) / 2))
 
@@ -631,14 +645,25 @@ def willow(index, spec):
     # Low and broad, no higher than the branches the strands fall from: a willow is a fountain, not a cap.
     dome_c = crown_c + Vector((0, 0, H * 0.1))
     dome_r, dome_h = R * 0.76, H * 0.27
-    n_out = int(11 * R * R)
-    for _ in range(n_out):
+    # Not one cap: a crown of several rounded heads at different heights, the tallest off-centre,
+    # so the top reads as a broken, billowing line against the sky (as Monet's willows rise in
+    # tufts), never a level lid over a curtain.
+    heads = [(dome_c, dome_r, dome_h)]
+    for k in range(rng.randint(3, 4)):
+        a = 2 * math.pi * k / 4 + rng.uniform(-0.5, 0.5)
+        off = R * rng.uniform(0.22, 0.5)
+        r_ = R * rng.uniform(0.38, 0.55)
+        lift = H * rng.uniform(0.04, 0.24) * (1.25 if k == 0 else 1.0)
+        heads.append((dome_c + Vector((math.cos(a) * off, math.sin(a) * off, lift)), r_, r_ * rng.uniform(0.7, 0.95)))
+    n_out = int(13 * R * R)
+    for i_ in range(n_out):
+        hc, hr, hh = heads[0] if rng.random() < 0.45 else rng.choice(heads[1:])
         a = rng.uniform(0, 2 * math.pi)
         el = math.asin(rng.uniform(-0.25, 1.0))
         lobe = 1 + 0.18 * noise.noise(Vector((math.cos(a) * 1.3 + seed, math.sin(a) * 1.3, el)))
-        d = Vector((math.cos(a) * math.cos(el) * dome_r * lobe, math.sin(a) * math.cos(el) * dome_r * lobe, math.sin(el) * dome_h))
-        c = dome_c + d * rng.uniform(0.86, 1.02)
-        facing = Vector((d.x / dome_r, d.y / dome_r, d.z / dome_h * 0.45)) + Vector((rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4), rng.uniform(-0.2, 0.3)))
+        d = Vector((math.cos(a) * math.cos(el) * hr * lobe, math.sin(a) * math.cos(el) * hr * lobe, math.sin(el) * hh))
+        c = hc + d * rng.uniform(0.86, 1.02)
+        facing = Vector((d.x / hr, d.y / hr, d.z / hh * 0.45)) + Vector((rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4), rng.uniform(-0.2, 0.3)))
         size = rng.uniform(1.1, 1.7) * (R / 3.6) ** 0.5
         shade = 0.68 + 0.32 * max(0.0, math.sin(el))
         clump(c, facing, size, min(1.0, shade * rng.uniform(0.9, 1.08)), 0.04 + 0.06 * (1 - math.sin(el)), rng.uniform(0, 6.283))
@@ -648,7 +673,14 @@ def willow(index, spec):
     # silhouette is ragged and light comes through between them.
     n_strands = int(110 * R)
     for _ in range(n_strands):
-        if rng.random() < 0.28:
+        r_pick = rng.random()
+        if r_pick < 0.2:
+            # From the shoulders of the crown's heads, so the curtain falls in tiers from a broken top.
+            hc, hr, hh = rng.choice(heads[1:])
+            ia = rng.uniform(0, 2 * math.pi)
+            el = rng.uniform(0.0, 0.5)
+            root = hc + Vector((math.cos(ia) * math.cos(el) * hr, math.sin(ia) * math.cos(el) * hr, math.sin(el) * hh))
+        elif r_pick < 0.42:
             # Under the dome too, shorter: the crown hangs as one curtain, never a cap on a bare pole.
             ia = rng.uniform(0, 2 * math.pi)
             ir = R * rng.uniform(0.15, 0.55)
@@ -1062,16 +1094,17 @@ while z > -21:
     x = -15.0
     while x < 14:
         px, pz = x + rng.uniform(-0.2, 0.2), z + rng.uniform(-0.2, 0.2)
-        x += rng.uniform(0.24, 0.38)
+        x += rng.uniform(0.16, 0.27)
         if in_channel(px, pz, 0.5) or not lily_spot(px, pz) or not in_pond(px, pz):
             continue
         if on_boards(px, pz, 0.35) or bank_dist(px, pz) > -0.3:
             continue
-        s = rng.uniform(0.14, 0.4) * (1.0 if rng.random() > 0.2 else 0.6)
+        # Many small pads and a few big ones, as Monet lays them in: short dabs, not a carpet of plates.
+        s = rng.uniform(0.06, 0.17) if rng.random() < 0.85 else rng.uniform(0.17, 0.26)
         meta["lilies"].append([round(px, 3), round(pz, 3), round(s, 3), round(rng.uniform(0, 6.283), 3), rng.randrange(3)])
-        if rng.random() < 0.13:
-            meta["flowers"].append([round(px + rng.uniform(-0.1, 0.1), 3), round(pz + rng.uniform(-0.1, 0.1), 3), round(rng.uniform(0.85, 1.25), 3), round(rng.uniform(0, 6.283), 3)])
-    z -= 0.3
+        if rng.random() < 0.09:
+            meta["flowers"].append([round(px + rng.uniform(-0.1, 0.1), 3), round(pz + rng.uniform(-0.1, 0.1), 3), round(rng.uniform(0.6, 1.1), 3), round(rng.uniform(0, 6.283), 3)])
+    z -= 0.22
 
 # Layers between the drifts: a scatter of single small pads on the open water, and a few
 # rafts of big old pads near the boards and bridge with buds and full blooms, so near,
@@ -1084,14 +1117,24 @@ for _ in range(900):
 # The foreground of the 1899 view (between the jetty and the bridge, in drifts across it, open
 # water between them for the sky), north of the bridge, and east of the island.
 for cx, cz in ((0.9, -3.7), (-1.9, -4.7), (2.8, -5.1), (-0.5, -6.5), (1.9, -7.7), (0.4, -8.9), (2.8, -9.2), (-2.0, -9.3), (5.4, -6.4), (-1.5, -13.4), (11.6, -9.2)):
-    for _ in range(26):
+    for _ in range(70):
+        # Each raft spread along the bridge (wider than deep), as the painting's drifts lie across the view.
         a, rr = rng.uniform(0, 6.283), 1.3 * math.sqrt(rng.random())
-        px, pz = cx + math.cos(a) * rr, cz + math.sin(a) * rr
+        px, pz = cx + math.cos(a) * rr * 1.5, cz + math.sin(a) * rr * 0.7
         if on_boards(px, pz, 0.3) or bank_dist(px, pz) > -0.25:
             continue
-        meta["lilies"].append([round(px, 3), round(pz, 3), round(rng.uniform(0.17, 0.34), 3), round(rng.uniform(0, 6.283), 3), rng.randrange(3)])
-        if rng.random() < 0.22:
-            meta["flowers"].append([round(px, 3), round(pz, 3), round(rng.choice((0.55, 1.1, 1.35)), 3), round(rng.uniform(0, 6.283), 3)])
+        meta["lilies"].append([round(px, 3), round(pz, 3), round(rng.uniform(0.07, 0.18), 3), round(rng.uniform(0, 6.283), 3), rng.randrange(3)])
+        if rng.random() < 0.16:
+            meta["flowers"].append([round(px, 3), round(pz, 3), round(rng.choice((0.5, 0.8, 1.1)), 3), round(rng.uniform(0, 6.283), 3)])
+
+# As in the 1899 canvas: a bed of tall grasses seen under and through the bridge, behind it on
+# the north bank's foot, and a mass of them at the bridge's east end spilling over the water.
+for x0_, x1_, z0_, z1_, n_ in ((-4.6, 3.8, -13.9, -12.25, 70), (3.0, 5.4, -12.4, -9.4, 34)):
+    for _ in range(n_):
+        x, z = rng.uniform(x0_, x1_), rng.uniform(z0_, z1_)
+        if on_boards(x, z, 0.3) or bank_dist(x, z) > 0.6:
+            continue
+        meta["reeds"].append([round(x, 3), round(z, 3), round(rng.uniform(0.9, 1.45), 3), round(rng.uniform(0, 6.283), 3)])
 
 # Reeds and irises along the shores, thinning out toward the boards.
 for key, poly in BANKS.items():
@@ -1243,6 +1286,10 @@ def harbour_cut(x, z, y):
         base = TOP * t - 0.08
         h = base if sd > 0 else base + (-sd) * BANK
         y = min(y, h)
+    # Along the museum's outer wall the ground is held just under the door's sill, so the wall
+    # stands on it and no bank climbs its face; away from the wall it rises back to the banks.
+    if z > 13.0:
+        y = min(y, TOP - 0.12 + max(0.0, 15.4 - z) * 0.6)
     return y
 
 
