@@ -32,6 +32,8 @@ export const ROOM_PLACEMENTS: readonly RoomPlacement[] = [
   { roomId: 'sublime', position: [-11 * Math.SQRT1_2, 11 * Math.SQRT1_2], rotation: (3 * Math.PI) / 4 },
   // West of the lobby, its doorway (local z = 16, the harbour's door) facing the lobby's wall 6 down a 3 m passage; the pond opens away from the lobby.
   { roomId: 'garden', position: [-27, 0], rotation: Math.PI / 2 },
+  // East of the lobby, its gatehouse door (local z = 0, wall 17) facing the lobby's wall 2 down an 8 m passage of hanging cloth; the sea opens away from the lobby.
+  { roomId: 'ukiyo', position: [16, 0], rotation: -Math.PI / 2 },
 ];
 
 export const PASSAGES: readonly PassageLink[] = [
@@ -39,6 +41,7 @@ export const PASSAGES: readonly PassageLink[] = [
   { from: { roomId: 'lobby', doorway: 1 }, to: { roomId: 'figurative', doorway: 0 } },
   { from: { roomId: 'lobby', doorway: 2 }, to: { roomId: 'sublime', doorway: 0 } },
   { from: { roomId: 'lobby', doorway: 3 }, to: { roomId: 'garden', doorway: 0 } },
+  { from: { roomId: 'lobby', doorway: 4 }, to: { roomId: 'ukiyo', doorway: 0 } },
 ];
 
 /** Where a visitor appears: just inside the lobby's south side, facing north. */

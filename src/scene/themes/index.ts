@@ -14,6 +14,8 @@ import { NightTheme } from './NightTheme';
 import { SublimeTheme } from './sublime/SublimeTheme';
 import { SUBLIME_FOG, SUMMIT_VEIL } from './sublime/weather';
 import type { ThemeProps } from './types';
+import { CurtainPassage } from './ukiyo/CurtainPassage';
+import { UKIYO_FOG, UkiyoTheme } from './ukiyo/UkiyoTheme';
 
 /** How a theme lights the paintings hung in it. */
 export interface SpotSettings {
@@ -173,5 +175,21 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
       [13.5, -9.5, 0.9, 0],
     ],
     passage: { wall: '#cfc6b2', floor: '#3d3a30', light: '#fff3dc' },
+  },
+  ukiyo: {
+    Component: UkiyoTheme,
+    Passage: CurtainPassage,
+    // Open sky: a soft key from above each print, as on the summit.
+    spot: { color: '#fff3e0', intensity: 10, distance: 3, belowCeiling: 3, aboveCenter: 2.4, fixture: false },
+    label: 'dark',
+    labels: false,
+    environment: { zenith: '#b9c6d6', horizon: '#efe3c8', ground: '#2a4a74', intensity: 0.6 },
+    // Skeleton: borrowed beds; the sea, wind chimes and wooden boards come later.
+    ambience: 'quiet',
+    footsteps: 'stone',
+    // Mutated every frame by the theme: the haze takes each station's horizon colour.
+    fog: UKIYO_FOG,
+    isolated: true,
+    passage: { wall: '#1d1a17', floor: '#3a2a1e', light: '#ffd9a8' },
   },
 };

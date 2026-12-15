@@ -1,0 +1,124 @@
+import type { RoomDef, Vec2 } from '../types';
+
+/**
+ * Gallery II — the floating world (浮世之海). No room: a wooden boardwalk
+ * looping over a sea painted in Prussian blue, from one woodblock print to
+ * the next, with Mount Fuji always on the northern horizon. Each print hangs
+ * as a scroll at the very spot whose view it shows, and the sky turns to
+ * that print's hour and weather as the visitor comes near it:
+ *
+ *  - A, the landing: Hokusai's *Red Fuji* — a clear dawn, the mountain red;
+ *  - W, the wave pier: Hokusai's *Great Wave* — a wave twelve metres high
+ *    frozen as it breaks, Fuji small in its trough;
+ *  - P, the plum island: Hiroshige's *Plum Park in Kameido* — the
+ *    reclining-dragon plum, a red sky over white blossom;
+ *  - B, the great bridge: Hiroshige's *Sudden Shower* — rain on the bridge,
+ *    the far shore a grey shadow.
+ *
+ * One reaches it from the lobby through a gatehouse hung with layer after
+ * layer of dyed cloth (the theme's passage), and walks the loop clockwise
+ * A → W → P → B → A, back out through the same cloth.
+ *
+ * Local plan (metres, north is −z), the doorway in the south edge at z = 0:
+ *
+ *        ┌────────────10────────────┐        z −46  plum island (P)
+ *        │        plum island       │
+ *        └─┐  ┌───────────────┐  ┌──┘        z −34
+ *          │  │               │  │
+ *     ┌────┘  │               │  └┐          z −17 … −23  bridge bay (B)
+ *     │  W    │    lagoon     │  ┌┘
+ *     └────┐  │               │  │           z −17 … −25  wave pier (W)
+ *          │  └───────────────┘  │           z −7
+ *          └─────┐    A     ┌────┘           z −4 … −7  boardwalk to the landing
+ *                │ landing  │
+ *                └────17────┘                z 0, the gatehouse door
+ */
+export const UKIYO_OUTLINE: readonly Vec2[] = [
+  [-5.5, 0],
+  [-5.5, -4],
+  [-12, -4],
+  [-12, -17],
+  [-18, -17],
+  [-18, -25],
+  [-12, -25],
+  [-12, -34],
+  [-14, -34],
+  [-14, -46],
+  [9, -46],
+  [9, -34],
+  [5.5, -34],
+  [5.5, -23],
+  [7.5, -23],
+  [7.5, -17],
+  [5.5, -17],
+  [5.5, 0],
+];
+
+/** The water inside the loop: a rectangle, [x0, z0, x1, z1]. */
+export const LAGOON = [-9.4, -34, 2.5, -7] as const;
+
+/** Where the decks stand, [x0, z0, x1, z1], each drawn as one slab (the theme reads these). */
+export const DECKS = {
+  landing: [-5.5, -7, 5.5, 0],
+  walkWest: [-12, -7, -5.5, -4],
+  boardwalk: [-12, -34, -9.4, -7],
+  wavePier: [-18, -25, -12, -17],
+  island: [-14, -46, 9, -34],
+  bridge: [2.5, -34, 5.5, -7],
+  bridgeBay: [5.5, -23, 7.5, -17],
+} as const;
+
+/** The four stations: where to stand, and the sky there (top of the dome, then the horizon). */
+export interface Station {
+  id: 'A' | 'W' | 'P' | 'B';
+  name: string;
+  at: Vec2;
+  sky: [string, string];
+  /** The print hung here. */
+  paintingId: string;
+}
+
+export const STATIONS: readonly Station[] = [
+  { id: 'A', name: '站 A　渡口・赤富士（黎明）', at: [0, -2.5], sky: ['#1f3a6e', '#f0d6aa'], paintingId: 'red-fuji' },
+  { id: 'W', name: '站 W　浪之棧橋・神奈川沖浪裏（陰天的早晨）', at: [-15, -20.5], sky: ['#8c9fb2', '#eee4cc'], paintingId: 'great-wave' },
+  { id: 'P', name: '站 P　梅之島・龜戶梅屋舖（早春黃昏）', at: [-4, -40], sky: ['#b8452f', '#f3ead4'], paintingId: 'plum-kameido' },
+  { id: 'B', name: '站 B　大橋・大橋安宅驟雨（夏日驟雨）', at: [4, -20], sky: ['#2b3034', '#8e9494'], paintingId: 'sudden-shower' },
+];
+
+/** Prints are small (about 25 × 37 cm): hung at 3.5× as scrolls on their stands. */
+const PRINT_SCALE = 3.5;
+
+export const ukiyo: RoomDef = {
+  id: 'ukiyo',
+  name: { zh: '第二室　浮世之海', en: 'Gallery II · The Floating World' },
+  subtitle: { zh: '版畫裡的旅程', en: 'A Journey through the Prints' },
+  theme: 'ukiyo',
+  polygon: UKIYO_OUTLINE,
+  // No ceiling; only high enough for the tallest scroll stand.
+  wallHeight: 6,
+  doorways: [{ wall: 17, offset: 0, width: 4.4, height: 5.6 }],
+  // The gatehouse of hanging cloth: wider and taller than the lobby's door.
+  approach: { width: 4.4, height: 5.6 },
+  intro:
+    '浮世繪是江戶時代的木版畫，畫的是當下的世界：名勝、四季、天氣與旅途。穿過布簾就是畫裡的海，沿著木棧道走一圈，每一幅版畫都掛在它畫的那個地方。',
+  paintings: [
+    { paintingId: 'red-fuji', wall: 0, offset: 0, scale: PRINT_SCALE, easel: { at: [-3, -6.4], yaw: 0, tilt: 0 } },
+    { paintingId: 'great-wave', wall: 0, offset: 0, scale: PRINT_SCALE, featured: true, easel: { at: [-13.4, -24.4], yaw: 0, tilt: 0 } },
+    { paintingId: 'plum-kameido', wall: 0, offset: 0, scale: PRINT_SCALE, centerHeight: 1.7, easel: { at: [-6, -45.4], yaw: 0, tilt: 0 } },
+    { paintingId: 'sudden-shower', wall: 0, offset: 0, scale: PRINT_SCALE, centerHeight: 1.65, easel: { at: [7.1, -20], yaw: -Math.PI / 2, tilt: 0 } },
+  ],
+  blocked: [
+    {
+      kind: 'pool',
+      outline: [
+        [LAGOON[0], LAGOON[3]],
+        [LAGOON[0], LAGOON[1]],
+        [LAGOON[2], LAGOON[1]],
+        [LAGOON[2], LAGOON[3]],
+      ],
+    },
+    // The teahouse on the plum island.
+    { kind: 'furniture', outline: [[4, -45.5], [4, -42.5], [7.5, -42.5], [7.5, -45.5]] },
+  ],
+  frame: 'blackLacquer',
+};
