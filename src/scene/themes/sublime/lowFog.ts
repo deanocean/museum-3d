@@ -18,7 +18,16 @@ export function meltIntoCloud(material: THREE.MeshStandardMaterial, top = 4.5, b
     shader.uniforms.uLowFog = LOW_FOG;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying float vLowY;\nvarying float vLowDist;')
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvLowY = (modelMatrix * vec4(transformed, 1.0)).y;\nvLowDist = length((modelViewMatrix * vec4(transformed, 1.0)).xyz);');
+      .replace(
+        '#include <worldpos_vertex>',
+        `#include <worldpos_vertex>
+        vec4 lowP = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          lowP = instanceMatrix * lowP;
+        #endif
+        vLowY = (modelMatrix * lowP).y;
+        vLowDist = length((modelViewMatrix * lowP).xyz);`,
+      );
     const far = haze ? `gl_FragColor.rgb = mix(gl_FragColor.rgb, uLowFog, ${haze.amount.toFixed(2)} * smoothstep(${haze.near.toFixed(1)}, ${haze.far.toFixed(1)}, vLowDist));` : '';
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uLowFog;\nvarying float vLowY;\nvarying float vLowDist;')

@@ -129,7 +129,7 @@ function Lightning() {
       // The channel, and its glow: the same path (same seed), drawn wide and faint.
       meshes.forEach((m, i) => {
         m.geometry.dispose();
-        m.geometry = boltGeometry(BOLT.seed, from, ground, facing, i === 0 ? 0.16 : 1.6);
+        m.geometry = boltGeometry(BOLT.seed, from, ground, facing, i === 0 ? 0.24 : 1.8);
       });
     }
     for (const m of materials) m.uniforms.uFlash.value = WEATHER.flash;

@@ -1,11 +1,10 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { climbAt } from '../../../content/rooms/sublime';
 import type { Vec2 } from '../../../content/types';
 import { scannedMaterial } from '../../../lib/scannedMaterial';
 import { meltIntoCloud } from './lowFog';
-import { fbm2, noise2, rng, signedDistance } from './terrain';
+import { fbm2, noise2, signedDistance } from './terrain';
 
 /** Grid spacing of the rock, metres. */
 const STEP = 0.22;
@@ -13,8 +12,6 @@ const STEP = 0.22;
 const MARGIN = 9;
 /** How far below the walk the cliffs go (well under the cloud). */
 const DEPTH = 18;
-/** Loose blocks on the brink: none for now; the serrated rim does their work, and a box of rock reads as a prop. */
-const BLOCKS = 0;
 /** Thickness of one bed of the sandstone, metres: the cliffs break into ledges at this pitch. */
 const BED = 1.15;
 
@@ -58,7 +55,7 @@ function heightAt(x: number, z: number, d: number) {
     const rim =
       THREE.MathUtils.smoothstep(fbm2(x * 0.55 + 20, z * 0.55, 3), 0.48, 0.72) * Math.sin(Math.PI * out) * 0.8 +
       // Serrations: short teeth of rock along the brink.
-      THREE.MathUtils.smoothstep(noise2(x * 2.3 + 7, z * 2.3), 0.55, 0.9) * Math.sin(Math.PI * out) * 0.35;
+      THREE.MathUtils.smoothstep(noise2(x * 1.4 + 7, z * 1.4), 0.6, 0.95) * Math.sin(Math.PI * out) * 0.18;
     return base + walkRelief(x, z) - roll * 0.4 + rim + (fbm2(x * 1.7, z * 1.7, 2) - 0.5) * 0.25 * out;
   }
   const t = d - lip;
@@ -82,47 +79,12 @@ const COLORS = {
   dark: new THREE.Color('#221f1c'),
 };
 
-/** A broken block of sandstone: the hull of points scattered in a squashed box, so every face is a flat break. */
-function blockGeometry(random: () => number, sx: number, sy: number, sz: number) {
-  const pts: THREE.Vector3[] = [];
-  for (let i = 0; i < 26; i++) {
-    // Mostly corners and edges of the box, nudged: blocky, never round.
-    const corner = random() < 0.55;
-    const px = corner ? Math.sign(random() - 0.5) * (0.75 + random() * 0.25) : random() * 2 - 1;
-    const py = corner ? Math.sign(random() - 0.5) * (0.7 + random() * 0.3) : random() * 2 - 1;
-    const pz = corner ? Math.sign(random() - 0.5) * (0.75 + random() * 0.25) : random() * 2 - 1;
-    pts.push(new THREE.Vector3(px * sx, py * sy, pz * sz));
-  }
-  const g = new ConvexGeometry(pts);
-  // Box-project UVs, one metre per unit, from each face's main axis.
-  const pos = g.attributes.position as THREE.BufferAttribute;
-  const nrm = g.attributes.normal as THREE.BufferAttribute;
-  const uv = new Float32Array(pos.count * 2);
-  for (let v = 0; v < pos.count; v++) {
-    const ax = Math.abs(nrm.getX(v));
-    const ay = Math.abs(nrm.getY(v));
-    const az = Math.abs(nrm.getZ(v));
-    const [u, w] = ay >= ax && ay >= az ? [pos.getX(v), pos.getZ(v)] : ax >= az ? [pos.getZ(v), pos.getY(v)] : [pos.getX(v), pos.getY(v)];
-    uv[v * 2] = u;
-    uv[v * 2 + 1] = w;
-  }
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  return g;
-}
-
-export interface CragBlock {
-  pos: [number, number, number];
-  rot: [number, number, number];
-  g: THREE.BufferGeometry;
-}
-
 /**
  * The ridge: one sheet of rock over the walkable outline and a little past
- * it, falling away in bedded cliffs into the cloud; broken blocks and tilted
- * slabs along the brink. `keepClear` are plan points (the paintings, the
- * doorway) the blocks stay away from.
+ * it, its brink broken and serrated, falling away in bedded cliffs into the
+ * cloud.
  */
-export function Crag({ outline, keepClear }: { outline: readonly Vec2[]; keepClear: readonly Vec2[] }) {
+export function Crag({ outline }: { outline: readonly Vec2[] }) {
   const geometry = useMemo(() => {
     const xs = outline.map(([x]) => x);
     const zs = outline.map(([, z]) => z);
@@ -200,61 +162,22 @@ export function Crag({ outline, keepClear }: { outline: readonly Vec2[]; keepCle
     return g;
   }, [outline]);
 
-  const blocks = useMemo(() => {
-    const random = rng(7);
-    const out: CragBlock[] = [];
-    let tries = 0;
-    while (out.length < BLOCKS && tries++ < 4000) {
-      const i = Math.floor(random() * outline.length);
-      const a = outline[i];
-      const b = outline[(i + 1) % outline.length];
-      const t = random();
-      const x = a[0] + (b[0] - a[0]) * t;
-      const z = a[1] + (b[1] - a[1]) * t;
-      // Out along the edge's outward normal, onto the lip or just over it.
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const nx = -(b[1] - a[1]) / len;
-      const nz = (b[0] - a[0]) / len;
-      const out_ = 0.3 + random() * 1.2;
-      let p: Vec2 = [x + nx * out_, z + nz * out_];
-      if (signedDistance(p, outline) < 0) p = [x - nx * out_, z - nz * out_];
-      const d = warpedDistance(p[0], p[1], outline);
-      if (d < 0.3 || d > 1.2) continue;
-      if (keepClear.some(([cx, cz]) => Math.hypot(p[0] - cx, p[1] - cz) < 3.6)) continue;
-      if (p[1] > -2.5 && Math.abs(p[0]) < 3.2) continue; // the doorway and the first view out
-      if (out.some((o) => Math.hypot(o.pos[0] - p[0], o.pos[2] - p[1]) < 0.9)) continue;
-      // Mostly knee-high broken blocks, half sunk in the rock; now and then a tilted slab standing up like a tooth.
-      // Low broken blocks, well sunk into the rock they fell from.
-      const s = 0.18 + random() ** 2 * 0.3;
-      const g = blockGeometry(random, s * (1 + random() * 0.6), s * (0.45 + random() * 0.3), s * (0.8 + random() * 0.4));
-      const ground = heightAt(p[0], p[1], d);
-      out.push({ pos: [p[0], ground - s * 0.25, p[1]], rot: [(random() - 0.5) * 0.2, random() * Math.PI * 2, (random() - 0.5) * 0.25], g });
-    }
-    return out;
-  }, [outline, keepClear]);
-
   // The scan gives the rock its grain and cracks; the colour stays our own (vertex colours).
   const material = useMemo(() => {
     const m = scannedMaterial('rock_face', { uvTile: 1, useColorMap: false, normalScale: 1.5 }, { roughness: 0.95 });
     m.vertexColors = true;
     return meltIntoCloud(m);
   }, []);
-  const stone = useMemo(() => scannedMaterial('rock_face', { uvTile: 1, useColorMap: false, color: '#575049', normalScale: 1.3 }, { color: '#575049', roughness: 0.93 }), []);
   useEffect(
     () => () => {
       geometry.dispose();
       material.dispose();
-      stone.dispose();
-      blocks.forEach((b) => b.g.dispose());
     },
-    [geometry, material, stone, blocks],
+    [geometry, material],
   );
   return (
     <group userData={{ bake: 'skip' }}>
       <mesh geometry={geometry} material={material} receiveShadow />
-      {blocks.map((b, i) => (
-        <mesh key={i} geometry={b.g} material={stone} position={b.pos} rotation={b.rot} castShadow receiveShadow />
-      ))}
     </group>
   );
 }

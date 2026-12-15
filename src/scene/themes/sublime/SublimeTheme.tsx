@@ -59,7 +59,7 @@ export function SublimeTheme({ room }: ThemeProps) {
     // Lightning: a double flicker in the cloud now and then while the storm holds; thunder after.
     const b = bolt.current;
     b.next -= delta;
-    if (b.t < 0 && b.next <= 0) {
+    if (b.t < 0 && b.next <= 0 && held.current <= 0) {
       if (inside && WEATHER.storm > 0.3) {
         b.t = 0;
         b.strength = WEATHER.storm * (0.6 + Math.random() * 0.4);
@@ -98,7 +98,7 @@ export function SublimeTheme({ room }: ThemeProps) {
       <CloudVeil />
       <Peaks />
       <Pinnacles />
-      <Crag outline={def.polygon} keepClear={keepClear} />
+      <Crag outline={def.polygon} />
       <Trees outline={def.polygon} keepClear={keepClear} />
       <Storm />
       <primitive object={target} position={[0, 0, -18]} />

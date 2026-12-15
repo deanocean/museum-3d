@@ -5,7 +5,6 @@ import { climbAt } from '../../../content/rooms/sublime';
 import type { Vec2 } from '../../../content/types';
 import { cragHeightAt, warpedDistance } from './Crag';
 import { meltIntoCloud } from './lowFog';
-import { TOWER_CROWNS } from './Pinnacles';
 import { rng } from './terrain';
 
 /** Colours each part of a tree by a vertex colour, so one material serves the whole tree. */
@@ -77,32 +76,24 @@ function pineGeometry(seed: number) {
   return g;
 }
 
-interface Planted {
+export interface Planted {
   at: THREE.Vector3;
   height: number;
   turn: number;
 }
 
 /**
- * Pines on the crowns of the towers and on the ledges just below the ridge. `keepClear`: plan points (the
- * paintings) where nothing may stand in front of or behind the work.
+ * Pines on the ledges just below the ridge. `keepClear`: plan points (the
+ * paintings) where nothing may stand in front of or behind the work. (The
+ * towers plant their own, on their crowns: see Pinnacles.)
  */
 export function Trees({ outline, keepClear }: { outline: readonly Vec2[]; keepClear: readonly Vec2[] }) {
   const pines = useMemo(() => {
     const random = rng(1818);
     const pines: Planted[] = [];
-    for (const [x, y, z, r] of TOWER_CROWNS) {
-      const n = 1 + Math.floor(random() * 4);
-      for (let i = 0; i < n; i++) {
-        const a = random() * Math.PI * 2;
-        const d = Math.sqrt(random()) * r;
-        pines.push({ at: new THREE.Vector3(x + Math.cos(a) * d, y - 0.1, z + Math.sin(a) * d), height: 1.4 + random() * 2.4, turn: random() * Math.PI * 2 });
-      }
-    }
-    // Ledges under the ridge: rooted on the rock a metre or more out and below the walk.
+    // Rooted on the rock a metre or more out and below the walk.
     let tries = 0;
-    let onLedges = 0;
-    while (onLedges < 22 && tries++ < 6000) {
+    while (pines.length < 22 && tries++ < 6000) {
       const x = -14 + random() * 30;
       const z = -44 + random() * 46;
       const d = warpedDistance(x, z, outline);
@@ -114,16 +105,19 @@ export function Trees({ outline, keepClear }: { outline: readonly Vec2[]; keepCl
       if (below < 2.2 || below > 8) continue;
       if (pines.some((p) => Math.hypot(p.at.x - x, p.at.z - z) < 1.3)) continue;
       pines.push({ at: new THREE.Vector3(x, y - 0.05, z), height: 1.4 + random() * 2.2, turn: random() * Math.PI * 2 });
-      onLedges++;
     }
     return pines;
   }, [outline, keepClear]);
+  return <PineGroup planted={pines} />;
+}
 
+/** Instanced pines at the given spots (three shapes, dealt out in turn). */
+export function PineGroup({ planted }: { planted: readonly Planted[] }) {
   const meshes = useMemo(() => {
     const material = meltIntoCloud(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }));
     const variants = [pineGeometry(3), pineGeometry(11), pineGeometry(29)];
     const dummy = new THREE.Object3D();
-    const place = (g: THREE.BufferGeometry, list: Planted[]) => {
+    const place = (g: THREE.BufferGeometry, list: readonly Planted[]) => {
       const mesh = new THREE.InstancedMesh(g, material, Math.max(1, list.length));
       mesh.count = list.length;
       list.forEach((p, i) => {
@@ -137,9 +131,9 @@ export function Trees({ outline, keepClear }: { outline: readonly Vec2[]; keepCl
       mesh.userData.bake = 'skip';
       return mesh;
     };
-    const out = variants.map((g, v) => place(g, pines.filter((_, i) => i % variants.length === v)));
+    const out = variants.map((g, v) => place(g, planted.filter((_, i) => i % variants.length === v)));
     return { out, material };
-  }, [pines]);
+  }, [planted]);
   useEffect(
     () => () => {
       meshes.material.dispose();

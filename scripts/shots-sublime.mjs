@@ -24,8 +24,8 @@ const VIEWS = [
   ['07-summit-down', 2.4, -36.6, -Math.PI / 2 + 0.6, -0.4],
   ['08-summit-back', 0, -35, Math.PI, -0.12],
   ['09-crest-abyss', 0.4, -7, -Math.PI / 2 - 0.2, -0.45],
-  // The storm: a strike held in the sky over the east, seen from the raft's outcrop.
-  ['10-storm-strike', 1.5, -21, -0.6, 0.15, { strike: [30, 44, 0.55] }],
+  // The storm: a strike held in the sky between the tall spire and the raft (az is local, 0 = −z; this view faces about +20°), seen from the raft's outcrop.
+  ['10-storm-strike', 1.5, -21, -0.6, 0.15, { strike: [22, 36, 0.55] }],
 ];
 
 const { page, errors, close } = await openMuseum();
@@ -36,7 +36,7 @@ for (const [name, x, z, yaw, pitch, extra] of VIEWS) {
   await page.waitForTimeout(3500);
   if (extra?.strike) {
     await page.evaluate((s) => window.__sublime.strike(...s), extra.strike);
-    await page.waitForTimeout(4000);
+    await page.waitForTimeout(Number(process.env.STRIKE_WAIT ?? 6000));
   }
   await page.screenshot({ path: path.join(outDir, `${name}.png`) });
   if (extra?.strike) await page.evaluate(() => window.__sublime.strike(0, 40, 0));

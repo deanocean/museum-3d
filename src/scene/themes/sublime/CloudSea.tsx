@@ -200,13 +200,13 @@ export function Mist({ height = 1.6, strength = 0.4, base = 0 }: { height?: numb
  * meeting it in a line.
  */
 export function CloudVeil() {
+  // Many thin veils rather than a few thick ones: where a tower crosses them, no single step shows.
   return (
     <>
-      <Mist height={0.35} strength={0.2} base={0.2} />
-      <Mist height={0.9} strength={0.25} base={0.14} />
-      <Mist height={1.6} strength={0.4} base={0.08} />
-      <Mist height={2.5} strength={0.3} base={0.04} />
-      <Mist height={3.6} strength={0.22} />
+      {[0.25, 0.55, 0.85, 1.15, 1.5, 1.85, 2.25, 2.7, 3.2].map((h, i, all) => (
+        <Mist key={h} height={h} strength={0.12 + 0.1 * (i % 3)} base={0.09 * (1 - i / all.length)} />
+      ))}
+      <Mist height={3.8} strength={0.2} />
     </>
   );
 }
