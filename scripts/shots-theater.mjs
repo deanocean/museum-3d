@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+/**
+ * Review screenshots of Gallery V (the theatre of light), room-local coordinates.
+ * Usage: npm run build && node scripts/shots-theater.mjs [outDir]
+ *        ONLY=02,05 node scripts/shots-theater.mjs
+ * A sixth field lifts the eye that many metres (overhead views of the plan).
+ */
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
+import { openMuseum } from './lib/headless.mjs';
+
+const outDir = path.resolve(process.argv[2] ?? 'shots-theater');
+await mkdir(outDir, { recursive: true });
+
+// [name, x, z, yaw (0 = −z, +π/2 = −x), pitch, lift, label zoom]
+const VIEWS = [
+  // From above, the whole plan; then an oblique look in from the corridor's end.
+  ['00-plan', 3, -25, 0, -Math.PI / 2 + 0.001, 44, 2.4],
+  ['00b-overview', 0, -3.6, 0.05, -0.62, 20],
+  ['00c-overview-stage', -6, -14, -0.75, -0.5, 14],
+  ['01-corridor', 0, -0.6, 0, 0.05],
+  ['02-top-walkway', 1.2, -6.8, 0.1, -0.08],
+  ['03-aisle', 3, -11.5, 0, -0.04],
+  ['04-orchestra', 3, -22, 0, 0.12],
+  ['05-forestage', 3, -29.5, 0, 0.02],
+  ['06-bay-L1', 0.5, -33.5, Math.PI / 2, 0.05],
+  ['07-bay-R1', 5.5, -33.5, -Math.PI / 2, 0.0],
+  ['08-bay-L2', 0.5, -38.5, Math.PI / 2, 0.0],
+  ['09-bay-R2', 5.5, -38.5, -Math.PI / 2, 0.05],
+  ['10-night-watch', 3, -41.5, 0, 0.08],
+  ['11-stage-back', 3, -44, Math.PI, 0.05],
+];
+
+const { page, errors, close } = await openMuseum();
+const only = process.env.ONLY?.split(',');
+for (const [name, x, z, yaw, pitch, lift = 0, zoom = 1] of VIEWS) {
+  if (only && !only.some((o) => name.startsWith(o))) continue;
+  await page.evaluate(([x, z, yaw, pitch, lift, zoom]) => {
+    window.__museum.lift(lift);
+    window.__theater?.labelZoom(zoom);
+    window.__museum.teleportLocal('theater', x, z, yaw, pitch);
+  }, [x, z, yaw, pitch, lift, zoom]);
+  await page.waitForTimeout(3000);
+  await page.screenshot({ path: path.join(outDir, `${name}.png`) });
+  console.log('shot', name);
+}
+if (errors.length) console.log('PAGE ERRORS:\n' + errors.join('\n'));
+await close();
+process.exit(0);

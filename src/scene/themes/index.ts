@@ -13,6 +13,7 @@ import { LobbyTheme } from './LobbyTheme';
 import { NightTheme } from './NightTheme';
 import { SublimeTheme } from './sublime/SublimeTheme';
 import { SUBLIME_FOG, SUMMIT_VEIL } from './sublime/weather';
+import { TheaterTheme, THEATER_VEIL } from './theater/TheaterTheme';
 import type { ThemeProps } from './types';
 
 /** How a theme lights the paintings hung in it. */
@@ -173,5 +174,18 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
       [13.5, -9.5, 0.9, 0],
     ],
     passage: { wall: '#cfc6b2', floor: '#3d3a30', light: '#fff3dc' },
+  },
+  theater: {
+    // SKELETON: plain clay blocks with names over them (see theater/TheaterTheme). Lit evenly so the plan reads.
+    Component: TheaterTheme,
+    spot: { color: '#ffe0b0', intensity: 14, distance: 2.6, belowCeiling: 10, aboveCenter: 2.6, fixture: false },
+    label: 'dark',
+    labels: false,
+    environment: { zenith: '#d8cbb8', horizon: '#9a8c7a', ground: '#3a3229', intensity: 0.9 },
+    ambience: 'quiet',
+    footsteps: 'stone',
+    isolated: true,
+    veil: THEATER_VEIL,
+    passage: { wall: '#2a2420', floor: '#1c1815', light: '#ffd9a0' },
   },
 };
