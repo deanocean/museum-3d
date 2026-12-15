@@ -35,25 +35,28 @@ function amplitude(az: number) {
 
 /**
  * Landmarks of Friedrich's view, seen beyond the summit: a cone of a
- * mountain off to the left and a flat-topped table mountain to the right,
+ * mountain ahead and a flat-topped table mountain off to the right,
  * standing out of the fog as they do behind the Wanderer. Local plan centre,
  * radius, height above the cloud tops, and whether the top is cut flat.
  */
 const LANDMARKS = [
-  { at: [-16, -69] as const, r: 15, h: 13, flat: false },
-  { at: [19, -70] as const, r: 7.5, h: 9, flat: true },
+  { at: [-3, -71] as const, r: 16, h: 10, flat: false },
+  { at: [19, -62] as const, r: 6, h: 7, flat: true },
 ];
 
 function landmarks(x: number, z: number) {
   let y = -Infinity;
   for (const l of LANDMARKS) {
-    const d = Math.hypot(x - l.at[0], z - l.at[1]) / l.r;
+    // An uneven outline: buttresses and bays round the foot, not a turned shape.
+    const ang = Math.atan2(z - l.at[1], x - l.at[0]);
+    const d = Math.hypot(x - l.at[0], z - l.at[1]) / (l.r * (0.75 + 0.5 * fbm2(Math.cos(ang) * 1.8 + l.at[0], Math.sin(ang) * 1.8, 3)));
     if (d >= 1.6) continue;
     const rough = 0.85 + 0.3 * fbm2(x * 0.25, z * 0.25, 3);
     const shape = l.flat
       ? // A sheer-sided table: flat on top, steep walls, a skirt of scree.
         Math.min(1, THREE.MathUtils.smoothstep(1.15 - d, 0, 0.25)) * 0.85 + 0.15 * Math.max(0, 1 - d / 1.6)
-      : Math.max(0, 1 - d) ** 1.35 + 0.08 * Math.max(0, 1.6 - d);
+      : // Gullied flanks: folded noise cuts ribs and ravines down the cone.
+        (Math.max(0, 1 - d) ** 1.35 + 0.08 * Math.max(0, 1.6 - d)) * (0.7 + 0.55 * ridged(x * 0.12 + 3, z * 0.12 - 8));
     y = Math.max(y, SEA_LEVEL - 2 + (l.h + 2) * shape * rough);
   }
   return y;
@@ -104,7 +107,7 @@ export function Peaks() {
     g.computeVertexNormals();
     return g;
   }, []);
-  const material = useMemo(() => meltIntoCloud(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), 5, 0.3, { near: 22, far: 60, amount: 0.55 }), []);
+  const material = useMemo(() => meltIntoCloud(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), 5, 0.3, { near: 16, far: 55, amount: 0.72 }), []);
   useEffect(() => () => (material.dispose(), geometry.dispose()), [material, geometry]);
   return <mesh geometry={geometry} material={material} userData={{ bake: 'skip' }} />;
 }

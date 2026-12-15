@@ -13,6 +13,8 @@ const STEP = 0.22;
 const MARGIN = 9;
 /** How far below the walk the cliffs go (well under the cloud). */
 const DEPTH = 18;
+/** Loose blocks on the brink: none for now; the serrated rim does their work, and a box of rock reads as a prop. */
+const BLOCKS = 0;
 /** Thickness of one bed of the sandstone, metres: the cliffs break into ledges at this pitch. */
 const BED = 1.15;
 
@@ -53,7 +55,10 @@ function heightAt(x: number, z: number, d: number) {
     // there rising into a rim of broken rock.
     const roll = THREE.MathUtils.smoothstep(d, lip - 0.35, lip);
     const out = d > 0 ? Math.min(1, d / lip) : 0;
-    const rim = THREE.MathUtils.smoothstep(fbm2(x * 0.55 + 20, z * 0.55, 3), 0.56, 0.78) * Math.sin(Math.PI * out) * 0.55;
+    const rim =
+      THREE.MathUtils.smoothstep(fbm2(x * 0.55 + 20, z * 0.55, 3), 0.48, 0.72) * Math.sin(Math.PI * out) * 0.8 +
+      // Serrations: short teeth of rock along the brink.
+      THREE.MathUtils.smoothstep(noise2(x * 2.3 + 7, z * 2.3), 0.55, 0.9) * Math.sin(Math.PI * out) * 0.35;
     return base + walkRelief(x, z) - roll * 0.4 + rim + (fbm2(x * 1.7, z * 1.7, 2) - 0.5) * 0.25 * out;
   }
   const t = d - lip;
@@ -69,12 +74,12 @@ function heightAt(x: number, z: number, d: number) {
 }
 
 const COLORS = {
-  top: new THREE.Color('#6f685f'),
-  pale: new THREE.Color('#948c80'),
-  lichen: new THREE.Color('#7b7c5a'),
-  cliff: new THREE.Color('#5a5249'),
-  bed: new THREE.Color('#3f3933'),
-  dark: new THREE.Color('#2b2825'),
+  top: new THREE.Color('#57514a'),
+  pale: new THREE.Color('#7a736a'),
+  lichen: new THREE.Color('#5f6247'),
+  cliff: new THREE.Color('#4a433c'),
+  bed: new THREE.Color('#2f2a26'),
+  dark: new THREE.Color('#221f1c'),
 };
 
 /** A broken block of sandstone: the hull of points scattered in a squashed box, so every face is a flat break. */
@@ -199,7 +204,7 @@ export function Crag({ outline, keepClear }: { outline: readonly Vec2[]; keepCle
     const random = rng(7);
     const out: CragBlock[] = [];
     let tries = 0;
-    while (out.length < 46 && tries++ < 4000) {
+    while (out.length < BLOCKS && tries++ < 4000) {
       const i = Math.floor(random() * outline.length);
       const a = outline[i];
       const b = outline[(i + 1) % outline.length];
@@ -219,12 +224,11 @@ export function Crag({ outline, keepClear }: { outline: readonly Vec2[]; keepCle
       if (p[1] > -2.5 && Math.abs(p[0]) < 3.2) continue; // the doorway and the first view out
       if (out.some((o) => Math.hypot(o.pos[0] - p[0], o.pos[2] - p[1]) < 0.9)) continue;
       // Mostly knee-high broken blocks, half sunk in the rock; now and then a tilted slab standing up like a tooth.
-      const slab = random() < 0.25;
-      const s = 0.14 + random() ** 2 * 0.32;
-      const g = slab ? blockGeometry(random, s * 0.8, s * (1.3 + random() * 0.8), s * 0.3) : blockGeometry(random, s * (1 + random() * 0.6), s * (0.45 + random() * 0.3), s * (0.8 + random() * 0.4));
+      // Low broken blocks, well sunk into the rock they fell from.
+      const s = 0.18 + random() ** 2 * 0.3;
+      const g = blockGeometry(random, s * (1 + random() * 0.6), s * (0.45 + random() * 0.3), s * (0.8 + random() * 0.4));
       const ground = heightAt(p[0], p[1], d);
-      const tilt = slab ? (random() - 0.5) * 0.6 : (random() - 0.5) * 0.2;
-      out.push({ pos: [p[0], ground + (slab ? s * 0.5 : -s * 0.1), p[1]], rot: [tilt, random() * Math.PI * 2, (random() - 0.5) * 0.25], g });
+      out.push({ pos: [p[0], ground - s * 0.25, p[1]], rot: [(random() - 0.5) * 0.2, random() * Math.PI * 2, (random() - 0.5) * 0.25], g });
     }
     return out;
   }, [outline, keepClear]);
@@ -235,7 +239,7 @@ export function Crag({ outline, keepClear }: { outline: readonly Vec2[]; keepCle
     m.vertexColors = true;
     return meltIntoCloud(m);
   }, []);
-  const stone = useMemo(() => scannedMaterial('rock_face', { uvTile: 1, useColorMap: false, color: '#6e675e', normalScale: 1.3 }, { color: '#6e675e', roughness: 0.93 }), []);
+  const stone = useMemo(() => scannedMaterial('rock_face', { uvTile: 1, useColorMap: false, color: '#575049', normalScale: 1.3 }, { color: '#575049', roughness: 0.93 }), []);
   useEffect(
     () => () => {
       geometry.dispose();

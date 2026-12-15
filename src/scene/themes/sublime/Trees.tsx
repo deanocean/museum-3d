@@ -77,31 +77,6 @@ function pineGeometry(seed: number) {
   return g;
 }
 
-/** A dead pine, 1 m tall: a silvered trunk and a few stiff broken limbs, as on Friedrich's crags. */
-function snagGeometry(seed: number) {
-  const random = rng(seed);
-  const wood = new THREE.Color('#8c877d');
-  const parts: THREE.BufferGeometry[] = [];
-  const trunk = new THREE.CylinderGeometry(0.012, 0.035, 1, 6, 4);
-  trunk.translate(0, 0.5, 0);
-  parts.push(painted(trunk, wood, random));
-  const limbs = 5 + Math.floor(random() * 4);
-  for (let i = 0; i < limbs; i++) {
-    const y = 0.3 + random() * 0.6;
-    const len = (0.12 + random() * 0.25) * (1.1 - y);
-    const limb = new THREE.CylinderGeometry(0.004, 0.012, len, 4);
-    limb.translate(0, len / 2, 0);
-    limb.rotateZ(-(0.9 + random() * 0.8));
-    limb.rotateY(random() * Math.PI * 2);
-    limb.translate(0, y, 0);
-    parts.push(painted(limb, wood, random));
-  }
-  const g = mergeGeometries(parts.map((p) => p.toNonIndexed()))!;
-  parts.forEach((p) => p.dispose());
-  g.computeVertexNormals();
-  return g;
-}
-
 interface Planted {
   at: THREE.Vector3;
   height: number;
@@ -109,12 +84,11 @@ interface Planted {
 }
 
 /**
- * Pines on the crowns of the towers and on the ledges just below the ridge,
- * and a few dead ones on the ridge itself. `keepClear`: plan points (the
+ * Pines on the crowns of the towers and on the ledges just below the ridge. `keepClear`: plan points (the
  * paintings) where nothing may stand in front of or behind the work.
  */
 export function Trees({ outline, keepClear }: { outline: readonly Vec2[]; keepClear: readonly Vec2[] }) {
-  const { pines, snags } = useMemo(() => {
+  const pines = useMemo(() => {
     const random = rng(1818);
     const pines: Planted[] = [];
     for (const [x, y, z, r] of TOWER_CROWNS) {
@@ -122,7 +96,7 @@ export function Trees({ outline, keepClear }: { outline: readonly Vec2[]; keepCl
       for (let i = 0; i < n; i++) {
         const a = random() * Math.PI * 2;
         const d = Math.sqrt(random()) * r;
-        pines.push({ at: new THREE.Vector3(x + Math.cos(a) * d, y - 0.1, z + Math.sin(a) * d), height: r * (1.2 + random() * 1.6), turn: random() * Math.PI * 2 });
+        pines.push({ at: new THREE.Vector3(x + Math.cos(a) * d, y - 0.1, z + Math.sin(a) * d), height: 1.4 + random() * 2.4, turn: random() * Math.PI * 2 });
       }
     }
     // Ledges under the ridge: rooted on the rock a metre or more out and below the walk.
@@ -142,15 +116,7 @@ export function Trees({ outline, keepClear }: { outline: readonly Vec2[]; keepCl
       pines.push({ at: new THREE.Vector3(x, y - 0.05, z), height: 1.4 + random() * 2.2, turn: random() * Math.PI * 2 });
       onLedges++;
     }
-    // Dead pines on the brink: one by the arrival ledge, one on the west outcrop, one below the summit.
-    const snags: Planted[] = (
-      [
-        [-3.3, -2.6, 2.8],
-        [-4.2, -15.0, 3.4],
-        [3.7, -33.5, 3.1],
-      ] as const
-    ).map(([x, z, h]) => ({ at: new THREE.Vector3(x, cragHeightAt(x, z, warpedDistance(x, z, outline)) - 0.05, z), height: h, turn: random() * Math.PI * 2 }));
-    return { pines, snags };
+    return pines;
   }, [outline, keepClear]);
 
   const meshes = useMemo(() => {
@@ -172,9 +138,8 @@ export function Trees({ outline, keepClear }: { outline: readonly Vec2[]; keepCl
       return mesh;
     };
     const out = variants.map((g, v) => place(g, pines.filter((_, i) => i % variants.length === v)));
-    out.push(place(snagGeometry(5), snags));
     return { out, material };
-  }, [pines, snags]);
+  }, [pines]);
   useEffect(
     () => () => {
       meshes.material.dispose();

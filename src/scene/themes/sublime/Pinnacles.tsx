@@ -16,33 +16,34 @@ import { fbm2, noise2, rng } from './terrain';
  * [x, z, radius, height of the crown above the cloud tops], local plan, metres.
  */
 export const TOWERS: readonly (readonly [number, number, number, number])[] = [
-  // North, before the summit.
-  [-13, -46, 2.0, 10],
-  [-5.5, -51, 1.5, 7.5],
-  [8.5, -47, 2.4, 12.5],
-  [16, -55, 1.9, 7],
-  [-20, -57, 1.7, 6],
-  [2.5, -59, 2.5, 9],
-  [-9, -63, 2.1, 5],
+  // North, before the summit: kept below the summit's eye, as in the painting.
+  [-13, -46, 1.6, 10],
+  [-6.5, -52, 1.1, 7.5],
+  [8.5, -47, 1.8, 11.5],
+  [15, -55, 1.4, 7],
+  [-21, -56, 1.3, 6],
+  [2.5, -60, 1.9, 8.5],
+  [-9, -64, 1.6, 5],
   // West, against the sun.
-  [-15, -10, 1.6, 10.5],
-  [-21, -20, 2.2, 12.5],
-  [-13.5, -25, 1.3, 7],
-  [-24, -3, 1.9, 8],
+  [-17, -3.5, 1.3, 15],
+  [-22, -21.5, 1.7, 17],
+  [-14, -26, 1.0, 11],
+  [-25, -9, 1.4, 12],
   // East, low in the storm.
-  [17, -12, 1.9, 5],
-  [21, -29, 2.3, 6],
+  [17, -12, 1.5, 8],
+  [21, -29, 1.8, 9],
   // Close by the ridge.
-  [-10, -29, 1.4, 11],
-  [9, -6, 1.2, 7.5],
-  [11, -35, 1.6, 10],
+  [-10.5, -29, 1.15, 14],
+  [9, -6, 1.0, 12],
+  [11.5, -35, 1.3, 12.5],
   // South, seen looking back from the summit.
-  [-10, 7, 1.8, 7.5],
-  [11, 4, 2.0, 8.5],
+  [-10, 7, 1.4, 12],
+  [11, 4, 1.6, 13],
 ];
 
 /** Crown of each tower, local: [x, y, z, radius], for the pines. */
-export const TOWER_CROWNS: readonly (readonly [number, number, number, number])[] = TOWERS.map(([x, z, r, above]) => [x, SEA_LEVEL + above, z, r * 0.62]);
+/** Leaning towers move their crowns: the pines find them through towerCrown(). */
+export const TOWER_CROWNS: (readonly [number, number, number, number])[] = [];
 
 const RADIAL = 44;
 const RING = 0.22;
@@ -52,37 +53,45 @@ function towerGeometry(seed: number, r0: number, above: number) {
   const bottom = SEA_LEVEL - 8;
   const top = SEA_LEVEL + above;
   const height = top - bottom;
-  // Beds from the top down, 1.1 … 2.3 m thick, each shifted a little off the one below.
+  // Beds from the top down, 2 … 4.5 m thick, each shifted a little off the one below.
   const beds: { y0: number; y1: number; dx: number; dz: number; k: number }[] = [];
   for (let y = top; y > bottom; ) {
-    const th = 1.1 + random() * 1.2;
+    const th = 2 + random() * 2.5;
     beds.push({ y0: y - th, y1: y, dx: (random() - 0.5) * r0 * 0.16, dz: (random() - 0.5) * r0 * 0.16, k: 0.9 + random() * 0.16 });
     y -= th;
   }
-  const joints = Array.from({ length: 2 + Math.floor(random() * 3) }, () => ({ a: random() * Math.PI * 2, w: 0.05 + random() * 0.07, deep: 0.12 + random() * 0.18 }));
+  // Vertical fissures: several narrow clefts, one of them often deep enough to all but split the tower.
+  const joints = Array.from({ length: 3 + Math.floor(random() * 3) }, (_, i) => ({ a: random() * Math.PI * 2, w: 0.03 + random() * 0.05, deep: i === 0 ? 0.45 + random() * 0.2 : 0.18 + random() * 0.22 }));
+  // The whole tower leans a little, more toward the top.
+  const lean = { x: (random() - 0.5) * r0 * 1.4, z: (random() - 0.5) * r0 * 1.4 };
+  // A broken crown: higher on one side, notched.
+  const jag = (a: number) => 1.1 * fbm2(Math.cos(a) * 1.4 + seed * 0.3, Math.sin(a) * 1.4, 3);
   const ellipse = 0.7 + random() * 0.45;
   const turn = random() * Math.PI;
   const rings = Math.ceil(height / RING);
+  TOWER_CROWNS.push([lean.x, top - 0.9, lean.z, r0 * 0.3]);
   const positions: number[] = [];
   const colors: number[] = [];
   const uvs: number[] = [];
-  const light = new THREE.Color('#8a8175');
-  const dark = new THREE.Color('#4a443d');
+  const light = new THREE.Color('#7a7166');
+  const dark = new THREE.Color('#3e3833');
   const seam = new THREE.Color('#2f2b27');
   const c = new THREE.Color();
   const radiusAt = (a: number, y: number) => {
     const t = (y - bottom) / height;
     const bed = beds.find((b) => y >= b.y0 - 1e-6) ?? beds[beds.length - 1];
     const f = (y - bed.y0) / (bed.y1 - bed.y0);
-    // Each bed stands sheer, undercut in a thin notch at its foot; the crown rounds off.
-    const profile = 1 - 0.11 * (1 - THREE.MathUtils.smoothstep(f, 0.0, 0.14)) - 0.03 * THREE.MathUtils.smoothstep(f, 0.85, 1.0);
-    let r = r0 * bed.k * profile * (1.08 - 0.22 * t) * (0.8 + 0.4 * fbm2(Math.cos(a) * 1.6 + seed, Math.sin(a) * 1.6 + y * 0.12, 3));
+    // Each bed stands sheer, undercut at its foot, deeper on some sides than others (in places not at all); the crown rounds off.
+    const notch = THREE.MathUtils.smoothstep(noise2(Math.cos(a) * 1.3 + bed.y0 * 2.7, Math.sin(a) * 1.3 + seed), 0.45, 0.8);
+    const profile = 1 - 0.07 * notch * (1 - THREE.MathUtils.smoothstep(f, 0.0, 0.1));
+    let r = r0 * bed.k * profile * (1.25 - 0.55 * t) * (0.8 + 0.4 * fbm2(Math.cos(a) * 1.6 + seed, Math.sin(a) * 1.6 + y * 0.12, 3));
     for (const j of joints) {
       const da = Math.atan2(Math.sin(a - j.a), Math.cos(a - j.a));
       r *= 1 - j.deep * Math.exp(-((da / j.w) ** 2));
     }
-    const crown = THREE.MathUtils.smoothstep(y, top - 0.5, top + 0.05);
-    return { r: r * (1 - 0.35 * crown * crown), bed, f };
+    // Toward the crown the rock gives out unevenly: points and notches against the sky.
+    const crown = 1 - THREE.MathUtils.smoothstep(top - y, jag(a) - 0.05, jag(a) + 0.5);
+    return { r: r * (1 - 0.8 * crown), bed, f };
   };
   for (let i = 0; i <= rings; i++) {
     const y = Math.min(top, bottom + i * RING);
@@ -91,8 +100,9 @@ function towerGeometry(seed: number, r0: number, above: number) {
       const { r, bed, f } = radiusAt(a, y);
       const ex = Math.cos(a) * r;
       const ez = Math.sin(a) * r * ellipse;
-      const x = ex * Math.cos(turn) - ez * Math.sin(turn) + bed.dx;
-      const z = ex * Math.sin(turn) + ez * Math.cos(turn) + bed.dz;
+      const tt = ((y - bottom) / height) ** 2;
+      const x = ex * Math.cos(turn) - ez * Math.sin(turn) + bed.dx + lean.x * tt;
+      const z = ex * Math.sin(turn) + ez * Math.cos(turn) + bed.dz + lean.z * tt;
       positions.push(x, y + (i === rings ? (noise2(x * 1.5, z * 1.5) - 0.5) * 0.25 : 0), z);
       uvs.push((a * r0) / 1, y);
       const tone = noise2(bed.y0 * 3.1 + seed, 0.5);
@@ -111,17 +121,28 @@ function towerGeometry(seed: number, r0: number, above: number) {
       index.push(a, b, a + 1, a + 1, b, b + 1);
     }
   }
-  // Close the crown: a low dome over the last ring.
+  // Close the crown: a low dome over a copy of the last ring, mapped flat from above.
   const topRing = rings * (RADIAL + 1);
+  const capRing = positions.length / 3;
+  const moss = new THREE.Color('#6c6d4c');
   let cx = 0;
   let cz = 0;
-  for (let s = 0; s < RADIAL; s++) (cx += positions[(topRing + s) * 3]), (cz += positions[(topRing + s) * 3 + 2]);
+  for (let s = 0; s <= RADIAL; s++) {
+    const px = positions[(topRing + s) * 3];
+    const py = positions[(topRing + s) * 3 + 1];
+    const pz = positions[(topRing + s) * 3 + 2];
+    if (s < RADIAL) (cx += px), (cz += pz);
+    positions.push(px, py, pz);
+    uvs.push(px, pz);
+    c.copy(light).lerp(moss, 0.25);
+    colors.push(c.r, c.g, c.b);
+  }
   const centre = positions.length / 3;
   positions.push(cx / RADIAL, top + 0.15, cz / RADIAL);
-  uvs.push(0, top);
-  c.copy(light).lerp(new THREE.Color('#6c6d4c'), 0.4);
+  uvs.push(cx / RADIAL, cz / RADIAL);
+  c.copy(light).lerp(moss, 0.45);
   colors.push(c.r, c.g, c.b);
-  for (let s = 0; s < RADIAL; s++) index.push(centre, topRing + s + 1, topRing + s);
+  for (let s = 0; s < RADIAL; s++) index.push(centre, capRing + s + 1, capRing + s);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -131,14 +152,18 @@ function towerGeometry(seed: number, r0: number, above: number) {
   return g;
 }
 
+/** Built once, at load: their crowns (TOWER_CROWNS, local to each tower) are read by the pines. */
+const TOWER_GEOMETRIES = TOWERS.map(([, , r, above], i) => towerGeometry(101 + i * 17, r, above));
+TOWER_CROWNS.forEach((c, i) => (TOWER_CROWNS[i] = [c[0] + TOWERS[i][0], c[1], c[2] + TOWERS[i][1], c[3]]));
+
 export function Pinnacles() {
-  const towers = useMemo(() => TOWERS.map(([x, z, r, above], i) => ({ g: towerGeometry(101 + i * 17, r, above), at: [x, 0, z] as [number, number, number] })), []);
+  const towers = useMemo(() => TOWERS.map(([x, z], i) => ({ g: TOWER_GEOMETRIES[i], at: [x, 0, z] as [number, number, number] })), []);
   const material = useMemo(() => {
     const m = scannedMaterial('rock_face', { uvTile: 1, useColorMap: false, normalScale: 1.6 }, { roughness: 0.95 });
     m.vertexColors = true;
     return meltIntoCloud(m);
   }, []);
-  useEffect(() => () => (material.dispose(), towers.forEach((s) => s.g.dispose())), [material, towers]);
+  useEffect(() => () => material.dispose(), [material]);
   return (
     <group userData={{ bake: 'skip' }}>
       {towers.map((s, i) => (

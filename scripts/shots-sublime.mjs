@@ -19,12 +19,13 @@ const VIEWS = [
   ['03-crest', 0, -15.2, 0.15, 0.06],
   ['04-raft', 4.2, -21.5, -Math.PI / 2, 0.1],
   ['05-climb', 0, -25.8, 0, 0.16],
-  ['06-wanderer', 0, -33.2, 0, 0.02],
+  ['06-wanderer', 0.4, -33.6, 0.25, 0.0],
+  ['06b-summit-view', 0.5, -36.8, -0.15, -0.08],
   ['07-summit-down', 2.4, -36.6, -Math.PI / 2 + 0.6, -0.4],
   ['08-summit-back', 0, -35, Math.PI, -0.12],
   ['09-crest-abyss', 0.4, -7, -Math.PI / 2 - 0.2, -0.45],
   // The storm: a strike held in the sky over the east, seen from the raft's outcrop.
-  ['10-storm-strike', 1.5, -21, -0.6, 0.15, { strike: [35, 42, 0.55] }],
+  ['10-storm-strike', 1.5, -21, -0.6, 0.15, { strike: [30, 44, 0.55] }],
 ];
 
 const { page, errors, close } = await openMuseum();

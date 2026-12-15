@@ -10,7 +10,7 @@ import type { GroundLevel, RoomDef, Vec2 } from '../types';
  *  - west outcrop, Turner's *Fighting Temeraire*: a burning sunset;
  *  - east outcrop, Géricault's *Raft of the Medusa*, at true size: a storm;
  *  - the summit, Friedrich's *Wanderer*: the storm clears into a still morning,
- *    and the view beyond the painting is the painting's own.
+ *    and the view beside the painting is the painting's own.
  *
  * The outline is the walkable rock; the theme draws a rougher lip of rock
  * a little beyond it, then the cliffs, so the edge one stops at never looks
@@ -107,7 +107,8 @@ export const sublime: RoomDef = {
   paintings: [
     { paintingId: 'fighting-temeraire', wall: 4, offset: 0, scale: 2.3, centerHeight: 0.9 + 1.85 },
     { paintingId: 'raft-of-medusa', wall: 14, offset: 0, featured: true, centerHeight: 1.8 + 3.0 },
-    { paintingId: 'wanderer-fog', wall: 9, offset: 0, scale: 2.6, centerHeight: 4.2 + 1.95, featured: true },
+    // Off to the left of the summit's edge, so the real view opens beside it: the painting and the place side by side.
+    { paintingId: 'wanderer-fog', wall: 9, offset: -1.7, scale: 2.3, centerHeight: 4.2 + 1.8, featured: true },
   ],
   levels: LEVELS,
   frame: 'gilded',
