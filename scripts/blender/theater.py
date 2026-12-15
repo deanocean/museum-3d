@@ -72,6 +72,7 @@ RISE = (Y_TOP - Y_ORCH) / TIERS
 RUN = (R_T - R_O) / TIERS
 OPEN_H = 9.0
 PROS_T = 0.6  # proscenium wall thickness
+DOOR_AJAR = 55  # degrees the top doors stand open
 
 # ---- meshes, by material and kind of light ---------------------------------------------------------
 MESHES = {}
@@ -84,8 +85,11 @@ def M_(mat, mode="vc"):
     return MESHES[key]
 
 
-# Candle flames (room-local), by layer, for the bake's lights and the page's flames.
+# Candle flames (room-local x, y, z and a weight), by layer, for the bake's lights and the page's flames.
+# The weights set each kind's share of its layer: the chandeliers carry the house, the sconces only
+# warm the arcade (at the wall, at full strength, they would outshine everything else).
 FLAMES = {"house": [], "stage": []}
+FLAME_W = {"chandelier": 1.8, "sconce": 0.45, "foot": 1.0, "wing": 0.7}
 
 
 def V(x, y, z):
@@ -169,20 +173,20 @@ def lathe_piece(profile, sides=12, smooth=True, radius=None):
     return m
 
 
-BALUSTER = [(0.0, 0.0), (0.16, 0.0), (0.16, 0.06), (0.12, 0.09), (0.11, 0.13), (0.2, 0.3), (0.235, 0.42), (0.2, 0.55), (0.11, 0.67), (0.085, 0.73), (0.13, 0.77), (0.13, 0.81), (0.16, 0.84), (0.16, 0.9), (0.0, 0.9)]
+BALUSTER = [(0.0, 0.0), (0.16, 0.0), (0.16, 0.06), (0.11, 0.12), (0.2, 0.3), (0.235, 0.42), (0.2, 0.55), (0.1, 0.69), (0.13, 0.77), (0.13, 0.81), (0.16, 0.84), (0.16, 0.9), (0.0, 0.9)]
 
 
 def baluster(h, w):
     """A vase baluster h tall, w across its belly."""
     k = w / 0.47
-    return lathe_piece([(r * k, y * h / 0.9) for r, y in BALUSTER], sides=10)
+    return lathe_piece([(r * k, y * h / 0.9) for r, y in BALUSTER], sides=8)
 
 
 URN = [(0.0, 0.0), (0.2, 0.0), (0.2, 0.04), (0.13, 0.07), (0.09, 0.12), (0.1, 0.16), (0.28, 0.3), (0.34, 0.44), (0.3, 0.56), (0.17, 0.64), (0.15, 0.7), (0.22, 0.74), (0.2, 0.78), (0.08, 0.82), (0.07, 0.9), (0.1, 0.95), (0.0, 1.03)]
 
 
 def urn(h):
-    return lathe_piece([(r * h, y * h) for r, y in URN], sides=16)
+    return lathe_piece([(r * h, y * h) for r, y in URN], sides=28)
 
 
 def column_base(r):
@@ -437,7 +441,7 @@ def tiers():
             if d.length < 1e-4:
                 continue
             F = frame_at((a + b) / 2, d.normalized(), V(1, 0, 0).cross(d.normalized()) if abs(d.y) > 0.5 else UP)
-            box(gilt, F, d.length + 0.02, 0.025, 0.085)
+            box(M_("wood", "vc"), F, d.length + 0.02, 0.02, 0.075)
 
 
 def aisle():
@@ -451,12 +455,12 @@ def aisle():
         x0, x1 = CX - AISLE, CX + AISLE
         quad(wood, [V(x0, y, za), V(x1, y, za), V(x1, y, zb), V(x0, y, zb)], V(0, 1, 0))
         quad(wood, [V(x0, y, zb), V(x1, y, zb), V(x1, y - RISE / 2, zb), V(x0, y - RISE / 2, zb)], V(0, 0, -1), (0, 1))
-    # A runner of brass nosings: one gilt strip on each step's edge.
-    gilt = M_("gilt", "vc")
+    # A rounded wooden nosing on each step's edge.
+    woodv = M_("wood", "vc")
     for k in range(n):
         y = Y_TOP - k * RISE / 2
         zb = z_top - (k + 1) * run
-        box(gilt, T(CX, y - 0.01, zb + 0.012), AISLE * 2 - 0.04, 0.022, 0.03)
+        box(woodv, T(CX, y - 0.015, zb - 0.01), AISLE * 2, 0.03, 0.04)
 
 
 def orchestra():
@@ -580,6 +584,12 @@ def arcade():
             quad(lac, [F @ V(-ow / 2, Y_TOP, -RECESS), F @ V(ow / 2, Y_TOP, -RECESS), F @ V(ow / 2, Y_SPRING + ow / 2, -RECESS), F @ V(-ow / 2, Y_SPRING + ow / 2, -RECESS)], F.to_3x3() @ V(0, 0, 1))
             _uvfix(lac, F, 1.0)
             quad(boards, [F @ V(-ow / 2, Y_TOP, 0.02), F @ V(ow / 2, Y_TOP, 0.02), F @ V(ow / 2, Y_TOP, -RECESS), F @ V(-ow / 2, Y_TOP, -RECESS)], UP)
+            # A pair of closed panelled doors in it (to the boxes behind), a gilt-edged lintel over them.
+            dh = 2.5
+            for sd in (-1, 1):
+                door_leaf(F @ T(sd * (ow / 2 - 0.08), Y_TOP, -RECESS + 0.035), ow / 2 - 0.08, dh, -sd)
+            box(woodv, F @ T(0, Y_TOP + dh + 0.06, -RECESS + 0.05), ow, 0.12, 0.1)
+            box(gilt, F @ T(0, Y_TOP + dh + 0.12, -RECESS + 0.1), ow, 0.02, 0.02)
         # Archivolt: a gilt moulding round the arch, a carved keystone.
         path = [V(-ow / 2 - 0.0, Y_SPRING, 0)] + [V(-ow / 2 * math.cos(math.pi * k / 20), Y_SPRING + ow / 2 * math.sin(math.pi * k / 20), 0) for k in range(21)]
         stations = []
@@ -587,18 +597,17 @@ def arcade():
             c = V(0, Y_SPRING, 0)
             o = (p - c).normalized()
             stations.append(Station(F @ p, F.to_3x3() @ o, F.to_3x3() @ V(0, 0, 1)))
-        sweep(gilt, stations, [(0.0, 0.0), (0.0, 0.03), (0.05, 0.045), (0.11, 0.04), (0.15, 0.015), (0.17, 0.0)])
+        sweep(gilt, stations, list(reversed([(0.0, 0.0), (0.0, 0.03), (0.05, 0.045), (0.11, 0.04), (0.15, 0.015), (0.17, 0.0)])))
         # Impost bands at the springing.
         for s in (-1, 1):
             x0 = s * ow / 2
             x1 = s * hw
             Fi = F @ T((x0 + x1) / 2, Y_SPRING - 0.09, 0.04)
-            box(woodv, Fi, abs(x1 - x0), 0.18, 0.08)
-            box(gilt, Fi @ T(0, 0.1, 0.0), abs(x1 - x0), 0.03, 0.1)
-        # Keystone: a scrolled console.
-        K = F @ T(0, Y_SPRING + ow / 2 + 0.02, 0.05)
-        box(gilt, K @ T(0, 0.12, 0), 0.26, 0.42, 0.1)
-        scroll(gilt, (K @ V(0, -0.08, 0.06)), F.to_3x3() @ V(1, 0, 0), F.to_3x3() @ V(0, 1, 0), 0.08, turns=1.2, r0=0.025, r1=0.012, tail=0.0)
+            box(woodv, Fi @ T(0, 0.04, -0.015), abs(x1 - x0), 0.1, 0.05)
+            box(gilt, Fi @ T(0, 0.1, -0.012), abs(x1 - x0), 0.02, 0.06)
+        # Keystone: a wedge of wood, a gilt scroll on its face.
+        keystone(woodv, F @ T(0, Y_SPRING + ow / 2 - 0.06, 0.0), 0.2, 0.32, 0.55, 0.09)
+        scroll(gilt, F @ V(0, Y_SPRING + ow / 2 + 0.12, 0.1), F.to_3x3() @ V(1, 0, 0), F.to_3x3() @ V(0, 1, 0), 0.06, turns=1.2, r0=0.018, r1=0.009, tail=0.0)
         # Plinth moulding along the foot of the wall.
         for s in (-1, 1):
             x0 = s * ow / 2
@@ -680,6 +689,19 @@ def arcade():
     balustrade(top_st, Y_TOP_BAL, 0.78, posts_every=99, end_posts=False, spacing=0.3)
 
 
+def keystone(m, F, wb, wt, h, d):
+    """A wedge: wb wide at its foot, wt at its top, h tall, standing d proud of the wall (F: z out)."""
+    pts = [(-wb / 2, 0.0), (wb / 2, 0.0), (wt / 2, h), (-wt / 2, h)]
+    front = [F @ V(x, y, d) for x, y in pts]
+    back = [F @ V(x, y, 0.0) for x, y in pts]
+    out = F.to_3x3() @ V(0, 0, 1)
+    quad(m, front, out)
+    for i in range(4):
+        j = (i + 1) % 4
+        mid = (front[i] + front[j]) / 2 - F @ V(0, h / 2, d)
+        quad(m, [front[i], back[i], back[j], front[j]], mid)
+
+
 def _yaw(n):
     return Ry(math.atan2(n.x, n.z))
 
@@ -689,7 +711,7 @@ def sconce(F):
     gilt = M_("gilt", "vc")
     wax = M_("wax", "vc")
     plate = oval_path(F @ V(0, 0, 0.0), F.to_3x3() @ V(1, 0, 0), F.to_3x3() @ V(0, 1, 0), 0.1, 0.17, 24)
-    sweep(gilt, plate, [(-0.02, 0.0), (0.0, 0.02), (0.02, 0.0)], closed_path=True)
+    sweep(gilt, plate, list(reversed([(-0.02, 0.0), (0.0, 0.02), (0.02, 0.0)])), closed_path=True)
     ex, ey, ez = (F.to_3x3() @ V(1, 0, 0)), (F.to_3x3() @ V(0, 1, 0)), (F.to_3x3() @ V(0, 0, 1))
     o = F @ V(0, 0, 0)
     arm = []
@@ -700,7 +722,7 @@ def sconce(F):
     top = arm[-1] + ey * 0.03
     place(gilt, lathe_piece([(0.0, 0.0), (0.03, 0.0), (0.07, 0.035), (0.075, 0.045), (0.02, 0.05), (0.018, 0.08), (0.0, 0.08)], sides=12), T(*top) @ S(1))
     place(wax, lathe_piece([(0.0, 0.0), (0.016, 0.0), (0.016, 0.16), (0.012, 0.172), (0.0, 0.175)], sides=10), T(*(top + V(0, 0.08, 0))))
-    FLAMES["house"].append([round(c, 4) for c in (top + V(0, 0.08 + 0.21, 0))])
+    FLAMES["house"].append([round(c, 4) for c in (top + V(0, 0.08 + 0.21, 0))] + [FLAME_W["sconce"]])
 
 
 # ...... the corridor .................................................................................................
@@ -780,16 +802,17 @@ def corridor():
     quad(lac, [V(-hw, 0, -0.01), V(-dw, 0, -0.01), V(-dw, 4.2, -0.01), V(-hw, 4.2, -0.01)], V(0, 0, -1), (0, 1))
     quad(lac, [V(dw, 0, -0.01), V(hw, 0, -0.01), V(hw, 4.2, -0.01), V(dw, 4.2, -0.01)], V(0, 0, -1), (0, 1))
     quad(lac, [V(-dw, dh, -0.01), V(dw, dh, -0.01), V(dw, 4.2, -0.01), V(-dw, 4.2, -0.01)], V(0, 0, -1), (0, 1))
-    # The doors at the top, both leaves folded back against the walls (they will stand ajar later).
+    # The doors at the top: one leaf shut, the west one ajar into the house, a gap of about a metre
+    # off the corridor's line, so from below only a sliver of the house shows (theater.ts blocks them).
     Fb = _bay_frame(DOOR_BAY)
     ow = (Bp - A).length - 2 * PIER_HW
     for s in (-1, 1):
-        hinge = Fb @ V(s * ow / 2, Y_TOP, -RECESS)
         leaf_w = ow / 2
-        ang = s * math.radians(100)
+        ang = s * math.radians(DOOR_AJAR) if s > 0 else 0.0  # only the west leaf stands open
         Fl = Fb @ T(s * ow / 2, Y_TOP, -RECESS - 0.03) @ Ry(ang)
         door_leaf(Fl, leaf_w, Y_SPRING - Y_TOP + 0.4, -s)
-        _ = hinge
+        if os.environ.get("THEATER_DOORS"):
+            print("leaf", s, [tuple(round(c, 3) for c in (Fl @ V(-s * x, 0, z)))[::2] for x, z in ((0, 0.04), (leaf_w, 0.04), (leaf_w, -0.04), (0, -0.04))])
 
 
 def _slope(k):
@@ -871,7 +894,7 @@ def proscenium():
         st.append(Station(p, o, out))
         st[-1].ex = o
     archi = [(0.0, 0.0), (0.0, 0.05), (0.05, 0.07), (0.12, 0.07), (0.14, 0.1), (0.24, 0.1), (0.26, 0.13), (0.36, 0.12), (0.4, 0.07), (0.42, 0.0)]
-    sweep(gilt, st, archi)
+    sweep(gilt, st, list(reversed(archi)))
     # Corner brackets at the top of the opening: a scroll hanging down each side.
     for s in (-1, 1):
         c = V(CX + s * (OPEN - 0.35), OPEN_H - 0.45, PR_Z + 0.06)
@@ -935,7 +958,7 @@ def proscenium():
         niche(nu)
         # A medallion over the niche.
         oval = oval_path(V(nu, 7.55, PR_Z + 0.02), V(1, 0, 0), UP, 0.55, 0.42, 40)
-        sweep(gilt, oval, [(0.0, 0.0), (0.04, 0.05), (0.1, 0.06), (0.14, 0.02), (0.15, 0.0)], closed_path=True)
+        sweep(gilt, oval, list(reversed([(0.0, 0.0), (0.04, 0.05), (0.1, 0.06), (0.14, 0.02), (0.15, 0.0)])), closed_path=True)
         quad(lacv, [V(nu - 0.5, 7.15, PR_Z + 0.015), V(nu + 0.5, 7.15, PR_Z + 0.015), V(nu + 0.5, 7.95, PR_Z + 0.015), V(nu - 0.5, 7.95, PR_Z + 0.015)], out, (0, 1))
         # Garland from the attic panel toward the cartouche.
         g0 = V(CX + s * (ua - 0.3), Y_PTOP - 0.7, PR_Z + 0.12)
@@ -1024,7 +1047,7 @@ def niche(u):
         else:
             o = (p - V(u, spring, 0)).normalized() if p.y > spring - 1e-6 else V(-1 if p.x < u else 1, 0, 0)
         st.append(Station(V(p.x, p.y, PR_Z), o, V(0, 0, 1)))
-    sweep(gilt, st, [(0.0, 0.0), (0.0, 0.03), (0.05, 0.05), (0.12, 0.045), (0.16, 0.0)])
+    sweep(gilt, st, list(reversed([(0.0, 0.0), (0.0, 0.03), (0.05, 0.05), (0.12, 0.045), (0.16, 0.0)])))
     # Sill and urn.
     box(gilt, T(u, y0 - 0.05, PR_Z - r + 0.1 + 0.08), w + 0.3, 0.1, r + 0.2 + 0.16)
     box(lacv, T(u, y0 + 0.2, PR_Z - r * 0.45), 0.4, 0.4, 0.4)
@@ -1037,13 +1060,13 @@ def cartouche(c):
     lacv = M_("lacquer", "vc")
     z = c.z + 0.1
     oval = oval_path(V(c.x, c.y, z), V(1, 0, 0), UP, 0.95, 1.2, 56)
-    sweep(gilt, oval, [(-0.02, 0.0), (0.0, 0.06), (0.1, 0.12), (0.22, 0.1), (0.3, 0.04), (0.32, 0.0)], closed_path=True)
+    sweep(gilt, oval, list(reversed([(-0.02, 0.0), (0.0, 0.06), (0.1, 0.12), (0.22, 0.1), (0.3, 0.04), (0.32, 0.0)])), closed_path=True)
     pts = [V(c.x + 0.95 * math.cos(t), c.y + 1.2 * math.sin(t), z + 0.02) for t in np.linspace(0, 2 * math.pi, 48, endpoint=False)]
     ids = [lacv.vert(p) for p in pts]
     lacv.face(ids, [(p.x, p.y) for p in pts], V(0, 0, 1))
     # A gilt cross-band and a smaller oval inside, so the field reads as carved.
     oval2 = oval_path(V(c.x, c.y, z + 0.02), V(1, 0, 0), UP, 0.55, 0.75, 40)
-    sweep(gilt, oval2, [(-0.015, 0.0), (0.0, 0.03), (0.015, 0.0)], closed_path=True)
+    sweep(gilt, oval2, list(reversed([(-0.015, 0.0), (0.0, 0.03), (0.015, 0.0)])), closed_path=True)
     for s in (-1, 1):
         scroll(gilt, V(c.x + s * 1.35, c.y + 0.35, z + 0.08), V(s, 0, 0), UP, 0.32, turns=1.5, r0=0.08, r1=0.03)
         scroll(gilt, V(c.x + s * 1.2, c.y - 0.95, z + 0.08), V(s, 0, 0), V(0, -1, 0), 0.26, turns=1.4, r0=0.07, r1=0.025)
@@ -1130,7 +1153,7 @@ def stage():
         if nrm.z < 0:
             nrm = -nrm
         st.append(Station(p, nrm, UP))
-    sweep(velvet, st, [(0.0, Hs), (0.0, 0.0)], smooth_profile=True)
+    sweep(velvet, st, list(reversed([(0.0, Hs), (0.0, 0.0)])), smooth_profile=True)
     # Borders: black velvet valances across the stage, hiding the dark above.
     for z in [SF - PROS_T - 0.2] + [zf - 0.35 for zf in FLATS_Z]:
         border(z, 7.3, Hs)
@@ -1144,7 +1167,7 @@ def stage():
         za, zb = z0 - i * run, z0 - (i + 1) * run
         quad(wood, [V(CX - hwst, y, za), V(CX + hwst, y, za), V(CX + hwst, y, zb), V(CX - hwst, y, zb)], UP, (0, 2))
         quad(wood, [V(CX - hwst, y - (Y_STAGE - Y_ORCH) / k, za), V(CX + hwst, y - (Y_STAGE - Y_ORCH) / k, za), V(CX + hwst, y, za), V(CX - hwst, y, za)], V(0, 0, 1), (0, 1))
-        box(gilt, T(CX, y - 0.01, za - 0.012), hwst * 2 - 0.04, 0.022, 0.03)
+        box(woodv, T(CX, y - 0.015, za + 0.01), hwst * 2, 0.03, 0.04)
     for s in (-1, 1):
         x = CX + s * (hwst + 0.08)
         prof = [(z0 + 0.02, Y_ORCH), (z0 + 0.02, Y_ORCH + 0.55), (z1, Y_STAGE + 0.55), (z1, Y_ORCH)]
@@ -1155,14 +1178,19 @@ def stage():
         quad(woodv, [V(x - 0.08, Y_ORCH + 0.55, z0 + 0.02), V(x + 0.08, Y_ORCH + 0.55, z0 + 0.02), V(x + 0.08, Y_ORCH, z0 + 0.02), V(x - 0.08, Y_ORCH, z0 + 0.02)], V(0, 0, 1))
         a, b = V(x, Y_ORCH + 0.55, z0 + 0.02), V(x, Y_STAGE + 0.55, z1)
         d = b - a
-        box(gilt, frame_at((a + b) / 2 + V(0, 0.02, 0), d.normalized(), d.normalized().cross(V(1, 0, 0)) * -1) @ T(0, 0, 0), d.length + 0.05, 0.2, 0.04)
+        Fr = frame_at((a + b) / 2 + V(0, 0.06, 0), d.normalized(), d.normalized().cross(V(1, 0, 0)) * -1)
+        box(woodv, Fr, d.length + 0.05, 0.12, 0.18)
+        box(gilt, Fr @ T(0, 0.065, 0), d.length + 0.05, 0.015, 0.12)
         place(gilt, lathe_piece([(0.0, 0.0), (0.07, 0.0), (0.05, 0.04), (0.09, 0.1), (0.08, 0.16), (0.03, 0.2), (0.04, 0.24), (0.0, 0.3)], sides=12), T(x, Y_ORCH + 0.57, z0 + 0.02))
     footlights()
     flats()
+    wing_lights()
+    bays()
+    night_watch_frame()
 
 
 def border(z, y0, y1):
-    """A black velvet border across the stage at z, from y0 up: gathered folds, a gilt-fringed hem."""
+    """A black velvet border across the stage at z, from y0 up: gathered folds, one thin gilt edge at the hem."""
     velvet = M_("velvet", "lm")
     gilt = M_("gilt", "vc")
     n = int((SX1 - SX0) / 0.3)
@@ -1174,8 +1202,29 @@ def border(z, y0, y1):
     sweep(velvet, st, [(0.0, y1), (0.0, y0)], smooth_profile=True)
     sweep(velvet, list(reversed(st)), [(0.0, y1), (0.0, y0)], smooth_profile=True)
     sweep(gilt, subdivide([Station(V(SX0, y0 + 0.03, z + 0.07), V(0, 0, 1), UP), Station(V(SX1, y0 + 0.03, z + 0.07), V(0, 0, 1), UP)], 0.4), [(0.0, -0.035), (0.012, 0.0), (0.0, 0.035)])
-    for x in np.arange(SX0 + 0.1, SX1, 0.09):
-        box(gilt, T(x, y0 - 0.06, z + 0.075), 0.012, 0.13, 0.012)
+    # A valance of swags along the hem, oxblood cloth with a gilt fringe, a tassel at each joint:
+    # the stage's sky is dark, but its edges are dressed.
+    drape = M_("drape", "vc")
+    span = (SX1 - SX0) / 9
+    for j in range(9):
+        xa = SX0 + j * span
+        tops, bots = [], []
+        for i in range(13):
+            t = i / 12
+            xx = xa + span * t
+            sag = 0.42 * 4 * t * (1 - t)
+            zz = z + 0.1 + 0.08 * math.sin(math.pi * t)
+            tops.append(V(xx, y0 + 0.12, z + 0.1))
+            bots.append(V(xx, y0 - 0.08 - sag, zz))
+        for i in range(12):
+            ids = [drape.vert(q) for q in (bots[i], bots[i + 1], tops[i + 1], tops[i])]
+            drape.face(ids, [(0, 0)] * 4, V(0, 0, 1))
+            ids = [drape.vert(q) for q in (tops[i], tops[i + 1], bots[i + 1], bots[i])]
+            drape.face(ids, [(0, 0)] * 4, V(0, 0, -1))
+        tube(gilt, [q + V(0, -0.015, 0.0) for q in bots], 0.022, sides=6)
+        if j > 0:
+            q = V(xa, y0 - 0.02, z + 0.12)
+            place(gilt, lathe_piece([(0.0, 0.0), (0.05, 0.02), (0.07, 0.12), (0.04, 0.2), (0.05, 0.26), (0.03, 0.32), (0.0, 0.34)], sides=10), T(q.x, q.y - 0.42, q.z))
 
 
 def footlights():
@@ -1199,7 +1248,7 @@ def footlights():
             p = V(x, Y_STAGE, SF - 0.22)
             place(gilt, cup, T(p.x, p.y, p.z))
             place(wax, candle, T(p.x, p.y + 0.045, p.z))
-            FLAMES["stage"].append([round(c, 4) for c in (p + V(0, 0.045 + 0.133 + 0.03, 0))])
+            FLAMES["stage"].append([round(c, 4) for c in (p + V(0, 0.045 + 0.133 + 0.03, 0))] + [FLAME_W["foot"]])
 
 
 def flats():
@@ -1232,15 +1281,171 @@ def flats():
                 box(woodv, T(xx, h / 2, zb), 0.1, h - 0.04, 0.024)
             for yy in (0.08, h * 0.36, h * 0.68, h - 0.06):
                 box(woodv, T((xa + xb) / 2, yy, zb - 0.002), w - 0.2, 0.09, 0.022)
-            for (xx0, yy0, xx1, yy1) in ((inner, 0.6, inner - s * 0.0 + (-1 if s > 0 else 1) * (w * 0.55), 0.08), (inner, h - 0.65, inner + (-1 if s > 0 else 1) * (w * 0.55), h - 0.06)):
-                a, b = V(xx0 + (0.08 if s < 0 else -0.08) * 0 - s * 0.1, yy0, zb), V(xx1, yy1, zb)
+            # (the braces run from the onstage stile back toward the wall, s points to the wall)
+            for (yy0, yy1) in ((0.6, 0.08), (h - 0.65, h - 0.06)):
+                a, b = V(inner + s * 0.1, yy0, zb), V(inner + s * w * 0.55, yy1, zb)
                 d = b - a
                 box(woodv, frame_at((a + b) / 2, d.normalized(), V(0, 0, 1).cross(d.normalized())), d.length, 0.07, 0.02)
 
 
+def wing_lights():
+    """Behind each flat's onstage edge, a pole of candles (hidden from the house) lighting the next
+    flat's painted face and the bay between: the Baroque stage's own light."""
+    iron = M_("iron", "vc")
+    gilt = M_("gilt", "vc")
+    wax = M_("wax", "vc")
+    cup = lathe_piece([(0.0, 0.0), (0.03, 0.0), (0.06, 0.025), (0.065, 0.035), (0.022, 0.04), (0.02, 0.06), (0.0, 0.06)], sides=10)
+    candle = lathe_piece([(0.0, 0.0), (0.017, 0.0), (0.017, 0.14), (0.012, 0.15), (0.0, 0.153)], sides=8)
+    for s in (-1, 1):
+        for z in FLATS_Z:
+            x = CX + s * (FLATS_IN + 0.45)
+            zp = z - 0.2
+            tube(iron, [V(x, 0.0, zp), V(x, 5.4, zp)], 0.022, sides=6)
+            box(iron, T(x, 0.02, zp), 0.32, 0.04, 0.32)
+            for y in (2.1, 3.9):
+                arm = [V(x, y, zp), V(x, y + 0.02, zp - 0.18)]
+                tube(iron, arm, 0.01, sides=5)
+                p = V(x, y + 0.02, zp - 0.2)
+                place(gilt, cup, T(p.x, p.y, p.z))
+                place(wax, candle, T(p.x, p.y + 0.04, p.z))
+                # A tin reflector between the flame and the flat: it throws the light upstage, onto the next
+                # flat's painted face and into the bay, and keeps it off the canvas just behind.
+                for k in range(5):
+                    a = (k - 2) * 0.32
+                    box(gilt, T(p.x + 0.13 * math.sin(a), y + 0.17, p.z + 0.13 * math.cos(a)) @ Ry(a), 0.085, 0.36, 0.008)
+                FLAMES["stage"].append([round(c, 4) for c in (p + V(0, 0.04 + 0.153 + 0.03, 0))] + [FLAME_W["wing"]])
+
+
+# ...... the painting bays ................................................................................................
+
+WALL_EX = {"west": V(0, 0, -1), "east": V(0, 0, 1), "back": V(1, 0, 0)}
+
+
+def rect_stations(F, x0, y0, x1, y1):
+    """Stations round a rectangle on F's plane (counter-clockwise seen from the front), a pointing out,
+    b out of the wall; corner stations mitred."""
+    rot = F.to_3x3()
+    nz = rot @ V(0, 0, 1)
+    out = []
+    for (x, y, dx, dy) in ((x0, y0, -1, -1), (x1, y0, 1, -1), (x1, y1, 1, 1), (x0, y1, -1, 1)):
+        s = Station(F @ V(x, y, 0), rot @ V(dx, dy, 0), nz)
+        s.ex = (rot @ V(dx, dy, 0))  # length sqrt 2: a true mitre
+        out.append(s)
+    return out
+
+
+CORNICE = [(0.24, 0.0), (0.24, 0.22), (0.2, 0.22), (0.2, 0.2), (0.15, 0.17), (0.12, 0.1), (0.08, 0.075), (0.06, 0.075), (0.06, 0.05), (0.0, 0.03), (0.0, 0.0)]
+LEDGE = [(0.0, 0.0), (0.0, 0.15), (-0.03, 0.15), (-0.045, 0.125), (-0.1, 0.07), (-0.14, 0.04), (-0.14, 0.0)]
+# A bolection moulding (a out from the edge it frames, b out of the wall): a bead at the sight edge,
+# a hollow, a fat ovolo, a step down to the wall.
+BOLECTION = [(0.0, 0.0), (0.0, 0.05), (0.02, 0.07), (0.05, 0.06), (0.09, 0.09), (0.15, 0.1), (0.2, 0.07), (0.22, 0.03), (0.24, 0.0)]
+
+
+def _shell(m, F, y, z, size):
+    shell = [(size * math.cos(a), size * math.sin(a)) for a in np.linspace(math.pi / 2, 0, 8)]
+    lathe(m, [(max(0, x), yy) for x, yy in shell], F @ T(0, y, z) @ Matrix.Rotation(math.pi / 2, 4, "X") @ S(1, 0.35, 1), sides=20, arc=(0, math.pi), radius=lambda rr, a: rr * (1 - 0.15 * abs(math.sin(7 * a))))
+
+
+def bays():
+    """Round each painting on the side walls, a lacquered wall from the floor up: skirting, a dado with
+    its own panel, a sill under the painting, a raised panel in a gilt moulding round it, a cornice over
+    it with a small cartouche. The bay reads as a room's wall, not a stage's back. The panels stay
+    behind the canvas (the page hangs it 4.5 cm off the wall)."""
+    lac = M_("lacquer", "lm")
+    lacv = M_("lacquer", "vc")
+    gilt = M_("gilt", "vc")
+    woodv = M_("wood", "vc")
+    bead = list(reversed([(-0.02, 0.0), (0.0, 0.02), (0.03, 0.03), (0.05, 0.0)]))
+    for p in SPEC["paintings"]:
+        if p["wall"] == "back":
+            continue
+        x, z = p["at"]
+        n = V(1, 0, 0) if p["wall"] == "west" else V(-1, 0, 0)
+        F = frame_at(V(x, 0, z), WALL_EX[p["wall"]], UP)
+        rot = F.to_3x3()
+        w, h, cy = p["width"], p["height"], p["y"]
+        pw = w + 0.9
+        ly = cy - h / 2 - 0.14  # the sill's top
+        y1 = cy + h / 2 + 0.5
+        up_n = lambda q: Station(q, UP, n)  # noqa: E731
+        # The wall: one lacquered board from the floor to the cornice.
+        box(lac, F @ T(0, y1 / 2, 0.01), pw + 0.2, y1, 0.02, skip=("-z", "-y"))
+        # Skirting.
+        box(woodv, F @ T(0, 0.11, 0.035), pw + 0.2, 0.22, 0.03)
+        box(gilt, F @ T(0, 0.225, 0.05), pw + 0.2, 0.012, 0.012)
+        # Dado: a sunk panel framed by a bead, if there is room under the sill.
+        if ly - 0.2 - 0.4 > 0.25:
+            sweep(gilt, rect_stations(F @ T(0, 0, 0.02), -pw / 2 + 0.12, 0.4, pw / 2 - 0.12, ly - 0.2), bead, closed_path=True)
+        # The sill: a moulded shelf across the whole bay, brackets under it.
+        a, b = F @ V(-pw / 2 - 0.1, ly, 0.02), F @ V(pw / 2 + 0.1, ly, 0.02)
+        sweep(woodv, [up_n(a), up_n(b)], LEDGE, closed_profile=True, caps=True)
+        sweep(gilt, [Station(a + n * 0.15, UP, n), Station(b + n * 0.15, UP, n)], list(reversed([(-0.04, 0.0), (-0.02, 0.012), (0.0, 0.0)])))
+        for sx in (-1, 1):
+            q = F @ V(sx * (pw / 2 - 0.15), ly - 0.13, 0.08)
+            box(woodv, frame_at(q, rot @ V(1, 0, 0), UP), 0.1, 0.26, 0.12)
+            scroll(gilt, q + n * 0.065 + UP * 0.06, n, UP, 0.06, turns=1.2, r0=0.018, r1=0.008, tail=0.3)
+        # The raised panel the painting hangs on, stepped off the wall (a reveal), a gilt bolection round it.
+        y0p = ly + 0.04
+        box(lacv, F @ T(0, (y0p + y1 - 0.12) / 2, 0.03), pw - 0.2, y1 - 0.12 - y0p, 0.02, skip=("-z",))
+        sweep(gilt, rect_stations(F @ T(0, 0, 0.02), -pw / 2 + 0.1, y0p, pw / 2 - 0.1, y1 - 0.12), list(reversed([(0.0, 0.0), (0.0, 0.03), (0.02, 0.045), (0.05, 0.04), (0.08, 0.02), (0.09, 0.0)])), closed_path=True)
+        # Cornice, a cartouche on it.
+        a, b = F @ V(-pw / 2 - 0.16, y1, 0.02), F @ V(pw / 2 + 0.16, y1, 0.02)
+        sweep(woodv, [up_n(a), up_n(b)], CORNICE, closed_profile=True, caps=True)
+        sweep(gilt, [Station(a + UP * 0.12, UP, n), Station(b + UP * 0.12, UP, n)], list(reversed([(-0.015, 0.1), (0.0, 0.118), (0.015, 0.1)])))
+        c = F @ V(0, y1 + 0.42, 0.06)
+        oval = oval_path(c, rot @ V(1, 0, 0), UP, 0.17, 0.21, 32)
+        sweep(gilt, oval, list(reversed([(-0.02, 0.0), (0.0, 0.04), (0.04, 0.05), (0.07, 0.0)])), closed_path=True)
+        pts = [c + (rot @ V(0.17 * math.cos(t), 0.21 * math.sin(t), 0.01)) for t in np.linspace(0, 2 * math.pi, 32, endpoint=False)]
+        gilt.face([gilt.vert(q) for q in pts], [(0, 0)] * len(pts), n)  # a solid gilt medallion, not a ring
+        for sx in (-1, 1):
+            scroll(gilt, F @ V(sx * 0.3, y1 + 0.3, 0.08), rot @ V(sx, 0, 0), UP, 0.12, turns=1.3, r0=0.035, r1=0.014, tail=1.1)
+        _shell(gilt, F, y1 + 0.66, 0.08, 0.16)
+
+
+def night_watch_frame():
+    """The back of the stage: the Night Watch in an inner proscenium of its own, a lacquered aedicule
+    standing on the boards in front of the velvet, gilt bolection round the canvas, a cornice over it."""
+    p = next(q for q in SPEC["paintings"] if q["wall"] == "back")
+    lac = M_("lacquer", "lm")
+    gilt = M_("gilt", "vc")
+    woodv = M_("wood", "vc")
+    x, z = p["at"]
+    w, h, cy = p["width"], p["height"], p["y"]
+    F = frame_at(V(x, 0, z), WALL_EX["back"], UP)
+    n = V(0, 0, 1)
+    pw = w + 2.2
+    top = cy + h / 2 + 1.0
+    # The panel: from the boards to over the cornice, not quite to the borders (dark above).
+    box(lac, F @ T(0, top / 2, 0.012), pw, top, 0.024, skip=("-z", "-y"))
+    # Bolection round the canvas (just outside the page's frame).
+    g = 0.14
+    sweep(gilt, rect_stations(F @ T(0, 0, 0.024), -w / 2 - g, cy - h / 2 - g, w / 2 + g, cy + h / 2 + g), list(reversed(BOLECTION)), closed_path=True)
+    # A second, thin moulding round the panel's edge, and a plinth.
+    sweep(gilt, rect_stations(F @ T(0, 0, 0.024), -pw / 2 + 0.12, 0.45, pw / 2 - 0.12, top - 0.55), list(reversed([(-0.02, 0.0), (0.0, 0.02), (0.03, 0.03), (0.05, 0.0)])), closed_path=True)
+    # A pedestal step it stands on, projecting onto the boards, a gilt nosing.
+    box(woodv, F @ T(0, 0.17, 0.2), pw + 0.3, 0.34, 0.4)
+    box(gilt, F @ T(0, 0.33, 0.4), pw + 0.3, 0.03, 0.03)
+    box(woodv, F @ T(0, 0.04, 0.48), pw + 0.5, 0.08, 0.2)
+    # Pilasters either side, a cornice across, a broken pediment of two scrolls, a cartouche between.
+    rot = F.to_3x3()
+    for s in (-1, 1):
+        u = s * (pw / 2 - 0.35)
+        box(woodv, F @ T(u, top / 2, 0.06), 0.42, top - 0.2, 0.12)
+        sweep(gilt, rect_stations(F @ T(u, 0, 0.12), -0.12, 0.6, 0.12, top - 0.7), list(reversed([(-0.015, 0.0), (0.0, 0.015), (0.015, 0.0)])), closed_path=True)
+        box(gilt, F @ T(u, top - 0.42, 0.13), 0.5, 0.12, 0.06)
+        scroll(gilt, F @ V(u - s * 0.05, top + 0.42, 0.14), rot @ V(-s, 0, 0), UP, 0.3, turns=1.5, r0=0.07, r1=0.025, tail=1.2)
+    a, b = F @ V(-pw / 2 - 0.15, top - 0.25, 0), F @ V(pw / 2 + 0.15, top - 0.25, 0)
+    sweep(woodv, [Station(a, UP, n), Station(b, UP, n)], [(q[0] * 1.4, q[1] * 1.4) for q in CORNICE], closed_profile=True, caps=True)
+    sweep(gilt, [Station(a + UP * 0.17, UP, n), Station(b + UP * 0.17, UP, n)], list(reversed([(-0.02, 0.15), (0.0, 0.17), (0.02, 0.15)])))
+    _shell(gilt, F, top + 0.15, 0.2, 0.55)
+    oval = oval_path(F @ V(0, top + 0.15, 0.22), rot @ V(1, 0, 0), UP, 0.36, 0.28, 40)
+    sweep(gilt, oval, list(reversed([(-0.02, 0.0), (0.0, 0.05), (0.06, 0.06), (0.1, 0.0)])), closed_path=True)
+
+
 # ...... chandeliers ...................................................................................................
 
-CHANDELIERS = [(CX, 7.0, CZ + 2.0), (CX, 7.0, CZ - 3.0), (CX, 7.0, CZ - 8.0)]
+# Four, off the axis: the view from the top of the corridor down the aisle to the stage stays clear.
+CHANDELIERS = [(CX + sx * 4.2, 7.6, CZ + dz) for dz in (3.5, -3.5) for sx in (-1, 1)]
 
 
 def chandelier(c):
@@ -1272,7 +1477,7 @@ def chandelier(c):
             top = pts[-1]
             place(gilt, pan, T(top.x, top.y, top.z))
             place(wax, cand, T(top.x, top.y + 0.07, top.z))
-            FLAMES["house"].append([round(v, 4) for v in (top + V(0, 0.07 + 0.185 + 0.035, 0))])
+            FLAMES["house"].append([round(v, 4) for v in (top + V(0, 0.07 + 0.185 + 0.035, 0))] + [FLAME_W["chandelier"]])
     # Drops hanging under the bowl.
     for k in range(10):
         a = 2 * math.pi * (k + 0.5) / 10

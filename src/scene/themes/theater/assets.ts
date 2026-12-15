@@ -14,7 +14,8 @@ export type Layer = 'house' | 'stage' | 'fill';
 export interface TheaterMeta {
   layers: Layer[];
   range: Record<Layer, number>;
-  flames: { house: [number, number, number][]; stage: [number, number, number][] };
+  /** x, y, z (room-local) and the flame's weight in its layer's bake (a chandelier's candles weigh most). */
+  flames: { house: number[][]; stage: number[][] };
   chandeliers: [number, number, number][];
 }
 

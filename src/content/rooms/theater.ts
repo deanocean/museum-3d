@@ -90,7 +90,9 @@ const rect = (x0: number, z0: number, x1: number, z1: number): Vec2[] => [
 
 /** Half of the horseshoe of tiers (west when sign = −1), leaving the aisle open: arc band plus the straight arm. */
 function tierBand(sign: 1 | -1): Vec2[] {
-  const { rOrchestra: r0, rTop: r1, cz } = HOUSE;
+  // From just inside the orchestra's edge: the balustrade round the orchestra stands there.
+  const { rTop: r1, cz } = HOUSE;
+  const r0 = HOUSE.rOrchestra - 0.3;
   const a0 = (Math.asin(AISLE.halfWidth / r0) * 180) / Math.PI;
   const a1 = (Math.asin(AISLE.halfWidth / r1) * 180) / Math.PI;
   // Angles measured from the house's axis toward this side.
@@ -122,7 +124,15 @@ const BLOCKED: BlockedArea[] = [
   ...FLATS.z.flatMap((z) => [
     { kind: 'wall' as const, outline: rect(SX0, z + 0.08, HOUSE.cx - FLATS.inner, z - 0.08) },
     { kind: 'wall' as const, outline: rect(HOUSE.cx + FLATS.inner, z + 0.08, SX1, z - 0.08) },
+    // The pole of wing lights behind each flat's onstage edge.
+    { kind: 'furniture' as const, outline: rect(HOUSE.cx - FLATS.inner - 0.65, z - 0.05, HOUSE.cx - FLATS.inner - 0.25, z - 0.5) },
+    { kind: 'furniture' as const, outline: rect(HOUSE.cx + FLATS.inner + 0.25, z - 0.05, HOUSE.cx + FLATS.inner + 0.65, z - 0.5) },
   ]),
+  // The two leaves of the door at the top of the corridor: the east one shut, the west one ajar into
+  // the house (55°, about a metre to slip through). Footprints from scripts/blender/theater.py
+  // (THEATER_DOORS=1 prints them).
+  { kind: 'wall', outline: [[0.923, -5.647], [-0.234, -5.987], [-0.256, -5.91], [0.9, -5.571]] },
+  { kind: 'wall', outline: [[-1.427, -6.319], [-0.485, -7.072], [-0.435, -7.01], [-1.377, -6.257]] },
 ];
 
 /** First match wins: the slopes, then the flats; the stage is the default floor (0). */
@@ -171,5 +181,5 @@ export const theater: RoomDef = {
   ],
   blocked: BLOCKED,
   levels: LEVELS,
-  frame: 'blackLacquer',
+  frame: 'gilded',
 };

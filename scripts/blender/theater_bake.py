@@ -22,7 +22,8 @@ ALBEDO = {
     "boards": (0.09, 0.075, 0.065),
     "gilt": (0.62, 0.45, 0.2),
     "velvet": (0.02, 0.018, 0.018),
-    "canvas": (0.42, 0.37, 0.3),
+    "canvas": (0.26, 0.22, 0.17),
+    "drape": (0.16, 0.03, 0.025),
     "scenery": (0.36, 0.3, 0.22),
     "wax": (0.85, 0.8, 0.68),
     "iron": (0.05, 0.05, 0.05),
@@ -76,7 +77,7 @@ def add_lights(flames):
         bpy.context.scene.collection.children.link(coll)
         for i, p in enumerate(pts):
             ld = bpy.data.lights.new(f"{layer}{i}", "POINT")
-            ld.energy = CANDLE_W[layer]
+            ld.energy = CANDLE_W[layer] * (p[3] if len(p) > 3 else 1.0)
             ld.shadow_soft_size = 0.012
             ld.color = (1, 1, 1)
             o = bpy.data.objects.new(f"{layer}{i}", ld)

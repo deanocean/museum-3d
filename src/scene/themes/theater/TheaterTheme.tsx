@@ -26,9 +26,9 @@ export const THEATER_VEIL: VeilLook = { base: '#0b0806', mist: '#1c140d', stars:
  * by the footlights) at full strength: the layers are art-directed, not physically matched.
  */
 export const BAKE: Record<Layer, { color: string; k: number }> = {
-  house: { color: '#ffb066', k: 1.2 },
-  stage: { color: '#ffbf78', k: 1.0 },
-  fill: { color: '#7d6c5c', k: 0.05 },
+  house: { color: '#ffd0a0', k: 1.7 },
+  stage: { color: '#ffd4a6', k: 1.25 },
+  fill: { color: '#6c6a72', k: 0.1 },
 };
 
 /** Shared by every baked material: each layer's colour x strength x pi (see bakedMaterial). */
@@ -36,7 +36,16 @@ const UNIFORMS = {
   uBakeHouse: { value: new THREE.Vector3() },
   uBakeStage: { value: new THREE.Vector3() },
   uBakeFill: { value: new THREE.Vector3() },
+  uGlint: { value: [] as THREE.Vector4[] },
 };
+
+/**
+ * Glints on the gilt: the bake has no highlights, so the candles' own sparkle on carved gold is
+ * added live from a few points (each chandelier, each sconce, the two runs of footlights, each pole
+ * of wing lights), weighted by their layer's strength.
+ */
+const GLINTS: { at: THREE.Vector3; w: number; layer: Layer }[] = [];
+const MAX_GLINTS = 32;
 
 function setBake() {
   const c = new THREE.Color();
@@ -49,6 +58,31 @@ function setBake() {
     const s = BAKE[layer].k * Math.PI;
     u.value.set(c.r * s, c.g * s, c.b * s);
   }
+  UNIFORMS.uGlint.value = Array.from({ length: MAX_GLINTS }, (_, i) => {
+    const g = GLINTS[i];
+    return g ? new THREE.Vector4(g.at.x, g.at.y, g.at.z, g.w * BAKE[g.layer].k) : new THREE.Vector4(0, -1000, 0, 0);
+  });
+}
+
+/** Where the glints come from, in world space (the room's frame applied). */
+function setGlints(meta: TheaterAssets['meta'], toWorld: THREE.Matrix4) {
+  GLINTS.length = 0;
+  const v = (p: number[]) => new THREE.Vector3(p[0], p[1], p[2]).applyMatrix4(toWorld);
+  for (const c of meta.chandeliers) GLINTS.push({ at: v([c[0], c[1] + 0.15, c[2]]), w: 110, layer: 'house' });
+  const near = (p: number[]) => meta.chandeliers.some((c) => Math.hypot(p[0] - c[0], p[2] - c[2]) < 1.2);
+  for (const f of meta.flames.house) if (!near(f)) GLINTS.push({ at: v(f), w: 5, layer: 'house' });
+  // Stage: group the flames into runs a metre or so long (footlights either side, each pole of wing lights).
+  const groups: number[][][] = [];
+  for (const f of meta.flames.stage) {
+    const g = groups.find((gr) => Math.hypot(gr[0][0] - f[0], gr[0][2] - f[2]) < (f[1] < 0.5 ? 3 : 0.5));
+    if (g) g.push(f);
+    else groups.push([f]);
+  }
+  for (const g of groups) {
+    const c = g.reduce((a, f) => [a[0] + f[0] / g.length, a[1] + f[1] / g.length, a[2] + f[2] / g.length], [0, 0, 0]);
+    GLINTS.push({ at: v(c), w: 6 * g.length, layer: 'stage' });
+  }
+  GLINTS.splice(MAX_GLINTS);
 }
 
 if (typeof window !== 'undefined' && new URLSearchParams(location.search).has('debug'))
@@ -56,17 +90,39 @@ if (typeof window !== 'undefined' && new URLSearchParams(location.search).has('d
 
 const BAKE_MIX = 'mat3( uBakeHouse, uBakeStage, uBakeFill )';
 
+/** A tight highlight from each glint point, tinted by the gold, falling off with distance. */
+const GLINT_GLSL = `
+#ifdef GLINTS
+  {
+    vec3 gv = normalize( vViewPosition );
+    vec3 glint = vec3( 0.0 );
+    for ( int i = 0; i < GLINTS; i ++ ) {
+      vec4 g = uGlint[ i ];
+      vec3 ld = ( viewMatrix * vec4( g.xyz, 1.0 ) ).xyz + vViewPosition;
+      float d2 = dot( ld, ld );
+      vec3 l = ld * inversesqrt( d2 );
+      float nl = max( dot( normal, l ), 0.0 );
+      float sp = pow( max( dot( normal, normalize( l + gv ) ), 0.0 ), 48.0 );
+      glint += vec3( g.w * sp * nl / ( 1.0 + d2 ) );
+    }
+    reflectedLight.directSpecular += glint * diffuseColor.rgb * vec3( 1.0, 0.86, 0.66 );
+  }
+#endif
+`;
+
 /**
  * A standard material lit by the bake: lm reads the atlas (one layer per channel) in place of
  * three's lightmap; vc reads the same from its vertex colours (sRGB-encoded, decoded here).
  * Live lights (the painting lights) add on top as usual.
  */
-function bakedMaterial(kind: 'lm' | 'vc', params: THREE.MeshStandardMaterialParameters, lightMap: THREE.Texture, envScale = 0): THREE.MeshStandardMaterial {
+function bakedMaterial(kind: 'lm' | 'vc', params: THREE.MeshStandardMaterialParameters, lightMap: THREE.Texture, envScale = 0, sheen = 0): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ ...params, ...(kind === 'lm' ? { lightMap, lightMapIntensity: 1 } : {}) });
+  if (sheen) m.defines = { ...m.defines, BAKE_SHEEN: sheen.toFixed(3) };
   m.userData.envScale = envScale;
+  if (sheen) m.defines = { ...m.defines, GLINTS: MAX_GLINTS };
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, UNIFORMS);
-    const decl = 'uniform vec3 uBakeHouse;\nuniform vec3 uBakeStage;\nuniform vec3 uBakeFill;\n';
+    const decl = `uniform vec3 uBakeHouse;\nuniform vec3 uBakeStage;\nuniform vec3 uBakeFill;\nuniform vec4 uGlint[ ${MAX_GLINTS} ];\n`;
     if (kind === 'lm') {
       shader.fragmentShader = decl + shader.fragmentShader.replace(
         '#include <lights_fragment_maps>',
@@ -77,13 +133,14 @@ function bakedMaterial(kind: 'lm' | 'vc', params: THREE.MeshStandardMaterialPara
         '#include <begin_vertex>',
         '#include <begin_vertex>\n  vBakeLight = mix( bakeLight.rgb / 12.92, pow( ( bakeLight.rgb + 0.055 ) / 1.055, vec3( 2.4 ) ), step( 0.04045, bakeLight.rgb ) );',
       );
+      // Gilt: the baked light also comes back as a soft, gold-tinted sheen (reflected candlelight).
       shader.fragmentShader = decl + 'varying vec3 vBakeLight;\n' + shader.fragmentShader.replace(
         '#include <lights_fragment_maps>',
-        `#include <lights_fragment_maps>\n  irradiance += ${BAKE_MIX} * vBakeLight;`,
+        `#include <lights_fragment_maps>\n  irradiance += ${BAKE_MIX} * vBakeLight;\n#ifdef BAKE_SHEEN\n  radiance += ${BAKE_MIX} * vBakeLight * BAKE_SHEEN;\n#endif\n${GLINT_GLSL}`,
       );
     }
   };
-  m.customProgramCacheKey = () => `theater-${kind}`;
+  m.customProgramCacheKey = () => `theater-${kind}-${sheen}`;
   return m;
 }
 
@@ -108,22 +165,23 @@ function materials(lightMap: THREE.Texture, scenery: THREE.Texture) {
     bakedMaterial(
       kind,
       kind === 'lm'
-        ? { map: tiling('dark_wood', 'diff', 0.7), normalMap: tiling('dark_wood', 'nor_gl', 0.7), normalScale: new THREE.Vector2(0.5, 0.5), color: '#9a7a62', roughness: 0.5 }
-        : { color: '#4a2e1c', roughness: 0.5 },
+        ? { map: tiling('european_walnut_veneer_04', 'diff', 0.7), normalMap: tiling('european_walnut_veneer_04', 'nor_gl', 0.7), normalScale: new THREE.Vector2(0.4, 0.4), color: '#6b635c', roughness: 0.48 }
+        : { color: '#46321f', roughness: 0.48 },
       lightMap,
       0.15,
     );
   const lacquer = (kind: 'lm' | 'vc') =>
-    bakedMaterial(kind, kind === 'lm' ? { map: tiling('dark_wood', 'diff', 0.5), color: '#2c2420', roughness: 0.32 } : { color: '#120d0b', roughness: 0.32 }, lightMap, 0.25);
+    bakedMaterial(kind, kind === 'lm' ? { map: tiling('european_walnut_veneer_04', 'diff', 0.5), color: '#2a2522', roughness: 0.3 } : { color: '#120d0b', roughness: 0.32 }, lightMap, 0.25);
   const out: Record<string, THREE.MeshStandardMaterial> = {
     'lm:wood': wood('lm'),
     'vc:wood': wood('vc'),
     'lm:lacquer': lacquer('lm'),
     'vc:lacquer': lacquer('vc'),
-    'lm:boards': bakedMaterial('lm', { map: tiling('weathered_planks', 'diff', 0.45), normalMap: tiling('weathered_planks', 'nor_gl', 0.45), color: '#6e655e', roughness: 0.7 }, lightMap, 0.1),
-    'vc:gilt': bakedMaterial('vc', { color: '#c79a4e', metalness: 0.55, roughness: 0.34 }, lightMap, 1.0),
+    'lm:boards': bakedMaterial('lm', { map: tiling('weathered_planks', 'diff', 0.45), normalMap: tiling('weathered_planks', 'nor_gl', 0.45), color: '#7a716a', roughness: 0.68 }, lightMap, 0.1),
+    'vc:gilt': bakedMaterial('vc', { color: '#8a6a3c', metalness: 0.9, roughness: 0.38 }, lightMap, 1.0, 0.35),
     'lm:velvet': bakedMaterial('lm', { color: '#0b0908', roughness: 1 }, lightMap, 0),
-    'lm:canvas': bakedMaterial('lm', { color: '#8c7f6c', roughness: 0.95 }, lightMap, 0),
+    'vc:drape': bakedMaterial('vc', { color: '#4a1410', roughness: 0.85 }, lightMap, 0),
+    'lm:canvas': bakedMaterial('lm', { color: '#3a3129', roughness: 0.95 }, lightMap, 0),
     'lm:scenery': bakedMaterial('lm', { map: scenery, roughness: 0.9 }, lightMap, 0),
     'vc:wax': bakedMaterial('vc', { color: '#efe3c8', roughness: 0.6, emissive: '#ffcf8a', emissiveIntensity: 0.06 }, lightMap, 0),
     'vc:iron': bakedMaterial('vc', { color: '#151312', metalness: 0.5, roughness: 0.6 }, lightMap, 0.3),
@@ -134,9 +192,17 @@ function materials(lightMap: THREE.Texture, scenery: THREE.Texture) {
 /** The Blender theatre: every mesh with its material, the baked light applied. */
 function Built({ assets }: { assets: TheaterAssets }) {
   const { scene, lightMap, scenery, meta } = assets;
-  const group = useMemo(() => {
+  const mats = useMemo(() => materials(lightMap, scenery), [lightMap, scenery]);
+  const placed = useRef(false);
+  // Once the theatre stands in the world, the glints' points follow it there.
+  useFrame(() => {
+    if (placed.current || !group.parent) return;
+    group.updateWorldMatrix(true, false);
+    setGlints(meta, group.matrixWorld);
     setBake();
-    const mats = materials(lightMap, scenery);
+    placed.current = true;
+  });
+  const group = useMemo(() => {
     const g = new THREE.Group();
     scene.updateMatrixWorld(true);
     scene.traverse((o) => {
@@ -159,7 +225,7 @@ function Built({ assets }: { assets: TheaterAssets }) {
       g.add(m);
     });
     return g;
-  }, [scene, lightMap, scenery, meta]);
+  }, [scene, lightMap, scenery, meta, mats]);
   useEffect(() => {
     (window as unknown as { __theaterReady?: boolean }).__theaterReady = true;
   }, [group]);
@@ -245,7 +311,7 @@ export function TheaterTheme({ room }: ThemeProps) {
       alive.current = false;
     };
   }, []);
-  const flames = useMemo(() => (assets ? [...assets.meta.flames.house, ...assets.meta.flames.stage] : []), [assets]);
+  const flames = useMemo(() => (assets ? [...assets.meta.flames.house, ...assets.meta.flames.stage].map((f) => [f[0], f[1], f[2]] as [number, number, number]) : []), [assets]);
   return (
     <group position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
       {assets && <Built assets={assets} />}
