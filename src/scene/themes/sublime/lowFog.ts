@@ -12,8 +12,11 @@ export function updateLowFog() {
 /**
  * Makes a standard material melt into the cloud sea where it goes down into
  * it, so ridges and pinnacles never meet the cloud in a hard shoreline.
+ * The rock is all cloud by `bottom` (just above the highest mist layer), so
+ * the mist sheets never cut visible bands where they pass through it; the
+ * fade starts at the lowest point of the walk.
  */
-export function meltIntoCloud(material: THREE.MeshStandardMaterial, top = 4.5, bottom = 0.3, haze?: { near: number; far: number; amount: number }) {
+export function meltIntoCloud(material: THREE.MeshStandardMaterial, top = 7, bottom = 3.9, haze?: { near: number; far: number; amount: number }) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uLowFog = LOW_FOG;
     shader.vertexShader = shader.vertexShader

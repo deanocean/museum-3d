@@ -107,7 +107,7 @@ export function Peaks() {
     g.computeVertexNormals();
     return g;
   }, []);
-  const material = useMemo(() => meltIntoCloud(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), 5, 0.3, { near: 16, far: 55, amount: 0.72 }), []);
+  const material = useMemo(() => meltIntoCloud(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), 7, 3.9, { near: 16, far: 55, amount: 0.72 }), []);
   useEffect(() => () => (material.dispose(), geometry.dispose()), [material, geometry]);
   return <mesh geometry={geometry} material={material} userData={{ bake: 'skip' }} />;
 }
