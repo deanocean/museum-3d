@@ -1,8 +1,10 @@
 import sprites from '../content/generated/sound-sprites.json';
+import { fresh } from '../lib/fresh';
 
 /**
  * Sound: mostly synthesised with Web Audio; footsteps in water use short cuts
- * of a CC0 field recording (src/content/sounds.json, scripts/cut-wading.py). Each room theme has an ambience bed; rooms cross-
+ * of a CC0 field recording (src/content/sounds.json, scripts/cut-wading.py), and the
+ * summit's wind is another (scripts/cut-wind.sh). Each room theme has an ambience bed; rooms cross-
  * fade as the visitor walks, and footsteps change with the floor.
  *
  * Later, recorded tracks (public-domain music, CC0 field recordings) can be
@@ -266,58 +268,59 @@ class Ambience {
   }
 
   /**
-   * High open air on a summit: a broad wind that rises and falls in gusts,
-   * a thin whistle over the rock; in the storm it turns to a gale (setGale)
-   * and thunder rolls in after the lightning (thunder).
+   * The summit: wind over bare rock, from a CC0 field recording (felix.blume,
+   * strong wind in the Atacama; src/content/sounds.json, scripts/cut-wind.sh),
+   * looped. Calm, it is heard dulled and low; in the storm a second, unfiltered
+   * copy of the same wind, a little slower, opens up into a gale (setGale), and
+   * thunder rolls in after the lightning (thunder). Until the recording has
+   * loaded the bed is silent.
    */
   private sublimeBed(): Bed {
     const ctx = this.ctx!;
     const gain = this.bedGain();
-    const low = this.loopNoise();
+    const calm = ctx.createGain();
+    calm.gain.value = 0.55;
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.value = 420;
-    const lowLevel = ctx.createGain();
-    lowLevel.gain.value = 0.11;
-    const gust = ctx.createOscillator();
-    gust.frequency.value = 0.07;
-    const gustDepth = ctx.createGain();
-    gustDepth.gain.value = 0.06;
-    gust.connect(gustDepth).connect(lowLevel.gain);
-    gust.start();
-    low.connect(lp).connect(lowLevel).connect(gain);
-
-    const high = this.loopNoise();
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 900;
-    bp.Q.value = 3;
-    const sweep = ctx.createOscillator();
-    sweep.frequency.value = 0.045;
-    const sweepDepth = ctx.createGain();
-    sweepDepth.gain.value = 350;
-    sweep.connect(sweepDepth).connect(bp.frequency);
-    sweep.start();
-    const highLevel = ctx.createGain();
-    highLevel.gain.value = 0.018;
-    high.connect(bp).connect(highLevel).connect(gain);
-
-    // The gale: a rougher, louder layer only the storm opens.
-    const galeSrc = this.loopNoise();
-    const galeFilter = ctx.createBiquadFilter();
-    galeFilter.type = 'lowpass';
-    galeFilter.frequency.value = 1100;
+    lp.frequency.value = 1300;
+    lp.connect(calm).connect(gain);
     const gale = ctx.createGain();
     gale.gain.value = 0;
-    galeSrc.connect(galeFilter).connect(gale).connect(gain);
+    gale.connect(gain);
     this.gale = gale;
-    return { gain, stop: () => (low.stop(), high.stop(), galeSrc.stop(), gust.stop(), sweep.stop()) };
+    const sources: AudioBufferSourceNode[] = [];
+    let stopped = false;
+    fetch(fresh('sounds/wind.mp3'))
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('wind'))))
+      .then((b) => ctx.decodeAudioData(b))
+      .then((buffer) => {
+        if (stopped) return;
+        const play = (to: AudioNode, rate: number) => {
+          const src = ctx.createBufferSource();
+          src.buffer = buffer;
+          src.loop = true;
+          src.playbackRate.value = rate;
+          src.connect(to);
+          src.start(0, Math.random() * buffer.duration);
+          sources.push(src);
+        };
+        play(lp, 1);
+        play(gale, 0.9);
+      })
+      .catch(() => {});
+    return {
+      gain,
+      stop: () => {
+        stopped = true;
+        sources.forEach((src) => src.stop());
+      },
+    };
   }
 
   /** How stormy the summit is, 0 … 1. */
   setGale(k: number) {
     if (!this.ctx || !this.gale) return;
-    this.gale.gain.setTargetAtTime(0.16 * k, this.ctx.currentTime, 0.8);
+    this.gale.gain.setTargetAtTime(1.1 * k * k, this.ctx.currentTime, 0.8);
   }
 
   /** A roll of thunder `delay` seconds from now, `strength` 0 … 1. */

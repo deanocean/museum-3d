@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { ambience } from '../../../audio/ambience';
 import type { Vec2 } from '../../../content/types';
@@ -7,13 +7,15 @@ import { pointOnWall, toLocal } from '../../../lib/geometry';
 import { useMuseum } from '../../../state/store';
 import { LightDoor } from '../NightTheme';
 import type { ThemeProps } from '../types';
-import { CloudSea, Mist } from './CloudSea';
+import { CloudSea, CloudVeil } from './CloudSea';
 import { Crag } from './Crag';
 import { Peaks } from './Peaks';
 import { Pinnacles } from './Pinnacles';
 import { updateLowFog } from './lowFog';
 import { Sky } from './Sky';
-import { settleWeather, stepWeather, SUMMIT_VEIL, WEATHER } from './weather';
+import { Storm } from './Storm';
+import { Trees } from './Trees';
+import { settleWeather, stepWeather, strike, SUMMIT_VEIL, WEATHER } from './weather';
 
 /**
  * Gallery VII, the sublime: a ridge of rock above a sea of cloud, open to the
@@ -30,6 +32,17 @@ export function SublimeTheme({ room }: ThemeProps) {
   const settled = useRef(false);
   const last = useRef<Vec2>([0, 0]);
   const bolt = useRef({ next: 3, t: -1, strength: 1 });
+  // Review screenshots (?debug): hold a strike in the sky, `hold` its brightness (0 lets go).
+  const held = useRef(0);
+  useEffect(() => {
+    if (!new URLSearchParams(location.search).has('debug')) return;
+    (window as unknown as { __sublime: unknown }).__sublime = {
+      strike(az: number, dist: number, hold: number) {
+        strike(az, dist);
+        held.current = hold;
+      },
+    };
+  }, []);
   useFrame(({ camera }, delta) => {
     const s = useMuseum.getState();
     const inside = s.insideRoom && s.currentRoomId === def.id;
@@ -46,10 +59,12 @@ export function SublimeTheme({ room }: ThemeProps) {
     // Lightning: a double flicker in the cloud now and then while the storm holds; thunder after.
     const b = bolt.current;
     b.next -= delta;
-    if (b.t < 0 && b.next <= 0) {
+    if (b.t < 0 && b.next <= 0 && held.current <= 0) {
       if (inside && WEATHER.storm > 0.3) {
         b.t = 0;
         b.strength = WEATHER.storm * (0.6 + Math.random() * 0.4);
+        // Most strikes fall out over the storm side (east), some behind.
+        strike(40 + Math.random() * 110 + (Math.random() < 0.25 ? 150 : 0), 32 + Math.random() * 22);
         ambience.thunder(0.6 + Math.random() * 2.2, b.strength);
       }
       b.next = 5 + Math.random() * 9;
@@ -60,6 +75,7 @@ export function SublimeTheme({ room }: ThemeProps) {
       WEATHER.flash = b.strength * Math.max(f(b.t, 0.05), 0.6 * f(b.t, 0.2), 0.8 * f(b.t, 0.32));
       if (b.t > 0.5) (b.t = -1), (WEATHER.flash = 0);
     }
+    if (held.current > 0) WEATHER.flash = held.current;
     if (inside) ambience.setGale(WEATHER.storm);
     updateLowFog();
 
@@ -79,11 +95,12 @@ export function SublimeTheme({ room }: ThemeProps) {
     <group position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
       <Sky />
       <CloudSea />
-      <Mist />
-      <Mist height={3.4} strength={0.22} />
+      <CloudVeil />
       <Peaks />
-      <Pinnacles outline={def.polygon} />
-      <Crag outline={def.polygon} keepClear={keepClear} />
+      <Pinnacles />
+      <Crag outline={def.polygon} />
+      <Trees outline={def.polygon} keepClear={keepClear} />
+      <Storm />
       <primitive object={target} position={[0, 0, -18]} />
       <directionalLight ref={sun} target={target} />
       <hemisphereLight ref={sky} />

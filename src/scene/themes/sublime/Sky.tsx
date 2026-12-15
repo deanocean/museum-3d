@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { NOISE_GLSL } from './noise.glsl';
-import { WEATHER } from './weather';
+import { BOLT, WEATHER } from './weather';
 
 /** Inside the camera's far plane (80 m) from wherever the visitor stands: the dome travels with them. */
 export const SKY_RADIUS = 72;
@@ -27,6 +27,7 @@ uniform float uCover;
 uniform float uTime;
 uniform float uFlash;
 uniform float uStorm;
+uniform vec3 uBoltDir;
 varying vec3 vDir;
 ${NOISE_GLSL}
 void main() {
@@ -53,8 +54,9 @@ void main() {
   float disc = smoothstep(0.9994, 0.99965, sd) * (1.0 - c);
   col = mix(col, cloud, c * smoothstep(-0.02, 0.1, d.y));
   col += uSunColor * disc * 6.0;
-  // Lightning lights the cloud from inside.
-  col += uFlash * vec3(0.8, 0.84, 1.0) * (0.25 + 1.1 * c * fbm(p * 1.7 + 9.0));
+  // Lightning lights the cloud from inside, brightest round the strike.
+  float nearBolt = exp(-(1.0 - dot(d, uBoltDir)) * 9.0);
+  col += uFlash * vec3(0.8, 0.84, 1.0) * (0.08 + 0.9 * nearBolt) * (0.3 + 1.1 * c * fbm(p * 1.7 + 9.0));
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }
@@ -79,6 +81,7 @@ export function Sky() {
           uTime: { value: 0 },
           uFlash: { value: 0 },
           uStorm: { value: 0 },
+          uBoltDir: { value: BOLT.dir },
         },
         side: THREE.BackSide,
         depthWrite: false,

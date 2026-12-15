@@ -66,8 +66,8 @@ export const PRESETS = {
     cover: 0.97,
     cloudLit: '#57554c',
     cloudShade: '#121312',
-    seaLit: '#4d4f4b',
-    seaShade: '#0e1012',
+    seaLit: '#62645e',
+    seaShade: '#0a0c0e',
     churn: 1,
     fog: '#33342f',
     fogDensity: 0.034,
@@ -209,3 +209,20 @@ export function settleWeather(at: Vec2) {
 
 /** The threshold is cloud: one walks in through pale, warm, starless mist (and fades out into it). */
 export const SUMMIT_VEIL: VeilLook = { base: '#cbbba8', mist: '#3a3226', stars: false };
+
+/**
+ * A strike of lightning, written by the theme when one falls: `seed` changes
+ * with every strike, `az` is its direction from the visitor (local, 0 = −z,
+ * toward +x), `dist` how far off it falls, metres.
+ */
+export const BOLT = { seed: 0, az: 0, dist: 40, dir: new THREE.Vector3(0, 0.3, -1).normalize() };
+
+/** Starts a new strike toward azimuth `az` (degrees), `dist` metres off. */
+export function strike(az: number, dist: number) {
+  BOLT.seed = Math.floor(Math.random() * 1e9);
+  BOLT.az = az;
+  BOLT.dist = dist;
+  const a = THREE.MathUtils.degToRad(az);
+  BOLT.dir.set(Math.sin(a), 0.45, -Math.cos(a)).normalize();
+}
+

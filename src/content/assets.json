@@ -240,6 +240,21 @@
       "id": "carved_wooden_plate",
       "res": "1k",
       "use": "hall: plate on the window table"
+    },
+    {
+      "id": "rock_face_01",
+      "res": "1k",
+      "use": "sublime: sandstone towers and crags, scanned rock"
+    },
+    {
+      "id": "rock_face_02",
+      "res": "1k",
+      "use": "sublime: sandstone towers and crags, scanned rock"
+    },
+    {
+      "id": "namaqualand_cliff_02",
+      "res": "1k",
+      "use": "sublime: tower shafts, scanned cliff"
     }
   ]
 }

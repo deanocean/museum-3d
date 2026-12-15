@@ -1,4 +1,4 @@
-import type { Vec2 } from '../content/types';
+import type { GroundLevel, Vec2 } from '../content/types';
 
 /**
  * Floor-plan geometry helpers. All shapes are 2D on the x/z plane; north is -z.
@@ -155,4 +155,18 @@ export function toLocal(p: Vec2, placement: Placement): Vec2 {
 export interface Segment {
   a: Vec2;
   b: Vec2;
+}
+
+/** Height of the ground at a local plan point: the first of `levels` that holds it (flat, or a ramp), else the floor, 0. */
+export function levelHeight(local: Vec2, levels: readonly GroundLevel[]): number {
+  for (const l of levels) {
+    if (!pointInPolygon(local, l.outline)) continue;
+    if (!l.ramp) return l.y;
+    const { from, to, y1 } = l.ramp;
+    const dx = to[0] - from[0];
+    const dz = to[1] - from[1];
+    const t = Math.min(1, Math.max(0, ((local[0] - from[0]) * dx + (local[1] - from[1]) * dz) / (dx * dx + dz * dz)));
+    return l.y + (y1 - l.y) * t;
+  }
+  return 0;
 }

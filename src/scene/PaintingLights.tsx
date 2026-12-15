@@ -38,7 +38,7 @@ export function spotFor(p: PlacedPainting): PaintingSpot {
   const s = theme.spot;
   const normal = new THREE.Vector3(p.normal[0], 0, p.normal[1]);
   const target = new THREE.Vector3(...p.position).addScaledVector(normal, 0.05);
-  const position = new THREE.Vector3(p.position[0], room.def.wallHeight - s.belowCeiling, p.position[2]).addScaledVector(normal, s.distance);
+  const position = new THREE.Vector3(p.position[0], s.aboveCenter !== undefined ? p.position[1] + s.aboveCenter : room.def.wallHeight - s.belowCeiling, p.position[2]).addScaledVector(normal, s.distance);
   // The pool of light is about 1.45× the framed work.
   const reach = (Math.max(p.widthM, p.heightM) / 2 + 0.12) * 1.45;
   const angle = Math.atan(reach / position.distanceTo(target));

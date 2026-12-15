@@ -23,20 +23,26 @@ export function Passage({ passage }: { passage: PassageData }) {
 function PlainPassage({ passage }: { passage: PassageData }) {
   const { a, b, width, height, length, rotationY, leadsTo } = passage;
   const look = THEMES[leadsTo.def.theme].passage;
+  const veil = THEMES[leadsTo.def.theme].veil;
   const mats = useMemo(() => {
     const t = plaster(look.wall, 5, 0.08);
+    // Into a pale veil (cloud) the passage glows faintly with the veil's own light, so walls and veil
+    // meet without the slices showing as bands of shade.
+    const glow = THEMES[leadsTo.def.theme].isolated && veil && !veil.stars ? new THREE.Color(veil.base) : null;
     return {
       wall: new THREE.MeshStandardMaterial({
         map: t.map,
         roughnessMap: t.roughness,
         roughness: 1,
+        emissive: glow ? glow.clone().multiplyScalar(0.55) : undefined,
       }),
       floor: new THREE.MeshStandardMaterial({
         color: look.floor,
         roughness: 0.45,
+        emissive: glow ? glow.clone().multiplyScalar(0.25) : undefined,
       }),
     };
-  }, [look]);
+  }, [look, veil, leadsTo]);
   const side = useMemo(() => metricPlane(length, height, 2.5), [length, height]);
   const cap = useMemo(() => metricPlane(width, length, 2.5), [width, length]);
   const intro = useMemo(() => introTexture(leadsTo.def.name.zh, leadsTo.def.subtitle.zh, leadsTo.def.intro), [leadsTo]);

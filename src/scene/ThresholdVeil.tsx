@@ -100,19 +100,29 @@ export function veilUniforms(look: VeilLook = NIGHT_VEIL) {
 
 /** Slices of darkness over the last `depth` metres of a passage (see Passage), the farthest fully opaque. */
 const SLICES = 10;
+/**
+ * A pale veil (cloud, mist) shows each slice's edge as a band where it cuts
+ * the walls, so it is cut finer; the dark star veil hides them at ten.
+ */
+function slicesFor(look?: VeilLook) {
+  return look && !look.stars ? 28 : SLICES;
+}
 
 export function ThresholdVeil({ width, height, depth = 2.2, look }: { width: number; height: number; depth?: number; look?: VeilLook }) {
   const materials = useMemo(
     () =>
-      Array.from({ length: SLICES }, (_, i) => {
+      Array.from({ length: slicesFor(look) }, (_, i) => {
         // i = 0 is the far end; opacity eases off toward the visitor.
-        const t = i / (SLICES - 1);
+        const n = slicesFor(look);
+        const t = i / (n - 1);
+        // More, thinner slices keep the same total opacity: each passes (1 − a)^(SLICES / n) of the light behind it.
+        const a = 0.8 * Math.pow(1 - t, 1.6) + 0.05;
         return new THREE.ShaderMaterial({
           vertexShader: veilVertex,
           fragmentShader: veilFragment,
           uniforms: {
             uTime: { value: 0 },
-            uAlpha: { value: i === 0 ? 1 : 0.8 * Math.pow(1 - t, 1.6) + 0.05 },
+            uAlpha: { value: i === 0 ? 1 : 1 - Math.pow(1 - a, SLICES / n) },
             uSeed: { value: i * 1.731 },
             uSize: { value: new THREE.Vector2(width, height) },
             uBack: { value: i === 0 ? 1 : 0.3 },
@@ -135,7 +145,7 @@ export function ThresholdVeil({ width, height, depth = 2.2, look }: { width: num
     <group userData={{ bake: 'skip' }}>
       {materials.map((m, i) => (
         // Slightly inside the walls, so no slice edge ever shows against them.
-        <mesh key={i} position={[0, height / 2, (i / (SLICES - 1)) * depth]} material={m} renderOrder={10 - i}>
+        <mesh key={i} position={[0, height / 2, (i / (materials.length - 1)) * depth]} material={m} renderOrder={10 - (i * 9) / (materials.length - 1)}>
           <planeGeometry args={[width - 0.004, height - 0.004]} />
         </mesh>
       ))}
