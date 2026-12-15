@@ -132,12 +132,13 @@ uniform vec3 uColor;
 uniform float uTime;
 uniform float uChurn;
 uniform float uStrength;
+uniform float uBase;
 varying vec2 vPlan;
 ${NOISE_GLSL}
 void main() {
   vec2 p = vPlan * 0.07 + uTime * vec2(0.012, 0.005) * (1.0 + 3.0 * uChurn);
   float n = fbm(p + fbm(p * 0.5 + 3.0));
-  float a = smoothstep(0.4, 0.8, n) * uStrength;
+  float a = uBase + smoothstep(0.4, 0.8, n) * uStrength;
   gl_FragColor = vec4(uColor, a);
   #include <colorspace_fragment>
 }
@@ -156,7 +157,7 @@ void main() {
  * A thin veil of drifting mist just over the cloud tops: it softens where
  * the far ridges go down into the cloud, so they never stand in a hard shoreline.
  */
-export function Mist({ height = 1.6, strength = 0.4 }: { height?: number; strength?: number }) {
+export function Mist({ height = 1.6, strength = 0.4, base = 0 }: { height?: number; strength?: number; /** Even veil under the drifting patches, 0 … 1. */ base?: number }) {
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -168,12 +169,13 @@ export function Mist({ height = 1.6, strength = 0.4 }: { height?: number; streng
           uTime: { value: 0 },
           uChurn: { value: 0 },
           uStrength: { value: strength },
+          uBase: { value: base },
         },
         transparent: true,
         depthWrite: false,
         fog: false,
       }),
-    [strength],
+    [strength, base],
   );
   const geometry = useMemo(() => new THREE.PlaneGeometry(SIZE, SIZE, 1, 1), []);
   useEffect(() => () => (material.dispose(), geometry.dispose()), [material, geometry]);
@@ -190,4 +192,21 @@ export function Mist({ height = 1.6, strength = 0.4 }: { height?: number; streng
     u.uTime.value += delta;
   });
   return <mesh ref={mesh} geometry={geometry} material={material} rotation-x={-Math.PI / 2} frustumCulled={false} renderOrder={2} userData={{ bake: 'skip' }} />;
+}
+
+/**
+ * Where rock goes down into the cloud: a few even veils stacked over the
+ * cloud tops, so a cliff or a tower fades into it over metres instead of
+ * meeting it in a line.
+ */
+export function CloudVeil() {
+  return (
+    <>
+      <Mist height={0.35} strength={0.2} base={0.2} />
+      <Mist height={0.9} strength={0.25} base={0.14} />
+      <Mist height={1.6} strength={0.4} base={0.08} />
+      <Mist height={2.5} strength={0.3} base={0.04} />
+      <Mist height={3.6} strength={0.22} />
+    </>
+  );
 }

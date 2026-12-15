@@ -168,6 +168,7 @@ export function LightDoor({ roomId, wall, offset, width, height, look, lineColor
   );
   const pane = useRef<THREE.Mesh>(null);
   const dim = useRef(0);
+  const armed = useRef(false);
   const centre = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera }, delta) => {
     const u = materials.dark.uniforms;
@@ -184,7 +185,10 @@ export function LightDoor({ roomId, wall, offset, width, height, look, lineColor
     // star veil of the passage.
     const s = useMuseum.getState();
     const inHall = s.insideRoom && s.currentRoomId === roomId;
-    if (inHall) {
+    // Only on the way out: stepping in, the visitor arrives inside dimFrom and must not be dimmed until they have walked clear of the door once.
+    if (inHall && d > dimFrom + 0.4) armed.current = true;
+    if (!inHall) armed.current = false;
+    if (inHall && armed.current) {
       const t = THREE.MathUtils.clamp((dimFrom - d) / (dimFrom - 0.4), 0, 1);
       dim.current = t * t * (3 - 2 * t);
     } else if (dim.current > 0) {

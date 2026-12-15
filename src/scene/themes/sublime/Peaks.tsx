@@ -30,7 +30,33 @@ function amplitude(az: number) {
   const north = Math.max(0, Math.cos(az)); // behind the Wanderer: kept low, so the fog lies open as in the painting
   const east = Math.max(0, Math.sin(az)); // behind the raft: low, drowned
   const west = Math.max(0, -Math.sin(az)); // into the sunset
-  return 15 + 1.5 * north - 3 * east + 4 * west + 7 * (fbm2(az * 1.3, 4.2, 2) - 0.5);
+  return 15 - 5 * north - 3 * east + 4 * west + 7 * (fbm2(az * 1.3, 4.2, 2) - 0.5);
+}
+
+/**
+ * Landmarks of Friedrich's view, seen beyond the summit: a cone of a
+ * mountain off to the left and a flat-topped table mountain to the right,
+ * standing out of the fog as they do behind the Wanderer. Local plan centre,
+ * radius, height above the cloud tops, and whether the top is cut flat.
+ */
+const LANDMARKS = [
+  { at: [-16, -69] as const, r: 15, h: 13, flat: false },
+  { at: [19, -70] as const, r: 7.5, h: 9, flat: true },
+];
+
+function landmarks(x: number, z: number) {
+  let y = -Infinity;
+  for (const l of LANDMARKS) {
+    const d = Math.hypot(x - l.at[0], z - l.at[1]) / l.r;
+    if (d >= 1.6) continue;
+    const rough = 0.85 + 0.3 * fbm2(x * 0.25, z * 0.25, 3);
+    const shape = l.flat
+      ? // A sheer-sided table: flat on top, steep walls, a skirt of scree.
+        Math.min(1, THREE.MathUtils.smoothstep(1.15 - d, 0, 0.25)) * 0.85 + 0.15 * Math.max(0, 1 - d / 1.6)
+      : Math.max(0, 1 - d) ** 1.35 + 0.08 * Math.max(0, 1.6 - d);
+    y = Math.max(y, SEA_LEVEL - 2 + (l.h + 2) * shape * rough);
+  }
+  return y;
 }
 
 /**
@@ -56,7 +82,7 @@ export function Peaks() {
         const z = CENTER[1] - Math.cos(az) * r;
         const rise = THREE.MathUtils.smoothstep(r, INNER, INNER + 16);
         const h = ridged(x * 0.04 + 7, z * 0.04 - 2);
-        const y = SEA_LEVEL - 10 + amp * rise * (0.25 + h);
+        const y = Math.max(SEA_LEVEL - 10 + amp * rise * (0.25 + h), landmarks(x, z));
         const k = i * (SEG_R + 1) + j;
         positions.set([x, y, z], k * 3);
         c.copy(rock).lerp(pale, THREE.MathUtils.smoothstep(h, 0.55, 0.85) * 0.6);
@@ -78,7 +104,7 @@ export function Peaks() {
     g.computeVertexNormals();
     return g;
   }, []);
-  const material = useMemo(() => meltIntoCloud(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), 5), []);
+  const material = useMemo(() => meltIntoCloud(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), 5, 0.3, { near: 22, far: 60, amount: 0.55 }), []);
   useEffect(() => () => (material.dispose(), geometry.dispose()), [material, geometry]);
   return <mesh geometry={geometry} material={material} userData={{ bake: 'skip' }} />;
 }

@@ -1,5 +1,5 @@
 {
-  "note": "CC0 field recordings, fetched in CI by .github/workflows/fetch-sounds.yml into sound-src/ (raw), then cut into the page's sounds by scripts/cut-sounds.sh.",
+  "note": "CC0 field recordings, fetched in CI by .github/workflows/fetch-sounds.yml into sound-src/ (raw), then cut into the page's sounds (scripts/cut-wading.py, scripts/cut-wind.sh).",
   "sounds": [
     {
       "id": "wading",
@@ -8,6 +8,14 @@
       "license": "CC0 1.0",
       "page": "https://freesound.org/people/ryansitz/sounds/342932/",
       "url": "https://cdn.freesound.org/previews/342/342932_5800259-hq.mp3"
+    },
+    {
+      "id": "wind",
+      "title": "Strong wind blowing and howling in the middle of the desert of Atacama, in the \"moon valley\" (Chile)",
+      "author": "felix.blume",
+      "license": "CC0 1.0",
+      "page": "https://freesound.org/people/felix.blume/sounds/146914/",
+      "url": "https://cdn.freesound.org/previews/146/146914_1661766-hq.mp3"
     }
   ]
 }

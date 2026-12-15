@@ -25,6 +25,8 @@ export interface SpotSettings {
   distance: number;
   /** Metres below the top of the wall. */
   belowCeiling: number;
+  /** Instead of hanging from the ceiling: metres above each painting's own centre (open sky, works at many heights). */
+  aboveCenter?: number;
   /** Draw the track-light head (off where there is no ceiling to hang it from). */
   fixture: boolean;
 }
@@ -136,7 +138,7 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
   sublime: {
     Component: SublimeTheme,
     // Open daylight (or storm-dark): a soft, warm key keeps each work readable against the sky.
-    spot: { color: '#fff0dc', intensity: 18, distance: 4.5, belowCeiling: 6.5, fixture: false },
+    spot: { color: '#fff0dc', intensity: 18, distance: 4.5, belowCeiling: 6.5, aboveCenter: 3.6, fixture: false },
     label: 'dark',
     labels: false,
     environment: { zenith: '#a9b6c8', horizon: '#d8c7ad', ground: '#4a4540', intensity: 0.6 },

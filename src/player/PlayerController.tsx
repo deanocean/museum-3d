@@ -5,7 +5,7 @@ import { ambience } from '../audio/ambience';
 import { THEMES } from '../scene/themes';
 import { useMuseum } from '../state/store';
 import { SPAWN } from '../world/layout';
-import { pointInPolygon, toLocal, toWorld } from '../lib/geometry';
+import { levelHeight, toLocal, toWorld } from '../lib/geometry';
 import { roomAt, WORLD, type PlacedPainting } from '../world/world';
 import { carrier } from './carrier';
 import { resolveCollisions } from './collision';
@@ -33,17 +33,7 @@ export const playerRig: {
 function groundAt(p: [number, number], room: ReturnType<typeof roomAt>): number {
   const levels = room?.def.levels;
   if (!room || !levels) return 0;
-  const local = toLocal(p, room.placement);
-  for (const l of levels) {
-    if (!pointInPolygon(local, l.outline)) continue;
-    if (!l.ramp) return l.y;
-    const { from, to, y1 } = l.ramp;
-    const dx = to[0] - from[0];
-    const dz = to[1] - from[1];
-    const t = THREE.MathUtils.clamp(((local[0] - from[0]) * dx + (local[1] - from[1]) * dz) / (dx * dx + dz * dz), 0, 1);
-    return l.y + (y1 - l.y) * t;
-  }
-  return 0;
+  return levelHeight(toLocal(p, room.placement), levels);
 }
 
 const paintingById = new Map(WORLD.paintings.map((p) => [p.painting.id, p]));
