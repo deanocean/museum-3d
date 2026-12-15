@@ -12,10 +12,10 @@ import { openMuseum } from './lib/headless.mjs';
 const outDir = path.resolve(process.argv[2] ?? 'shots-theater');
 await mkdir(outDir, { recursive: true });
 
-// [name, x, z, yaw (0 = −z, +π/2 = −x), pitch, lift, label zoom]
+// [name, x, z, yaw (0 = −z, +π/2 = −x), pitch, lift]
 const VIEWS = [
   // From above, the whole plan; then an oblique look in from the corridor's end.
-  ['00-plan', 3, -25, 0, -Math.PI / 2 + 0.001, 44, 2.4],
+  ['00-plan', 3, -25, 0, -Math.PI / 2 + 0.001, 44],
   ['00b-overview', 0, -3.6, 0.05, -0.62, 20],
   ['00c-overview-stage', -6, -14, -0.75, -0.5, 14],
   ['01-corridor', 0, -0.6, 0, 0.05],
@@ -33,13 +33,16 @@ const VIEWS = [
 
 const { page, errors, close } = await openMuseum();
 const only = process.env.ONLY?.split(',');
-for (const [name, x, z, yaw, pitch, lift = 0, zoom = 1] of VIEWS) {
+let first = true;
+for (const [name, x, z, yaw, pitch, lift = 0] of VIEWS) {
   if (only && !only.some((o) => name.startsWith(o))) continue;
-  await page.evaluate(([x, z, yaw, pitch, lift, zoom]) => {
+  await page.evaluate(([x, z, yaw, pitch, lift]) => {
     window.__museum.lift(lift);
-    window.__theater?.labelZoom(zoom);
     window.__museum.teleportLocal('theater', x, z, yaw, pitch);
-  }, [x, z, yaw, pitch, lift, zoom]);
+  }, [x, z, yaw, pitch, lift]);
+  // The first time, wait for the model (about 10 MB) to load and its shaders to compile.
+  if (first) await page.waitForFunction(() => window.__theaterReady, null, { timeout: 120000 }).catch(() => console.log('(theatre not ready)'));
+  first = false;
   await page.waitForTimeout(3000);
   await page.screenshot({ path: path.join(outDir, `${name}.png`) });
   console.log('shot', name);

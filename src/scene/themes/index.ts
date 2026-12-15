@@ -176,12 +176,13 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     passage: { wall: '#cfc6b2', floor: '#3d3a30', light: '#fff3dc' },
   },
   theater: {
-    // SKELETON: plain clay blocks with names over them (see theater/TheaterTheme). Lit evenly so the plan reads.
+    // The Blender theatre (theater/TheaterTheme): its own baked candlelight; the painting lights add on top.
     Component: TheaterTheme,
     spot: { color: '#ffe0b0', intensity: 14, distance: 2.6, belowCeiling: 10, aboveCenter: 2.6, fixture: false },
     label: 'dark',
     labels: false,
-    environment: { zenith: '#d8cbb8', horizon: '#9a8c7a', ground: '#3a3229', intensity: 0.9 },
+    // Dark and warm: only the gilt takes much of it (as reflection); the bake carries the light.
+    environment: { zenith: '#3a2a1c', horizon: '#6a4a2a', ground: '#140d08', intensity: 0.8 },
     ambience: 'quiet',
     footsteps: 'stone',
     isolated: true,
