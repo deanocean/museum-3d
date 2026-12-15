@@ -1,21 +1,37 @@
 import { getPainting } from '../content/paintings';
-import { INFO_CARD_WIDTH } from '../player/focusPose';
+import { infoCardInset } from '../player/focusPose';
 import { imageEntry } from '../scene/paintingTexture';
 import { useMuseum } from '../state/store';
+import { useViewport } from './useViewport';
 
 const LICENCE_TEXT = {
   CC0: '公有領域（CC0，博物館開放資料）',
   'PD-Art': '公有領域（PD-Art 忠實翻拍）',
 } as const;
 
-/** Side card shown while a painting is viewed up close. */
+/** Dims the room around a work in close view, leaving the painting (in the part of the screen the card leaves free) bright. */
+export function FocusDim() {
+  const card = infoCardInset(useViewport());
+  return <div className="focus-dim" style={{ right: card.right, bottom: card.bottom }} />;
+}
+
+/**
+ * Card shown while a painting is viewed up close: a column on the right, or a
+ * sheet along the bottom on a phone held upright (see infoCardInset).
+ */
 export function InfoCard({ paintingId }: { paintingId: string }) {
   const p = getPainting(paintingId);
   const unfocus = useMuseum((s) => s.unfocus);
+  const touch = useMuseum((s) => s.lookMode === 'touch');
+  const card = infoCardInset(useViewport());
+  const sheet = card.bottom > 0;
   const image = imageEntry(p.id);
   const sourceName = p.source.kind === 'met' ? '大都會藝術博物館開放資料' : 'Wikimedia Commons';
   return (
-    <aside className="info-card" style={{ width: INFO_CARD_WIDTH }} aria-label={`${p.title.zh} 作品介紹`}>
+    <aside
+      className={`info-card ${sheet ? 'sheet' : ''} ${card.right < 400 && !sheet ? 'compact' : ''}`}
+      style={sheet ? { height: card.bottom } : { width: card.right }}
+      aria-label={`${p.title.zh} 作品介紹`}>
       <div className="info-scroll">
         <h2>{p.title.zh}</h2>
         <p className="en">{p.title.en}</p>
@@ -64,7 +80,7 @@ export function InfoCard({ paintingId }: { paintingId: string }) {
         </p>
       </div>
       <footer>
-        <span>滾輪放大・拖曳移動</span>
+        <span>{touch ? '雙指縮放・拖曳移動' : '滾輪放大・拖曳移動'}</span>
         <button
           onClick={() => {
             unfocus();
@@ -72,7 +88,7 @@ export function InfoCard({ paintingId }: { paintingId: string }) {
             window.dispatchEvent(new Event('museum:request-look'));
           }}
         >
-          返回（E）
+          {touch ? '返回' : '返回（E）'}
         </button>
       </footer>
     </aside>

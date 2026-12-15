@@ -3,8 +3,9 @@ import { ambience } from '../audio/ambience';
 import { getPainting } from '../content/paintings';
 import { getRoom } from '../content/rooms';
 import { SITE } from '../content/site';
-import { useMuseum, type Quality } from '../state/store';
-import { InfoCard } from './InfoCard';
+import { useMuseum, type LookMode, type Quality } from '../state/store';
+import { FocusDim, InfoCard } from './InfoCard';
+import { TouchControls } from './TouchControls';
 
 /** Everything drawn over the 3D view. */
 export function Overlay() {
@@ -17,9 +18,10 @@ export function Overlay() {
   const loadNotice = useMuseum((s) => s.loadNotice);
   const prepared = useMuseum((s) => s.prepared);
   const shotAt = useMuseum((s) => s.shotAt);
+  const touch = useMuseum((s) => s.lookMode === 'touch');
 
   return (
-    <div className="overlay">
+    <div className={touch ? 'overlay touch' : 'overlay'}>
       <div
         className={veil ? 'world-veil on' : 'world-veil'}
         style={veilTint ? { background: `radial-gradient(ellipse at center, color-mix(in srgb, ${veilTint} 72%, #dcdcd0), color-mix(in srgb, ${veilTint} 85%, #c8c8bc))` } : undefined}
@@ -28,11 +30,12 @@ export function Overlay() {
       {!started && <StartScreen />}
       {started && prepared && !walking && !focused && (resuming ? <ResumeHint /> : <PauseScreen />)}
       {started && prepared && walking && !focused && <WalkingHud />}
+      {touch && started && prepared && walking && !focused && <TouchControls />}
       {started && prepared && <RoomToast />}
       {started && prepared && !focused && <RoomCorner />}
       {started && <LoadingScreen />}
       {shotAt > 0 && <ShotToast key={shotAt} />}
-      {focused && <div className="focus-dim" />}
+      {focused && <FocusDim />}
       {started && <SoundToggle />}
       {started && prepared && loadNotice && <div className="load-notice">{loadNotice}</div>}
       {focused && <InfoCard paintingId={focused} />}
@@ -85,8 +88,20 @@ const CONTROLS: [string, string][] = [
   ['P', '截圖到剪貼簿'],
 ];
 
-function Controls({ lookMode }: { lookMode: 'lock' | 'drag' }) {
-  const rows = lookMode === 'drag' ? CONTROLS.map(([k, v]): [string, string] => (k === '滑鼠' ? ['按住拖曳', v] : [k, v])) : CONTROLS;
+const TOUCH_CONTROLS: [string, string][] = [
+  ['左下拇指', '走動，推到底加快'],
+  ['右側滑動', '環顧四周'],
+  ['點畫作', '細看畫作'],
+  ['雙指開合', '放大畫作'],
+];
+
+function Controls({ lookMode }: { lookMode: LookMode }) {
+  const rows =
+    lookMode === 'touch'
+      ? TOUCH_CONTROLS
+      : lookMode === 'drag'
+        ? CONTROLS.map(([k, v]): [string, string] => (k === '滑鼠' ? ['按住拖曳', v] : [k, v]))
+        : CONTROLS;
   return (
     <dl className="controls">
       {rows.map(([k, v]) => (
@@ -119,8 +134,11 @@ function QualityPicker() {
 
 function StartScreen() {
   const start = useMuseum((s) => s.start);
+  const lookMode = useMuseum((s) => s.lookMode);
   const enter = () => {
     ambience.start();
+    // Phones: take the whole screen where the browser allows it (Android; an iPhone keeps its bars).
+    if (lookMode === 'touch') document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
     start();
     requestLook();
   };
@@ -133,14 +151,14 @@ function StartScreen() {
         <p className="lede">
           從灑滿天光的圓形大廳出發，走進第一間陳列室「夜之廳」：在星空穹頂與一池靜水之間，與梵谷、惠斯勒、弗里德里希筆下的夜晚相遇。
         </p>
-        <Controls lookMode="lock" />
+        <Controls lookMode={lookMode === 'touch' ? 'touch' : 'lock'} />
         <div className="actions">
           <button className="primary" onClick={enter} autoFocus>
             進入美術館
           </button>
           <QualityPicker />
         </div>
-        <p className="fine">建議使用桌上型電腦或筆電，並開啟聲音。</p>
+        <p className="fine">{lookMode === 'touch' ? '建議橫向持握手機，並開啟聲音。' : '建議使用桌上型電腦或筆電，並開啟聲音。'}</p>
       </div>
     </div>
   );
@@ -180,14 +198,19 @@ function WalkingHud() {
   return (
     <>
       {lookMode === 'lock' && <div className={`reticle ${nearby ? 'active' : ''}`} />}
-      <div className={`nearby ${nearby ? 'show' : ''}`} aria-live="polite">
+      {/* On a phone the label itself is the button that opens the close view. */}
+      <div
+        className={`nearby ${nearby ? 'show' : ''} ${lookMode === 'touch' && nearby ? 'tappable' : ''}`}
+        aria-live="polite"
+        onClick={lookMode === 'touch' ? () => window.dispatchEvent(new Event('museum:focus-nearby')) : undefined}
+      >
         {nearby && (
           <>
             <span className="nearby-title">{nearby.title.zh}</span>
             <span className="nearby-meta">
               {nearby.artist.zh}・{nearby.year}
             </span>
-            <span className="nearby-hint">按 E 或點擊細看</span>
+            <span className="nearby-hint">{lookMode === 'touch' ? '點這裡細看' : '按 E 或點擊細看'}</span>
           </>
         )}
       </div>

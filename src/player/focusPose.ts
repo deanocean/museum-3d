@@ -25,8 +25,19 @@ function freeDistance(p: PlacedPainting): number {
   return best;
 }
 
-/** Width of the info card on the right of the screen in focus mode, px. Keep in sync with ui/InfoCard. */
+/** Width of the info card on the right of the screen in focus mode, px, on a wide screen. */
 export const INFO_CARD_WIDTH = 400;
+
+/**
+ * Where the info card sits in close view (ui/InfoCard reads the same): a
+ * column on the right, narrower on a phone held sideways; on a phone held
+ * upright, a sheet over the lower part of the screen.
+ */
+export function infoCardInset(viewport: { width: number; height: number }): { right: number; bottom: number } {
+  if (viewport.width < 700 && viewport.height > viewport.width) return { right: 0, bottom: Math.round(viewport.height * 0.46) };
+  if (viewport.width < 1100) return { right: Math.round(THREE.MathUtils.clamp(viewport.width * 0.4, 260, INFO_CARD_WIDTH)), bottom: 0 };
+  return { right: INFO_CARD_WIDTH, bottom: 0 };
+}
 
 export interface FocusView {
   /** Camera position looking straight at the work, fitted to the free part of the screen. */
@@ -55,20 +66,23 @@ export function focusView(
   const normal = new THREE.Vector3(p.normal[0], 0, p.normal[1]).normalize();
   const right = new THREE.Vector3(Math.cos(p.rotationY), 0, -Math.sin(p.rotationY));
   const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-  const freeWidth = Math.max(320, viewport.width - INFO_CARD_WIDTH);
+  const card = infoCardInset(viewport);
+  const freeWidth = Math.max(240, viewport.width - card.right);
+  const freeShare = (viewport.height - card.bottom) / viewport.height;
   const fill = 0.78;
-  const dH = (p.heightM + 0.3) / (fill * 2 * tanHalf);
+  const dH = (p.heightM + 0.3) / (fill * 2 * tanHalf * freeShare);
   const dW = (p.widthM + 0.3) / (fill * 2 * tanHalf * (freeWidth / viewport.height));
   // Never back the camera through a wall or into the pool: accept a tighter fit instead.
   const distance = Math.min(Math.max(dH, dW, 0.6), Math.max(0.6, freeDistance(p) - 0.45));
   const d = Math.max(distance / zoom, 0.18);
   const visibleH = 2 * d * tanHalf;
-  // Move the camera right by half the card so the work sits centred in the free area.
-  const shift = (INFO_CARD_WIDTH / 2) * (visibleH / viewport.height);
+  // Move the camera right (or down) by half the card so the work sits centred in the free area.
+  const shift = (card.right / 2) * (visibleH / viewport.height);
+  const drop = (card.bottom / 2) * (visibleH / viewport.height);
   const target = centre
     .clone()
     .addScaledVector(right, shift + pan.x)
-    .add(new THREE.Vector3(0, pan.y, 0))
+    .add(new THREE.Vector3(0, pan.y - drop, 0))
     .addScaledVector(normal, 0.045);
   const position = target.clone().addScaledVector(normal, d);
   return { position, target, distance, right, normal };

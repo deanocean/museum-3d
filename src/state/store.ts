@@ -1,6 +1,8 @@
 import { create } from 'zustand';
+import { isTouchDevice } from '../player/touchInput';
 
 export type Quality = 'high' | 'medium';
+export type LookMode = 'lock' | 'drag' | 'touch';
 
 /**
  * UI-facing state. Per-frame data (camera position, velocity) stays in refs
@@ -60,8 +62,11 @@ interface MuseumState {
   loadNotice: string | null;
   quality: Quality;
   muted: boolean;
-  /** 'lock' = pointer lock (mouse look); 'drag' = fallback where the page may not lock the pointer. */
-  lookMode: 'lock' | 'drag';
+  /**
+   * 'lock' = pointer lock (mouse look); 'drag' = fallback where the page may not lock the pointer;
+   * 'touch' = phones and tablets: an on-screen stick to walk, a swipe to look.
+   */
+  lookMode: LookMode;
   /**
    * Just back from a close view in lock mode, waiting for the pointer to lock
    * again. Shown as a quiet hint rather than the pause screen, because the
@@ -76,7 +81,7 @@ interface MuseumState {
   setRoom: (id: string | null) => void;
   setQuality: (q: Quality) => void;
   toggleMuted: () => void;
-  setLookMode: (mode: 'lock' | 'drag') => void;
+  setLookMode: (mode: LookMode) => void;
 }
 
 export const useMuseum = create<MuseumState>((set) => ({
@@ -97,17 +102,18 @@ export const useMuseum = create<MuseumState>((set) => ({
   veil: false,
   veilTint: null,
   loadNotice: null,
-  quality: 'high',
+  // Phones get the lighter setting first; the visitor can still pick high.
+  quality: isTouchDevice ? 'medium' : 'high',
   muted: false,
-  lookMode: 'lock',
+  lookMode: isTouchDevice ? 'touch' : 'lock',
   resuming: false,
   start: () => set({ started: true }),
   setWalking: (walking) => set(walking ? { walking, resuming: false } : { walking }),
   setNearby: (nearbyPaintingId) => set((s) => (s.nearbyPaintingId === nearbyPaintingId ? s : { nearbyPaintingId })),
   focus: (focusedPaintingId) => set({ focusedPaintingId, walking: false, resuming: false }),
-  // In drag mode the visitor can walk again at once. In lock mode the caller asks for the
+  // In drag and touch mode the visitor can walk again at once. In lock mode the caller asks for the
   // lock again when it can (a key or click); until it lands, a quiet hint stands in for the pause screen.
-  unfocus: () => set((s) => ({ focusedPaintingId: null, walking: s.lookMode === 'drag', resuming: s.lookMode === 'lock' })),
+  unfocus: () => set((s) => ({ focusedPaintingId: null, walking: s.lookMode !== 'lock', resuming: s.lookMode === 'lock' })),
   setRoom: (currentRoomId) => set((s) => (s.currentRoomId === currentRoomId ? s : { currentRoomId })),
   setQuality: (quality) => set({ quality }),
   toggleMuted: () => set((s) => ({ muted: !s.muted })),
