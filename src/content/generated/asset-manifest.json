@@ -347,6 +347,21 @@
       "res": "1k",
       "source": "https://polyhaven.com/a/carved_wooden_plate",
       "licence": "CC0"
+    },
+    "rock_face_01": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/rock_face_01",
+      "licence": "CC0"
+    },
+    "rock_face_02": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/rock_face_02",
+      "licence": "CC0"
+    },
+    "namaqualand_cliff_02": {
+      "res": "1k",
+      "source": "https://polyhaven.com/a/namaqualand_cliff_02",
+      "licence": "CC0"
     }
   }
 }
