@@ -8,6 +8,7 @@ import { PlayerController } from './player/PlayerController';
 import { Museum } from './scene/Museum';
 import { Impression } from './scene/post/Impression';
 import { Painterly } from './scene/post/Painterly';
+import { PortraitFov } from './scene/PortraitFov';
 import { Prewarm } from './scene/Prewarm';
 import { ScreenshotKey } from './scene/ScreenshotKey';
 import { THEMES } from './scene/themes';
@@ -39,6 +40,7 @@ export function App() {
           <PlayerController />
           <Prewarm />
           <ScreenshotKey />
+          <PortraitFov />
         </Suspense>
         <EffectComposer multisampling={msaa ? 4 : 0}>
           {/* Contact shadow where live objects (frames, benches, stanchions) meet walls and floors; kept light, as the bake already darkens the architecture. */}

@@ -10,6 +10,7 @@ import { roomAt, WORLD, type PlacedPainting } from '../world/world';
 import { carrier } from './carrier';
 import { resolveCollisions } from './collision';
 import { focusView } from './focusPose';
+import { stickSpeed, touchStick } from './touchInput';
 
 const EYE_HEIGHT = 1.65;
 const BODY_RADIUS = 0.32;
@@ -17,6 +18,10 @@ const WALK_SPEED = 1.45;
 const RUN_SPEED = 2.9;
 const LOOK_SENSITIVITY = 0.0022;
 const DRAG_SENSITIVITY = 0.0042;
+/** Touch look follows the finger (swipe right, turn right), like a mouse; a swipe across a phone turns about half round. */
+const TOUCH_SENSITIVITY = 0.0048;
+/** A touch that strays less than this (px) is a tap. */
+const TAP_SLOP = 12;
 const STRIDE = 0.72;
 const MAX_PITCH = 1.25;
 
@@ -41,9 +46,10 @@ const paintingById = new Map(WORLD.paintings.map((p) => [p.painting.id, p]));
 /**
  * First-person walking and the close-up "focus" view of a painting.
  *
- * Look: pointer lock when the browser allows it, otherwise drag-to-look.
- * Move: WASD / arrow keys, Shift to walk faster.
- * Focus: E or click near a painting; wheel zooms, drag pans, Esc returns.
+ * Look: pointer lock when the browser allows it, otherwise drag-to-look;
+ * on phones, a swipe on the view.
+ * Move: WASD / arrow keys, Shift to walk faster; on phones, the on-screen stick (ui/TouchControls).
+ * Focus: E or click near a painting (a tap on phones); wheel or pinch zooms, drag pans, Esc returns.
  */
 export function PlayerController() {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
@@ -61,7 +67,7 @@ export function PlayerController() {
   const ground = useRef(0);
   const vel = useRef(new THREE.Vector2());
   const keys = useRef(new Set<string>());
-  const lookMode = useRef<'lock' | 'drag'>('lock');
+  const lookMode = useRef(useMuseum.getState().lookMode);
   const stride = useRef(0);
   const bob = useRef(0);
 
@@ -266,6 +272,11 @@ export function PlayerController() {
       }
     };
     const requestLock = async () => {
+      // Touch: nothing to lock, the walk simply (re)starts.
+      if (lookMode.current === 'touch') {
+        state().setWalking(true);
+        return;
+      }
       try {
         // Older browsers return undefined instead of a promise; pointerlockerror covers them.
         // Success is only counted in onLockChange, when the pointer really is locked.
@@ -317,38 +328,67 @@ export function PlayerController() {
       pitch.current = THREE.MathUtils.clamp(pitch.current - e.movementY * LOOK_SENSITIVITY, -MAX_PITCH, MAX_PITCH);
     };
 
-    // Drag: look around (drag mode) or pan the canvas (focus mode).
-    let drag: { x: number; y: number; moved: number } | null = null;
+    // Drag: look around (drag and touch mode) or pan the canvas (focus mode).
+    // Every finger is followed on its own; two on a painting in close view pinch to zoom.
+    // (On phones the left thumb's stick lies over the view, so its touches never come here.)
+    const pointers = new Map<number, { x: number; y: number; moved: number }>();
+    let pinch: { dist: number; zoom: number } | null = null;
+    /** A pinch happened during this touch: its last finger lifting is not a tap. */
+    let pinched = false;
+    const spread = () => {
+      const [a, b] = [...pointers.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
     const onPointerDown = (e: PointerEvent) => {
-      if (e.button !== 0) return;
-      drag = { x: e.clientX, y: e.clientY, moved: 0 };
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (pointers.size === 0) pinched = false;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0 });
       canvas.setPointerCapture(e.pointerId);
+      if (pointers.size === 2 && state().focusedPaintingId) {
+        pinch = { dist: Math.max(1, spread()), zoom: focus.current.zoom };
+        pinched = true;
+      }
     };
     const onPointerMove = (e: PointerEvent) => {
-      if (!drag) return;
-      const dx = e.clientX - drag.x;
-      const dy = e.clientY - drag.y;
-      drag.x = e.clientX;
-      drag.y = e.clientY;
-      drag.moved += Math.abs(dx) + Math.abs(dy);
+      const pt = pointers.get(e.pointerId);
+      if (!pt) return;
+      const dx = e.clientX - pt.x;
+      const dy = e.clientY - pt.y;
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      pt.moved += Math.abs(dx) + Math.abs(dy);
       const s = state();
       if (s.focusedPaintingId) {
+        const f = focus.current;
+        if (pinch && pointers.size >= 2) {
+          f.zoom = THREE.MathUtils.clamp((pinch.zoom * spread()) / pinch.dist, 1, 6);
+          if (f.zoom === 1) f.pan = { x: 0, y: 0 };
+          return;
+        }
         const p = paintingById.get(s.focusedPaintingId)!;
         const size = getSize();
-        const view = focusView(p, camera, size, focus.current.zoom);
-        const metresPerPx = (2 * view.distance * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / focus.current.zoom / size.height;
-        const pan = focus.current.pan;
+        const view = focusView(p, camera, size, f.zoom);
+        const metresPerPx = (2 * view.distance * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / f.zoom / size.height;
+        const pan = f.pan;
         pan.x = THREE.MathUtils.clamp(pan.x - dx * metresPerPx, -p.widthM / 2, p.widthM / 2);
         pan.y = THREE.MathUtils.clamp(pan.y + dy * metresPerPx, -p.heightM / 2, p.heightM / 2);
       } else if (lookMode.current === 'drag' && s.walking) {
         yaw.current += dx * DRAG_SENSITIVITY;
         pitch.current = THREE.MathUtils.clamp(pitch.current + dy * DRAG_SENSITIVITY, -MAX_PITCH, MAX_PITCH);
+      } else if (lookMode.current === 'touch' && s.walking) {
+        yaw.current -= dx * TOUCH_SENSITIVITY;
+        pitch.current = THREE.MathUtils.clamp(pitch.current - dy * TOUCH_SENSITIVITY, -MAX_PITCH, MAX_PITCH);
       }
     };
+    const onPointerCancel = (e: PointerEvent) => {
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinch = null;
+    };
     const onPointerUp = (e: PointerEvent) => {
-      const wasClick = drag && drag.moved < 6;
-      drag = null;
+      const pt = pointers.get(e.pointerId);
+      onPointerCancel(e);
       if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+      const wasClick = pt && !pinched && pt.moved < (e.pointerType === 'touch' ? TAP_SLOP : 6);
       if (!wasClick) return;
       const s = state();
       if (!s.started || s.focusedPaintingId) return;
@@ -356,12 +396,12 @@ export function PlayerController() {
         void requestLock();
         return;
       }
-      if (lookMode.current === 'drag' && !s.walking) {
+      if (lookMode.current !== 'lock' && !s.walking) {
         s.setWalking(true);
         return;
       }
       if (tryFocusNearby()) return;
-      if (lookMode.current === 'drag') {
+      if (lookMode.current !== 'lock') {
         const id = pickPainting(e, canvas, camera, scene);
         if (id) enterFocus(id);
       }
@@ -377,6 +417,11 @@ export function PlayerController() {
 
     // Start button and "resume" clicks in the UI ask for pointer lock through this event.
     const onRequestLook = () => void requestLock();
+    // The label of the painting ahead, tapped on a phone.
+    const onFocusNearby = () => {
+      const s = state();
+      if (s.walking && !s.focusedPaintingId) tryFocusNearby();
+    };
 
     document.addEventListener('pointerlockchange', onLockChange);
     document.addEventListener('pointerlockerror', onLockFailed);
@@ -387,8 +432,10 @@ export function PlayerController() {
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('pointercancel', onPointerCancel);
     canvas.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('museum:request-look', onRequestLook);
+    window.addEventListener('museum:focus-nearby', onFocusNearby);
     return () => {
       document.removeEventListener('pointerlockchange', onLockChange);
       document.removeEventListener('pointerlockerror', onLockFailed);
@@ -399,8 +446,10 @@ export function PlayerController() {
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('pointercancel', onPointerCancel);
       canvas.removeEventListener('wheel', onWheel);
       window.removeEventListener('museum:request-look', onRequestLook);
+      window.removeEventListener('museum:focus-nearby', onFocusNearby);
     };
   }, [gl, camera, scene, getSize]);
 
@@ -424,9 +473,16 @@ export function PlayerController() {
       // (handled below)
     } else if (!focused && s.walking && s.prepared) {
       const k = keys.current;
-      const fwd = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
-      const strafe = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
-      const speed = k.has('ShiftLeft') || k.has('ShiftRight') ? RUN_SPEED : WALK_SPEED;
+      let fwd = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
+      let strafe = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
+      let speed = k.has('ShiftLeft') || k.has('ShiftRight') ? RUN_SPEED : WALK_SPEED;
+      // No keys held: the on-screen stick (phones), whose push sets the pace.
+      const push = Math.hypot(touchStick.x, touchStick.y);
+      if (!fwd && !strafe && push > 0) {
+        fwd = touchStick.y;
+        strafe = touchStick.x;
+        speed = stickSpeed(push, WALK_SPEED, RUN_SPEED);
+      }
       const len = Math.hypot(fwd, strafe) || 1;
       const sinY = Math.sin(yaw.current);
       const cosY = Math.cos(yaw.current);
