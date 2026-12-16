@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { DECKS } from '../../../content/rooms/ukiyo';
 import { SEA } from './FarWorld';
@@ -13,7 +13,7 @@ import { printMaterial } from './printMaterial';
  */
 
 export const M = {
-  deck: (axis: 'x' | 'z') => printMaterial({ color: '#c3a477', shade: '#8a7458', grain: 0.15, planks: { axis, width: 0.3, length: 2.4 } }),
+  deck: (axis: 'x' | 'z') => printMaterial({ color: '#c3a477', shade: '#8a7458', grain: 0.08, planks: { axis, width: 0.3, length: 2.4 } }),
   fascia: printMaterial({ color: '#7d6347', shade: '#5c4836', grain: 0.6, grainAxis: 'x', grainScale: 16 }),
   pile: printMaterial({ color: '#4b3a2d', grain: 0.5, grainAxis: 'y', grainScale: 20 }),
   stone: printMaterial({ color: '#a8a293', shade: '#7a7c7c' }),
@@ -66,9 +66,54 @@ export function Deck({ rect, piles = true }: { rect: readonly [number, number, n
   );
 }
 
+const INK = new THREE.MeshBasicMaterial({ color: '#171a26', side: THREE.BackSide });
+
+/**
+ * A carved key-block line round small stone things, as a printer cuts it:
+ * each part gets a shell a little larger than itself, drawn from inside in
+ * ink, so its silhouette carries a line `width` metres thick everywhere
+ * (the screen pass's line alone is hair-thin on things this small).
+ * Every part is convex (cylinders, boxes, spheres), so scaling it about its
+ * own centre gives an even shell; flat parts (water, paper) are skipped.
+ */
+function Inked({ width = 0.016, children }: { width?: number; children: ReactNode }) {
+  const group = useRef<THREE.Group>(null);
+  useLayoutEffect(() => {
+    const g = group.current;
+    if (!g) return;
+    const shells: THREE.Mesh[] = [];
+    const box = new THREE.Box3();
+    const size = new THREE.Vector3();
+    const centre = new THREE.Vector3();
+    g.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || m.material === INK) return;
+      const geo = m.geometry;
+      geo.computeBoundingBox();
+      box.copy(geo.boundingBox!);
+      box.getSize(size);
+      box.getCenter(centre);
+      if (Math.min(size.x, size.y, size.z) < 0.02) return;
+      // Scaled about the part's centre; the thickness is taken in world metres (the part may itself be scaled).
+      const k = new THREE.Vector3().setFromMatrixScale(m.matrix);
+      const holder = new THREE.Group();
+      holder.position.copy(centre);
+      holder.scale.set(1 + (2 * width) / (size.x * k.x), 1 + (2 * width) / (size.y * k.y), 1 + (2 * width) / (size.z * k.z));
+      const shell = new THREE.Mesh(geo, INK);
+      shell.position.copy(centre).negate();
+      holder.add(shell);
+      m.add(holder);
+      shells.push(shell);
+    });
+    return () => shells.forEach((sh) => sh.parent?.parent?.remove(sh.parent));
+  }, [width]);
+  return <group ref={group}>{children}</group>;
+}
+
 /** A Kasuga-style stone lantern, about 2 m tall. */
 function StoneLantern({ at, turn = 0 }: { at: [number, number]; turn?: number }) {
   return (
+    <Inked>
     <group position={[at[0], 0, at[1]]} rotation-y={turn}>
       <mesh material={M.stoneDark} position-y={0.09}>
         <cylinderGeometry args={[0.36, 0.4, 0.18, 6]} />
@@ -114,12 +159,14 @@ function StoneLantern({ at, turn = 0 }: { at: [number, number]; turn?: number })
         <coneGeometry args={[0.04, 0.09, 8]} />
       </mesh>
     </group>
+    </Inked>
   );
 }
 
 /** A low natural-stone basin, a bamboo spout running into it, a ladle across the top. */
 function StoneBasin({ at }: { at: [number, number] }) {
   return (
+    <Inked width={0.014}>
     <group position={[at[0], 0, at[1]]}>
       <mesh material={M.stone} position-y={0.3} scale={[1, 1, 0.85]}>
         <cylinderGeometry args={[0.42, 0.48, 0.6, 9]} />
@@ -146,6 +193,7 @@ function StoneBasin({ at }: { at: [number, number] }) {
         <cylinderGeometry args={[0.05, 0.05, 0.08, 12]} />
       </mesh>
     </group>
+    </Inked>
   );
 }
 

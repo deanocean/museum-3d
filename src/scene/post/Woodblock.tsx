@@ -110,6 +110,12 @@ class WoodblockEffect extends Effect {
 /** The rooms seen as prints. */
 const ROOMS = new Set(['ukiyo']);
 
+/**
+ * Set by a passage that turns into a print on the way (the floating world's
+ * hall of cloth): 0..1 overrides the room's own setting, null lets it be.
+ */
+export const PRINT_BLEND: { value: number | null } = { value: null };
+
 /** On in the floating world, off elsewhere; eases so it never pops. Must come after tone mapping. */
 export const Woodblock = forwardRef<WoodblockEffect>(function Woodblock(_, ref) {
   const effect = useMemo(() => new WoodblockEffect(), []);
@@ -119,7 +125,8 @@ export const Woodblock = forwardRef<WoodblockEffect>(function Woodblock(_, ref) 
     const { currentRoomId, isolatedShown } = useMuseum.getState();
     const on = !!currentRoomId && ROOMS.has(currentRoomId) && isolatedShown === currentRoomId;
     const u = effect.uniforms.get('uStrength')!;
-    u.value += ((on ? 1 : 0) - u.value) * Math.min(1, dt * 3);
+    const target = PRINT_BLEND.value ?? (on ? 1 : 0);
+    u.value += (target - u.value) * Math.min(1, dt * (PRINT_BLEND.value === null ? 3 : 8));
     if (!on && u.value < 0.002) u.value = 0;
     effect.uniforms.get('uScale')!.value = 1.6 * Math.max(0.75, size.height / 900);
   });
@@ -128,5 +135,6 @@ export const Woodblock = forwardRef<WoodblockEffect>(function Woodblock(_, ref) 
 
 /** How much of the bloom and vignette a room keeps (a print has neither). */
 export function postGrade(roomId: string | null) {
+  if (PRINT_BLEND.value !== null) return 1 - PRINT_BLEND.value;
   return roomId && ROOMS.has(roomId) ? 0 : 1;
 }

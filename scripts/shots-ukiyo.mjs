@@ -14,8 +14,18 @@ await mkdir(outDir, { recursive: true });
 // [name, room, x, z, yaw (0 = −z, +π/2 = −x), pitch, overview?]
 const VIEWS = [
   ['00-lobby-door', 'lobby', 3, 0, -Math.PI / 2, 0.05],
-  ['01-cloth-first', 'ukiyo', 0, 7.7, 0, 0.05],
-  ['03-cloth-last', 'ukiyo', 0.3, 1.5, 0, 0.0],
+  // The hall of cloth, s metres in from the lobby (room-local z = 8 − s), looking toward the sea.
+  ['c0-noren', 'ukiyo', 0.2, 8 - 0.05, 0, 0.12],
+  ['c1-s0.9', 'ukiyo', -0.3, 8 - 0.95, 0.1, 0.05],
+  ['c2-s1.9-lantern', 'ukiyo', -0.4, 8 - 1.88, -0.5, 0.3],
+  ['c3-s2.35-push', 'ukiyo', 0.0, 8 - 2.3, 0.0, 0.02],
+  ['c4-s3.8', 'ukiyo', -0.4, 8 - 3.8, -0.1, 0.05],
+  ['c5-s4.7', 'ukiyo', 0.3, 8 - 4.7, 0.05, 0.05],
+  ['c6-s5.7', 'ukiyo', -0.2, 8 - 5.7, 0.0, 0.05],
+  ['c7-s6.8', 'ukiyo', 0.2, 8 - 6.8, 0.0, 0.05],
+  ['c9-diag', 'ukiyo', -1.9, 8 - 0.95, -0.55, 0.1],
+  ['cx-high', 'ukiyo', 0, 7.5, 0, 0, [0.0, 5.3, 7.9, 0, 3]],
+  ['c8-back', 'ukiyo', 0.0, 8 - 6.6, Math.PI, 0.05],
   // Station A, the landing (Red Fuji).
   ['a1-station', 'ukiyo', 0, -2.5, 0, 0.06],
   ['a2-step-out', 'ukiyo', 0, -0.6, 0.05, 0.02],

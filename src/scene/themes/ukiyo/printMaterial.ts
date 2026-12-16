@@ -104,15 +104,17 @@ const fragment = /* glsl */ `
       float joint = floor(b);
       float fa = fract(a), fb = fract(b);
       float wa = fwidth(a), wb = fwidth(b);
-      float sa = 1.0 - smoothstep(0.0, max(wa * 1.2, 0.012), min(fa, 1.0 - fa));
-      float sb = 1.0 - smoothstep(0.0, max(wb * 1.2, 0.004), min(fb, 1.0 - fb));
+      // The seams are cut in the key block: an even ink line, a little wider than a crack.
+      float sa = 1.0 - smoothstep(max(wa * 0.8, 0.03), max(wa * 1.8, 0.045), min(fa, 1.0 - fa));
+      float sb = 1.0 - smoothstep(max(wb * 0.8, 0.006), max(wb * 1.8, 0.009), min(fb, 1.0 - fb));
       // Only on the boards' faces, not their sides.
       float up = smoothstep(0.6, 0.9, abs(n.y));
       seam = max(sa, sb) * up * (1.0 - smoothstep(0.25, 0.6, wa));
-      boardTone = (hash12(vec2(row, joint)) - 0.5) * up;
+      // Two blocks of wood colour, no more: each board printed from one or the other.
+      boardTone = (step(0.5, hash12(vec2(row, joint))) - 0.5) * up;
       grainUV = vec2(p.y * 0.6, (row + fa) * 1.0);
     }
-    col *= 1.0 + boardTone * 0.1;
+    col *= 1.0 + boardTone * 0.16;
 
     if (uGrain > 0.0) {
       vec2 g = uPlank.w > 0.5 ? grainUV : (uGrainAxis == 0 ? vO.yz : uGrainAxis == 1 ? vO.xz : vO.xy).yx;
@@ -125,7 +127,7 @@ const fragment = /* glsl */ `
       line *= 1.0 - smoothstep(0.35, 0.8, w);
       col *= 1.0 - line * uGrain * 0.22;
     }
-    col = mix(col, col * vec3(0.32, 0.27, 0.24), seam * 0.85);
+    col = mix(col, vec3(0.012, 0.014, 0.026), seam * 0.9);
 
     if (uTiles > 0.0) {
       // Rows of round tiles down the slope: across-slope coordinate from the slope's own heading.

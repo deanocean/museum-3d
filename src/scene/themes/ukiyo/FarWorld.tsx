@@ -43,33 +43,47 @@ const skyFragment = /* glsl */ `
   varying vec3 vDir;
   ${noise}
 
-  // Rows of small torn clouds, as in Red Fuji: short flat flakes with ragged ends, laid in loose bands.
+  // Mackerel clouds, as in Red Fuji: small flakes laid in loose rows, gathered in drifts with open sky between.
+  // Each flake is a lens of a few puffs (fatter in the middle, tapering, scalloped on top), torn at the ends.
   const float CIRCLE = 92.0;
   float flakes(vec2 p, float thin) {
     // p: east-west, north-south on a plane overhead, in flake rows.
     float k = 0.0;
+    float ang0 = p.x / CIRCLE * 6.28318;
+    vec2 ring0 = vec2(cos(ang0), sin(ang0)) * (CIRCLE / 6.28318);
+    // Drifts: a slow noise taken round the sky (seamless), sloping a little, decides where flakes gather.
+    float drift = vnoise(ring0 * 0.11 + vec2(p.y * 0.09, p.y * 0.05)) * 0.65 + vnoise(ring0 * 0.31 - p.y * 0.17) * 0.35;
+    float gather = smoothstep(0.38, 0.68, drift);
     for (int o = 0; o < 2; o++) {
       vec2 q = p + vec2(float(o) * 0.37, float(o) * 0.5);
       float row = floor(q.y);
       float fy = fract(q.y);
       // A whole number of flakes round the sky in every row, so the dome has no seam.
-      float n = floor(CIRCLE / (1.3 + 0.9 * hash11(row * 1.9)));
+      float n = floor(CIRCLE / (1.1 + 1.6 * hash11(row * 1.9 + float(o) * 5.0)));
       float per = CIRCLE / n;
       float x = q.x + hash11(row * 3.7 + float(o)) * CIRCLE;
       float cell = mod(floor(x / per), n);
       float fx = fract(x / per);
       float r = hash12(vec2(cell, row + float(o) * 17.0));
-      float len = 0.6 + 0.36 * r;
-      float start = 0.5 * (1.0 - len);
+      float r2 = hash12(vec2(cell * 1.3 + 4.0, row * 0.7 + float(o)));
+      float len = 0.35 + 0.6 * r;
+      float start = 0.5 * (1.0 - len) + (r2 - 0.5) * (1.0 - len) * 0.8;
       // Ragged edges from noise taken round a circle, so it too closes without a seam.
       float ang = x / CIRCLE * 6.28318;
       vec2 ring = vec2(cos(ang), sin(ang)) * (CIRCLE / 6.28318);
       float rag = vnoise(ring * 5.0 + q.y * vec2(5.0, 3.0)) * 0.45 + vnoise(ring * 23.0 + q.y * vec2(9.0, 7.0)) * 0.3;
-      float inX = smoothstep(start - 0.008, start + 0.008, fx + (rag - 0.35) * 0.35) * (1.0 - smoothstep(start + len - 0.008, start + len + 0.008, fx - (rag - 0.35) * 0.35));
-      float th = 0.13 + 0.13 * hash12(vec2(cell * 2.1, row + 0.5));
-      float cy = 0.5 + (hash12(vec2(cell * 0.7, row * 2.3)) - 0.5) * 0.3;
-      float inY = 1.0 - smoothstep(th - 0.012, th + 0.012, abs(fy - cy) + (rag - 0.35) * 0.16);
-      float keep = step(0.3 + 0.25 * float(o) + 0.4 * thin, hash12(vec2(cell + 0.37, row * 1.7 + float(o))));
+      float u = clamp((fx - start) / len, 0.0, 1.0);
+      float inX = smoothstep(start - 0.008, start + 0.008, fx + (rag - 0.35) * 0.3) * (1.0 - smoothstep(start + len - 0.008, start + len + 0.008, fx - (rag - 0.35) * 0.3));
+      // Lens and puffs: thickest a little off-centre, a scallop of 2 to 4 puffs along the top.
+      float puffs = 2.0 + floor(r2 * 3.0);
+      float lens = pow(sin(3.14159 * pow(u, 0.8 + 0.5 * r2)), 0.6);
+      float scallop = 0.75 + 0.25 * abs(sin(u * puffs * 3.14159));
+      float th = (0.09 + 0.16 * hash12(vec2(cell * 2.1, row + 0.5))) * lens * scallop;
+      float cy = 0.5 + (hash12(vec2(cell * 0.7, row * 2.3)) - 0.5) * 0.35;
+      float dy = fy - cy;
+      // Flat underneath, rounded above.
+      float inY = 1.0 - smoothstep(th - 0.012, th + 0.012, (dy < 0.0 ? -dy * 1.6 : dy) + (rag - 0.35) * 0.12);
+      float keep = step(0.25 + 0.2 * float(o) + 0.45 * thin + 0.5 * (1.0 - gather), hash12(vec2(cell + 0.37, row * 1.7 + float(o))));
       k = max(k, inX * inY * keep);
     }
     return k;
@@ -87,9 +101,9 @@ const skyFragment = /* glsl */ `
       float elev = degrees(asin(clamp(y, 0.0, 1.0)));
       float az = atan(d.z, d.x);
       vec2 p = vec2(az / 6.28318 * CIRCLE + uDrift.x, 27.0 * log(elev + 24.8));
-      float band = smoothstep(0.6, 3.0, elev) * (1.0 - smoothstep(30.0, 52.0, elev));
+      float band = smoothstep(0.6, 3.0, elev) * (1.0 - smoothstep(24.0, 44.0, elev));
       // Thinner overhead: fewer flakes survive as the sky deepens.
-      float thin = smoothstep(14.0, 40.0, elev);
+      float thin = smoothstep(12.0, 34.0, elev);
       // (Not fwidth(p.x): the azimuth jumps at the seam.)
       float aa = 1.0 - smoothstep(0.3, 0.7, fwidth(p.y));
       float k = flakes(p, thin) * band * aa * uClouds;
@@ -115,6 +129,7 @@ export const seaFragment = /* glsl */ `
   uniform vec3 uFar;
   uniform vec3 uLine;
   uniform vec3 uFoam;
+  uniform vec3 uInk;
   uniform vec3 uEye;
   uniform float uTime;
   uniform float uRow;      // metres between rows of waves
@@ -123,10 +138,11 @@ export const seaFragment = /* glsl */ `
   ${noise}
 
   // Distance (in rows) to the nearest scalloped line: rows along x, each a chain of shallow arcs.
-  float waves(vec2 p, float t, out float crest) {
+  float waves(vec2 p, float t, out float crest, out float side) {
     float row = floor(p.y);
     float best = 1.0;
     crest = 0.0;
+    side = 1.0;
     for (int k = -1; k <= 1; k++) {
       float r = row + float(k);
       float per = 1.6 + 0.6 * hash11(r * 1.7);
@@ -139,6 +155,7 @@ export const seaFragment = /* glsl */ `
       float cut = step(0.32, hash12(vec2(floor(x), r * 3.3)));
       if (cut > 0.5 && dy < best) {
         best = dy;
+        side = p.y - ly;
         crest = smoothstep(0.1, 0.0, abs(fx - 0.5)) * step(0.93, hash12(vec2(floor(x) + 0.5, r))) * 0.6;
       }
     }
@@ -148,16 +165,25 @@ export const seaFragment = /* glsl */ `
   void main() {
     vec2 q = vW.xz;
     float dist = length(q - uEye.xz);
-    vec3 col = mix(uNear, uFar, smoothstep(4.0, uFarDist, dist));
+    // Two blocks of blue, wiped deeper toward the horizon: the darker for the troughs, the lighter for each wave's face.
+    float far = smoothstep(4.0, uFarDist, dist);
+    vec3 deep = mix(uNear * 0.78, uFar, far);
+    vec3 face = mix(uNear * 1.1, mix(uFar, uNear, 0.35), far);
     vec2 p = vec2(q.x, q.y / uRow);
     // Waves turn the same way everywhere: rows run east-west.
-    float crest;
-    float dRow = waves(vec2(p.x, p.y), uTime, crest);
+    float crest, side;
+    float dRow = waves(vec2(p.x, p.y), uTime, crest, side);
     float w = fwidth(p.y);
-    float line = 1.0 - smoothstep(w * 0.6, w * 1.6 + 0.02, dRow);
-    line *= 1.0 - smoothstep(0.12, 0.35, w);
-    col = mix(col, uLine, line * 0.85);
-    col = mix(col, uFoam, crest * line);
+    float fade = 1.0 - smoothstep(0.12, 0.35, w);
+    // The face: a band on the near side of each cut line (toward the viewer's south), its far edge hard.
+    float band = (1.0 - smoothstep(0.3 - w, 0.3 + w, side)) * step(0.0, side) * fade;
+    vec3 col = mix(deep, face, band);
+    // The key block: an ink line along each wave, and a thin pale line of spray riding just inside it.
+    float ink = (1.0 - smoothstep(w * 0.7, w * 1.7 + 0.015, dRow)) * fade;
+    col = mix(col, uInk, ink * mix(0.9, 0.5, far));
+    float spray = (1.0 - smoothstep(w * 0.5, w * 1.3 + 0.01, abs(side - 0.08))) * step(0.0, side) * fade;
+    col = mix(col, uLine, spray * 0.9);
+    col = mix(col, uFoam, crest * max(ink, spray));
     gl_FragColor = vec4(col, 1.0);
   }
 `;
@@ -171,6 +197,7 @@ export function seaMaterial(opts: { near: string; far: string; line: string; row
       uFar: { value: new THREE.Color(opts.far) },
       uLine: { value: new THREE.Color(opts.line) },
       uFoam: { value: new THREE.Color('#f1ecdf') },
+      uInk: { value: new THREE.Color('#12254a') },
       uEye: { value: new THREE.Vector3() },
       uTime: { value: 0 },
       uRow: { value: opts.row },
