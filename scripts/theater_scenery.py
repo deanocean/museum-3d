@@ -137,25 +137,17 @@ def elevation(s, h, side=1):
     tb = (h >= 11.6) & (h < top)
     col[tb] = SHADE
     col[tb & (frac(s / 0.24) < 0.5) & (h < 12.25)] = STONE
-    # Urns over the pilasters: foot, round body, lid (broad: the flats see the street edge-on).
-    du_u = np.abs(np.abs(du) - bay / 2)
+    # The skyline: each palace's own height (SCALE), its balustrade, and at its two ends a broad pedestal
+    # with a squat urn (thin finials and statues only turned into spikes: the flats see the street edge-on).
+    s_end = np.minimum(s_in, PALACE_LEN - s_in)
     hu = h - top
-    urn = (((du_u / 0.5) ** 2 + ((hu - 0.5) / 0.34) ** 2) < 1) | ((du_u < 0.22) & (hu >= 0) & (hu < 0.2)) | ((du_u < 0.26 * np.clip(1 - (hu - 0.8) / 0.32, 0, 1)) & (hu >= 0.8) & (hu < 1.12))
-    urn &= hu >= 0
-    building |= urn
-    col[urn] = STONE_LIT
-    # Statues over the middle of each bay of the grander fronts: a plinth, a robed figure, a head.
-    hs = h - top
-    stat = (HEAD[pi_] == 2) | ((HEAD[pi_] == 1) & (np.floor(s / bay) % 2 == 0))
-    plinth = stat & (np.abs(du) < 0.6) & (hs >= 0) & (hs < 0.35)
-    robe_w = 0.36 + 0.16 * np.clip(1 - (hs - 0.35) / 1.3, 0, 1)
-    robe = stat & (hs >= 0.35) & (hs < 1.75) & (np.abs(du + 0.08 * np.sin(hs * 3)) < robe_w)
-    arm = stat & (hs >= 1.2) & (hs < 1.42) & (du > 0) & (du < 0.85)
-    head = stat & (((du / 0.22) ** 2 + ((hs - 1.88) / 0.15) ** 2) < 1)
-    fig = plinth | robe | arm | head
-    building |= fig
-    col[fig] = STONE * 0.9
-    col[robe & (du > 0.04)] = SHADE * 1.2
+    ped = (s_end > 0.15) & (s_end < 1.35) & (hu >= 0) & (hu < 0.45)
+    urn = (s_end > 0.15) & (((np.abs(s_end - 0.75) / 0.55) ** 2 + ((hu - 0.8) / 0.38) ** 2) < 1)
+    knob = (s_end > 0.15) & (np.abs(s_end - 0.75) < 0.12) & (hu >= 1.1) & (hu < 1.3)
+    fin = ped | urn | knob
+    building |= fin
+    col[fin] = STONE_LIT
+    col[ped & (hu < 0.08)] = SHADE
     # Quoins at each palace's ends, a dark slot between neighbours.
     edge = np.minimum(s_in, PALACE_LEN - s_in)
     quoin = (edge < 0.75) & (h < top) & (edge > 0.12)
@@ -179,6 +171,7 @@ def sky(h, s):
 
 
 PROFILES = []
+BASE_MASK = []
 
 
 def rdp(pts, tol):
@@ -236,12 +229,16 @@ def paint_flat(i, side):
     # The sky is cut away with the flat's top; painted dark so filtering at the cut leaves no pale fringe.
     sk = np.broadcast_to(SHADE * 0.35, col.shape)
     out = np.where(building[..., None], col, sk)
-    # Below the street's level the fronts' base runs on down into shadow: no painted paving (on an
-    # upright board it read as a slope), only the flat's foot darkening toward the stage floor.
+    # Below the street's level the fronts stand on a plain plinth: a moulded course, then smooth dark
+    # stone (no painted paving: on an upright board it read as a slope).
     ground = hy < 0
     if ground.any():
-        base = STONE * 0.42 * np.clip(1 + hy * HK / 2.5, 0.3, 1)[..., None]
+        hb = -hy * HK
+        base = np.broadcast_to(SHADE * 0.95, out.shape).copy()
+        base[hb < 0.18] = STONE_LIT * 0.8
+        base[(hb >= 0.18) & (hb < 0.3)] = SHADE * 0.6
         out = np.where(ground[..., None], base, out)
+    BASE_MASK.append(ground)
     # Painted light from the upper left of the stage: a broad warm wash, stronger high up.
     wash = 0.85 + 0.25 * np.clip(hy / 12, 0, 1)
     out = out * wash[..., None]
@@ -251,6 +248,7 @@ def paint_flat(i, side):
     a = np.asarray(img).astype(np.float32) / 255
     # The scene painter's hand: lines a little soft, a brushy mottle, the canvas weave, grime low down.
     a = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8))).astype(np.float32) / 255
+    img_clean = a.copy()
     mott = rng.normal(0, 1, (CELL_H // 24 + 2, CELL_W // 24 + 2)).astype(np.float32)
     mott = np.asarray(Image.fromarray(((mott * 0.5 + 0.5).clip(0, 1) * 255).astype(np.uint8)).resize((CELL_W, CELL_H), Image.BICUBIC)).astype(np.float32) / 255
     strokes = rng.normal(0, 1, (CELL_H, CELL_W // 6)).astype(np.float32)
@@ -279,6 +277,10 @@ def paint_flat(i, side):
     a = a * (1 - fl) + np.array([0.42, 0.36, 0.28]) * (0.7 + 0.3 * mott[..., None]) * fl
     seam = np.exp(-((yy - CELL_H * 0.52) / 2.5) ** 2) * 0.25
     a = a * (1 - seam)[..., None]
+    # The plinth keeps only the weave and a soft mottle: flakes and blots there read as dirt, not age.
+    g = np.asarray(Image.fromarray(BASE_MASK[-1].astype(np.uint8) * 255).resize((CELL_W, CELL_H), Image.BILINEAR)).astype(np.float32)[..., None] / 255
+    clean = img_clean * (k * edge)[..., None]
+    a = a * (1 - g) + clean * g
     return np.clip(a, 0, 1)
 
 

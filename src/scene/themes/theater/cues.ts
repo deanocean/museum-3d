@@ -31,10 +31,10 @@ export interface Cue {
   works: Record<string, number>;
 }
 
-const bay = (id: string): Cue => ({ house: 0.2, stage: 0.09, works: { [id]: 1, [NIGHT_WATCH]: 0.22 } });
+const bay = (id: string): Cue => ({ house: 0.3, stage: 0.12, works: { [id]: 1, [NIGHT_WATCH]: 0.22 } });
 
 export const CUES: Record<CueId, Cue> = {
-  house: { house: 1, stage: 1, works: { [NIGHT_WATCH]: 1 } },
+  house: { house: 1, stage: 1, works: { [NIGHT_WATCH]: 1.3 } },
   L1: bay(BAY_PAINTING.L1),
   R1: bay(BAY_PAINTING.R1),
   L2: bay(BAY_PAINTING.L2),

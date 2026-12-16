@@ -32,7 +32,7 @@ export const THEATER_VEIL: VeilLook = { base: '#0b0806', mist: '#1c140d', stars:
  */
 export const BAKE: Record<Layer, { color: string; k: number }> = {
   house: { color: '#ffd0a0', k: 1.7 },
-  stage: { color: '#ffd4a6', k: 1.25 },
+  stage: { color: '#ffd4a6', k: 1.55 },
   // The dark above is cool: shadows go a little blue-grey against the candles' amber.
   fill: { color: '#4c5c82', k: 0.2 },
 };
@@ -185,7 +185,7 @@ function materials(lightMap: THREE.Texture, scenery: THREE.Texture) {
       0.15,
     );
   const lacquer = (kind: 'lm' | 'vc') =>
-    bakedMaterial(kind, kind === 'lm' ? { map: tiling('european_walnut_veneer_04', 'diff', 0.5), color: '#2a2522', roughness: 0.3 } : { color: '#120d0b', roughness: 0.32 }, lightMap, 0.25);
+    bakedMaterial(kind, kind === 'lm' ? { map: tiling('european_walnut_veneer_04', 'diff', 0.5), color: '#2a2522', roughness: 0.55 } : { color: '#120d0b', roughness: 0.5 }, lightMap, 0.25);
   const out: Record<string, THREE.MeshStandardMaterial> = {
     'lm:wood': wood('lm'),
     'vc:wood': wood('vc'),
@@ -348,6 +348,7 @@ function useCues(group: React.RefObject<THREE.Group | null>) {
   const inv = useMemo(() => new THREE.Matrix4(), []);
   const local = useMemo(() => new THREE.Vector3(), []);
   const look = useMemo(() => new THREE.Vector3(), []);
+  const pending = useRef<{ cue: CueId; since: number }>({ cue: 'house', since: 0 });
   useFrame(({ camera, clock }, delta) => {
     const g = group.current;
     if (!g) return;
@@ -357,6 +358,12 @@ function useCues(group: React.RefObject<THREE.Group | null>) {
       local.copy(camera.position).applyMatrix4(inv);
       camera.getWorldDirection(look).transformDirection(inv);
       cue = DEBUG.force ?? cueAt(local.x, local.z, look.x, DEBUG.cue);
+    }
+    // A new cue is taken only once it has held for a moment: lingering on the line between two bays,
+    // or glancing across the stage, does not start the lights swapping back and forth.
+    if (cue !== DEBUG.cue && !DEBUG.force) {
+      if (pending.current.cue !== cue) pending.current = { cue, since: clock.elapsedTime };
+      if (clock.elapsedTime - pending.current.since < 0.45) cue = DEBUG.cue;
     }
     DEBUG.cue = cue;
     const c = CUES[cue];
@@ -382,7 +389,7 @@ function toLocal(v: THREE.Vector3, placement: { position: readonly [number, numb
 
 /** Which paintings' lights show as shafts in the smoke, and how strongly. */
 // (Not the Meninas: daylight through a window is broad and soft; its shaft hung in the air like a searchlight.)
-const BEAMS: Record<string, number> = { 'calling-st-matthew': 0.08, 'night-watch': 0.045 };
+const BEAMS: Record<string, number> = { 'calling-st-matthew': 0.08, 'night-watch': 0.04 };
 
 export function TheaterTheme({ room }: ThemeProps) {
   const { placement, def } = room;
@@ -410,7 +417,7 @@ export function TheaterTheme({ room }: ThemeProps) {
           const from = toLocal(s.position, placement);
           const to = toLocal(s.target, placement);
           const id = p.painting.id;
-          return { from, to, radius: Math.tan(s.angle) * s.position.distanceTo(s.target) * 0.8, color: s.color, strength: BEAMS[id], level: () => LEVEL.works[id] ?? 0 };
+          return { from, to, radius: Math.tan(s.angle) * s.position.distanceTo(s.target) * 0.75, color: s.color, strength: BEAMS[id], level: () => LEVEL.works[id] ?? 0 };
         }),
     [def.id, placement],
   );
@@ -418,7 +425,8 @@ export function TheaterTheme({ room }: ThemeProps) {
     <group ref={group} position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
       {assets && <Built assets={assets} />}
       {assets && <Flames points={house} level={() => LEVEL.house} />}
-      {assets && <Flames points={stage} level={() => LEVEL.stage} />}
+      {/* The wing and foot lights are shuttered outright for a bay's scene: a flame left burning there, its light gone, looked false. */}
+      {assets && <Flames points={stage} level={() => Math.max(0, (LEVEL.stage - 0.16) / 0.84)} />}
       {candles.map((c) => (
         <Flames key={c.id} points={c.at} size={1.25} level={() => Math.min(1, LEVEL.works[c.id] * 1.5)} />
       ))}

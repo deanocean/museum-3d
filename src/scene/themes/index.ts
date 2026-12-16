@@ -211,15 +211,18 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
       custom: {
         // Caravaggio: one hard raking light from high on the right, the angle of the light in the picture
         // (from over the next wing flat), its shaft seen in the smoke; the frame's shadow falls across.
-        'calling-st-matthew': { from: [2.3, 4.2, 2.6], color: '#ffe9c8', intensity: 46, penumbra: 0.18, shadow: true },
-        // Artemisia: only the candle on its stand at her left (scripts/blender/theater.py, painting_candles).
-        'judith-maidservant': { from: [-1.34, 0.145, 0.375], at: [-0.1, -0.1, 0], color: '#ffa850', intensity: 5.2, angle: 1.3, penumbra: 1 },
-        // La Tour: the candle on the little table at her left, below the picture's middle.
-        'penitent-magdalen': { from: [-1.01, -0.43, 0.455], at: [0.05, 0.05, 0], color: '#ffa850', intensity: 4.2, angle: 1.3, penumbra: 1 },
-        // Velázquez: broad, soft daylight from the right, as from the windows down the side of the room.
-        'las-meninas': { from: [1.9, 3.5, 3.4], color: '#e9ecf0', intensity: 64, penumbra: 1, angle: 0.62 },
+        'calling-st-matthew': { from: [2.3, 4.2, 2.6], color: '#ffe9c8', intensity: 50, angle: 0.56, penumbra: 0.5, shadow: true },
+        // Artemisia: only the candle on its stand at her left (scripts/blender/theater.py, painting_candles:
+        // keep these in step with it; meta.json paintingCandles has the flame's room-local position).
+        'judith-maidservant': { from: [-1.0, 0.145, 0.575], at: [0.15, -0.3, 0], color: '#ffa850', intensity: 6.5, angle: 1.4, penumbra: 1 },
+        // La Tour: the candle on the little table at her left, below the picture's middle; aimed a little
+        // down, so it lights the table top as well as the canvas.
+        'penitent-magdalen': { from: [-0.75, -0.43, 0.505], at: [0.2, -0.6, 0], color: '#ffa850', intensity: 6.5, angle: 1.45, penumbra: 1 },
+        // Velázquez: broad, soft daylight from the right, as from the windows down the side of the room:
+        // brightest at the canvas's right edge, falling off across it.
+        'las-meninas': { from: [3.6, 1.2, 1.7], at: [-0.5, 0, 0], color: '#e9ecf0', intensity: 55, angle: 0.95, penumbra: 1 },
         // Rembrandt: a stage lamp high on the left, as the light falls on the lieutenant and the girl.
-        'night-watch': { from: [-3.2, 4.6, 4.2], color: '#ffd8a0', intensity: 110, penumbra: 0.55, shadow: true },
+        'night-watch': { from: [-3.2, 4.6, 4.2], at: [-0.3, -0.35, 0], color: '#ffd8a0', intensity: 120, angle: 0.56, penumbra: 0.8, shadow: true },
       },
     },
     label: 'dark',

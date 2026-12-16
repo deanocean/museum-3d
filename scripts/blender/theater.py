@@ -1372,6 +1372,12 @@ def _shell(m, F, y, z, size):
     lathe(m, [(max(0, x), yy) for x, yy in shell], F @ T(0, y, z) @ Matrix.Rotation(math.pi / 2, 4, "X") @ S(1, 0.35, 1), sides=20, arc=(0, math.pi), radius=lambda rr, a: rr * (1 - 0.15 * abs(math.sin(7 * a))))
 
 
+def bay_margin(w):
+    """The lacquered panel's margin round a side-wall painting: narrower for the small works, so the
+    dark round them does not swallow them."""
+    return min(0.9, 0.35 * w + 0.2)
+
+
 def bays():
     """Round each painting on the side walls, a lacquered wall from the floor up: skirting, a dado with
     its own panel, a sill under the painting, a raised panel in a gilt moulding round it, a cornice over
@@ -1390,7 +1396,7 @@ def bays():
         F = frame_at(V(x, 0, z), WALL_EX[p["wall"]], UP)
         rot = F.to_3x3()
         w, h, cy = p["width"], p["height"], p["y"]
-        pw = w + 0.9
+        pw = w + bay_margin(w)
         ly = cy - h / 2 - 0.14  # the sill's top
         y1 = cy + h / 2 + 0.5
         up_n = lambda q: Station(q, UP, n)  # noqa: E731
@@ -1446,9 +1452,10 @@ def painting_candles():
         side = 1 if p["wall"] == "west" else -1  # into the room along x
         # The visitor faces the wall: their left is +z on the west wall, -z on the east.
         left = 1 if p["wall"] == "west" else -1
-        pw = p["width"] + 0.9
+        pw = p["width"] + bay_margin(p["width"])
         if p["id"] == "judith-maidservant":
-            b = V(x + side * 0.42, 0, z + left * (pw / 2 + 0.18))
+            # In front of the panel's left edge, far enough out that its light falls across the canvas.
+            b = V(x + side * 0.62, 0, z + left * (pw / 2 - 0.06))
             # Tripod foot, a turned shaft with knops, a drip pan, the pricket and a tall candle.
             for k in range(3):
                 a = 2 * math.pi * k / 3 + 0.3
@@ -1457,13 +1464,13 @@ def painting_candles():
             place(wax, lathe_piece([(0.0, 0.0), (0.024, 0.0), (0.024, 0.3), (0.018, 0.315), (0.0, 0.32)], sides=10), T(b.x, 1.34, b.z))
             PAINTING_CANDLES[p["id"]] = [round(c, 4) for c in (b.x, 1.34 + 0.32 + 0.035, b.z)]
         elif p["id"] == "penitent-magdalen":
-            b = V(x + side * 0.5, 0, z + left * (pw / 2 + 0.05))
+            b = V(x + side * 0.55, 0, z + left * (pw / 2 - 0.04))
             # A gueridon: three splayed legs, a turned stem, a round top with a moulded edge.
             for k in range(3):
                 a = 2 * math.pi * k / 3 + 0.5
                 tube(woodv, [b + V(0.0, 0.22, 0.0), b + V(0.17 * math.cos(a), 0.06, 0.17 * math.sin(a)), b + V(0.22 * math.cos(a), 0.0, 0.22 * math.sin(a))], 0.022, sides=6)
             place(woodv, lathe_piece([(0.0, 0.0), (0.05, 0.0), (0.045, 0.08), (0.03, 0.15), (0.04, 0.3), (0.028, 0.45), (0.03, 0.55), (0.05, 0.58), (0.0, 0.6)], sides=12), T(b.x, 0.12, b.z))
-            place(woodv, lathe_piece([(0.0, 0.0), (0.22, 0.0), (0.24, 0.015), (0.24, 0.03), (0.225, 0.04), (0.0, 0.04)], sides=28), T(b.x, 0.72, b.z))
+            place(woodv, lathe_piece([(0.0, 0.0), (0.29, 0.0), (0.31, 0.015), (0.31, 0.03), (0.295, 0.04), (0.0, 0.04)], sides=32), T(b.x, 0.72, b.z))
             place(gilt, lathe_piece([(0.0, 0.0), (0.06, 0.0), (0.065, 0.012), (0.03, 0.03), (0.016, 0.05), (0.02, 0.16), (0.04, 0.18), (0.042, 0.19), (0.018, 0.2), (0.0, 0.2)], sides=14), T(b.x, 0.76, b.z))
             place(wax, lathe_piece([(0.0, 0.0), (0.017, 0.0), (0.017, 0.12), (0.012, 0.13), (0.0, 0.133)], sides=10), T(b.x, 0.96, b.z))
             PAINTING_CANDLES[p["id"]] = [round(c, 4) for c in (b.x, 0.96 + 0.133 + 0.03, b.z)]
