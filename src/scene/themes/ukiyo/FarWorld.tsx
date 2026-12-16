@@ -53,7 +53,7 @@ const skyFragment = /* glsl */ `
     vec2 ring0 = vec2(cos(ang0), sin(ang0)) * (CIRCLE / 6.28318);
     // Drifts: a slow noise taken round the sky (seamless), sloping a little, decides where flakes gather.
     float drift = vnoise(ring0 * 0.11 + vec2(p.y * 0.09, p.y * 0.05)) * 0.65 + vnoise(ring0 * 0.31 - p.y * 0.17) * 0.35;
-    float gather = smoothstep(0.38, 0.68, drift);
+    float gather = smoothstep(0.4, 0.66, drift);
     for (int o = 0; o < 2; o++) {
       vec2 q = p + vec2(float(o) * 0.37, float(o) * 0.5);
       float row = floor(q.y);
@@ -78,12 +78,12 @@ const skyFragment = /* glsl */ `
       float puffs = 2.0 + floor(r2 * 3.0);
       float lens = pow(sin(3.14159 * pow(u, 0.8 + 0.5 * r2)), 0.6);
       float scallop = 0.75 + 0.25 * abs(sin(u * puffs * 3.14159));
-      float th = (0.09 + 0.16 * hash12(vec2(cell * 2.1, row + 0.5))) * lens * scallop;
+      float th = (0.13 + 0.15 * hash12(vec2(cell * 2.1, row + 0.5))) * lens * scallop;
       float cy = 0.5 + (hash12(vec2(cell * 0.7, row * 2.3)) - 0.5) * 0.35;
       float dy = fy - cy;
       // Flat underneath, rounded above.
       float inY = 1.0 - smoothstep(th - 0.012, th + 0.012, (dy < 0.0 ? -dy * 1.6 : dy) + (rag - 0.35) * 0.12);
-      float keep = step(0.25 + 0.2 * float(o) + 0.45 * thin + 0.5 * (1.0 - gather), hash12(vec2(cell + 0.37, row * 1.7 + float(o))));
+      float keep = step(0.25 + 0.2 * float(o) + 0.35 * thin + 0.6 * (1.0 - gather), hash12(vec2(cell + 0.37, row * 1.7 + float(o))));
       k = max(k, inX * inY * keep);
     }
     return k;

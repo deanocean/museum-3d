@@ -259,7 +259,7 @@ const sakuraNagashi: Paint = (ctx, W, H) => {
 
 /** 雲 Auspicious clouds: banks of round lobes with curling tails, pale on light indigo-green. */
 const kumo: Paint = (ctx, W, H) => {
-  ground(ctx, W, H, '#3d8f9c', 61);
+  ground(ctx, W, H, '#4a9fac', 61);
   const r = rng(62);
   const cloud = (x: number, y: number, s: number, flip: number) => {
     ctx.save();
@@ -283,7 +283,7 @@ const kumo: Paint = (ctx, W, H) => {
     ctx.bezierCurveTo(-1.8, 0.32, -1.3, 0.42, -0.9, 0.42);
     ctx.fill();
     // The curls inside each lobe, in the ground colour.
-    ctx.strokeStyle = '#3d8f9c';
+    ctx.strokeStyle = '#4a9fac';
     ctx.lineWidth = 0.045;
     ctx.lineCap = 'round';
     for (const [lx, ly, lr] of lobes.slice(1, 4)) {
@@ -299,6 +299,7 @@ const kumo: Paint = (ctx, W, H) => {
   };
   const spots: [number, number, number, number][] = [
     [0.25, 0.18, 0.095, 1], [0.72, 0.42, 0.08, -1], [0.3, 0.68, 0.085, -1], [0.8, 0.9, 0.07, 1], [0.95, 0.15, 0.05, -1],
+    [0.55, 0.06, 0.06, -1], [0.08, 0.45, 0.065, 1], [0.6, 0.72, 0.055, 1],
   ];
   for (const [x, y, s, f] of spots) for (const [dx, dy] of WRAP(W, H)) cloud(x * W + dx, y * H + dy, s * W * (0.9 + r() * 0.2), f);
 };

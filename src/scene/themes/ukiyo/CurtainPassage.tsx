@@ -70,8 +70,8 @@ const PROFILE: [number, [number, number, number]][] = [
   [-0.4, [0.82, 0.7, 0.55]],
   [0.9, [0.5, 0.36, 0.22]],
   [2.6, [0.42, 0.27, 0.15]],
-  [4.3, [0.24, 0.2, 0.24]],
-  [5.5, [0.2, 0.3, 0.44]],
+  [4.3, [0.4, 0.3, 0.36]],
+  [5.5, [0.3, 0.44, 0.62]],
   [6.7, [0.36, 0.55, 0.85]],
   [7.6, [0.7, 0.88, 1.15]],
   [8.6, [1.1, 1.2, 1.3]],
@@ -375,7 +375,9 @@ export function CurtainPassage({ passage }: { passage: Passage }) {
       // Pushed ahead to stay a hand's breadth in front, then let go of as one passes; slid aside, away from the body.
       let pushT = rel < -0.5 ? 0 : rel < 0.3 ? rel + 0.5 : Math.max(0, 0.8 - (rel - 0.3) * 1.3);
       pushT *= overlap * g.dir * (strip.li === 0 ? 0.35 : 1);
-      const spreadT = overlap * Math.sign(-off || 1) * -0.32 * Math.max(0, 1 - Math.abs(rel - 0.15) / 0.75) * (strip.li === 0 ? 0.4 : 1);
+      // Parted like a noren by a hand ahead of the body: it starts to open before one reaches it, so the next layer shows through.
+      const part = smooth(rel, -0.85, -0.25) * (1 - smooth(rel, 0.35, 1.0));
+      const spreadT = -Math.sign(off || 1) * overlap * 0.55 * part * (strip.li === 0 ? 0.5 : 1);
       const pushing = Math.abs(pushT) > Math.abs(g.push) - 0.02 && Math.abs(pushT) > 0.01;
       const [k1, c1] = pushing ? [80, 15] : [14, 2.6];
       for (let i = 0; i < 2; i++) {
