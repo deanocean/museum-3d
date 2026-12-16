@@ -24,6 +24,8 @@ const vertex = /* glsl */ `
   uniform float uTop;
   uniform float uContact;
   uniform float uPush;
+  uniform float uHem;        // the hem's own swing: it trails the push and overshoots as the cloth falls back
+  uniform float uContactX;   // where across the strip the body meets it (strip-local x)
   uniform float uSpread;
   uniform float uTime;
   uniform float uWind;
@@ -40,12 +42,17 @@ const vertex = /* glsl */ `
     float vc = clamp((uTop - uContact) / uLen, 0.15, 0.95);
     // Folds at the rod, bends most down to where the body meets it, then hangs on below.
     float bend = v < vc ? pow(v / vc, 1.7) : 1.0 + (v - vc) / max(1.0 - vc, 0.05) * 0.2;
-    float push = uPush * bend;
+    // Pushed hardest where the body meets it: the cloth bellies round that spot, its far edge lags behind.
+    float dx = p.x - uContactX;
+    float belly = mix(0.45, 1.0, exp(-dx * dx / 0.18));
+    // Below the contact the hem has a will of its own.
+    float hemW = smoothstep(vc * 0.7, 1.0, v);
+    float push = mix(uPush * belly, uHem * mix(0.7, 1.0, belly), hemW) * bend;
     vec3 d = vec3(uSpread * bend, 0.0, push);
     // At rest the cloth is never flat: soft folds run down from the rod, opening toward the hem.
     d.z += (0.35 + 0.65 * v) * (0.03 * sin(p.x * 8.5 + uPhase) + 0.012 * sin(p.x * 21.0 + uPhase * 2.7));
     // Pushed cloth gathers into a few soft folds across its width.
-    d.z += abs(uPush) * 0.07 * v * sin(p.x * 11.0 + uPhase * 3.0);
+    d.z += abs(uPush) * 0.09 * v * sin(p.x * 11.0 + uPhase * 3.0) + abs(uPush - uHem) * 0.12 * v * sin(p.x * 7.0 - uPhase);
     // Pushed, the hem lifts a little: the cloth's length is spent going out, not down.
     d.y += push * push * 0.45 / max(uLen * v + 0.3, 0.3);
     // The breeze: a gust rolls in from the sea every so often; the hem swells slowly, ripples faster.
@@ -85,6 +92,7 @@ const fragment = /* glsl */ `
   uniform float uBottom;
   uniform vec3 uLightSea;    // light on the sea side (+z), at this layer
   uniform vec3 uLightLobby;  // light on the lobby side (−z)
+  uniform vec3 uThroughSea;  // what of the sea side's light comes through (the open day, cooled and dimmed by the cloth)
   uniform vec4 uGlowSea;     // a lantern on the sea side: x, height, radius, strength
   uniform vec4 uGlowLobby;
   uniform vec3 uGlowColor;
@@ -116,7 +124,7 @@ const fragment = /* glsl */ `
     // Which side the eye is on: the front face looks to the sea.
     bool seaSide = gl_FrontFacing;
     vec3 near = seaSide ? uLightSea + uGlowColor * wash(uGlowSea, at) : uLightLobby + uGlowColor * wash(uGlowLobby, at);
-    vec3 far = seaSide ? uLightLobby + uGlowColor * glow(uGlowLobby, at) : uLightSea + uGlowColor * glow(uGlowSea, at);
+    vec3 far = seaSide ? uLightLobby + uGlowColor * glow(uGlowLobby, at) : uThroughSea + uGlowColor * glow(uGlowSea, at);
 
     // Folds catch a little less light where they turn away.
     vec3 n = normalize(vNormalW);
@@ -126,14 +134,14 @@ const fragment = /* glsl */ `
 
     // Through the cloth: tinted by the dye, most where it was left pale.
     float lum = dot(dye, vec3(0.299, 0.587, 0.114));
-    float pass = uThin * mix(0.12, 1.0, smoothstep(0.1, 0.75, lum));
+    float pass = uThin * mix(0.35, 1.0, smoothstep(0.1, 0.75, lum));
     // Hems: the sleeve at the top and the hem at the foot are doubled cloth; the side hems a little too.
     float fromTop = uTop - vLocal.y;
     float fromFoot = vLocal.y - uBottom;
     float edge = uHalfW - abs(vLocal.x);
     float doubled = max(max(1.0 - smoothstep(0.06, 0.075, fromTop), 1.0 - smoothstep(0.025, 0.035, fromFoot)), (1.0 - smoothstep(0.012, 0.02, edge)) * 0.6);
     pass *= 1.0 - doubled * 0.7;
-    vec3 col = dye * near * 0.35 * (0.45 + 0.55 * fold) * (1.0 - doubled * 0.12) + dye * dye * far * pass * 2.6 * mix(0.8, 1.0, fold);
+    vec3 col = dye * near * 0.5 * (0.45 + 0.55 * fold) * (1.0 - doubled * 0.12) + dye * mix(dye, vec3(1.0), 0.35) * far * pass * 1.7 * mix(0.8, 1.0, fold);
 
     gl_FragColor = vec4(col, 1.0);
     #include <fog_fragment>
@@ -173,6 +181,9 @@ export function clothMaterial(p: StripParams): THREE.ShaderMaterial {
         uBottom: { value: p.bottom },
         uContact: { value: 1.15 },
         uPush: { value: 0 },
+        uHem: { value: 0 },
+        uContactX: { value: 0 },
+        uThroughSea: { value: new THREE.Color() },
         uSpread: { value: 0 },
         uTime: { value: 0 },
         uWind: { value: 0.03 },

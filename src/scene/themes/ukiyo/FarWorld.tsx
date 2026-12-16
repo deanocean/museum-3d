@@ -101,7 +101,7 @@ const skyFragment = /* glsl */ `
       float elev = degrees(asin(clamp(y, 0.0, 1.0)));
       float az = atan(d.z, d.x);
       vec2 p = vec2(az / 6.28318 * CIRCLE + uDrift.x, 27.0 * log(elev + 24.8));
-      float band = smoothstep(0.6, 3.0, elev) * (1.0 - smoothstep(24.0, 44.0, elev));
+      float band = smoothstep(0.6, 3.0, elev) * (1.0 - smoothstep(15.0, 30.0, elev));
       // Thinner overhead: fewer flakes survive as the sky deepens.
       float thin = smoothstep(12.0, 34.0, elev);
       // (Not fwidth(p.x): the azimuth jumps at the seam.)
@@ -178,12 +178,11 @@ export const seaFragment = /* glsl */ `
     // The face: a band on the near side of each cut line (toward the viewer's south), its far edge hard.
     float band = (1.0 - smoothstep(0.3 - w, 0.3 + w, side)) * step(0.0, side) * fade;
     vec3 col = mix(deep, face, band);
-    // The key block: an ink line along each wave, and a thin pale line of spray riding just inside it.
+    // The key block: an ink line along each wave.
     float ink = (1.0 - smoothstep(w * 0.7, w * 1.7 + 0.015, dRow)) * fade;
     col = mix(col, uInk, ink * mix(0.9, 0.5, far));
-    float spray = (1.0 - smoothstep(w * 0.5, w * 1.3 + 0.01, abs(side - 0.08))) * step(0.0, side) * fade;
-    col = mix(col, uLine, spray * 0.9);
-    col = mix(col, uFoam, crest * max(ink, spray));
+    // Only now and then a crest is cut white.
+    col = mix(col, uFoam, crest * ink);
     gl_FragColor = vec4(col, 1.0);
   }
 `;

@@ -54,7 +54,7 @@ function ground(ctx: CanvasRenderingContext2D, W: number, H: number, color: stri
     const dark = r() < 0.5;
     for (const [dx, dy] of WRAP(W, H)) {
       const g = ctx.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, rad);
-      const a = amount * (0.3 + r() * 0.7);
+      const a = amount * 0.3 * (0.3 + r() * 0.7);
       g.addColorStop(0, dark ? `rgba(0,0,0,${a})` : `rgba(255,255,255,${a * 0.6})`);
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
@@ -75,7 +75,7 @@ function resist(ctx: CanvasRenderingContext2D, color: string, width: number) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.shadowColor = color;
-  ctx.shadowBlur = width * 0.6;
+  ctx.shadowBlur = width * 0.2;
 }
 
 function plain(ctx: CanvasRenderingContext2D) {
@@ -88,7 +88,7 @@ function plain(ctx: CanvasRenderingContext2D) {
 
 /** 麻の葉 Hemp leaf: a six-pointed star in every hexagon of a triangle lattice. Tile: one rhombus pair, s × s√3. */
 const asanoha: Paint = (ctx, W, H) => {
-  ground(ctx, W, H, '#b5552d', 11);
+  ground(ctx, W, H, '#c8643a', 11);
   const s = W; // lattice side
   const h = (s * Math.sqrt(3)) / 2;
   resist(ctx, '#f4e2c2', W * 0.012);
@@ -123,7 +123,7 @@ const asanoha: Paint = (ctx, W, H) => {
 
 /** 七宝 Seven treasures: circles overlapping a quarter each way, a small four-petal flower where four meet. Tile 2r × 2r. */
 const shippo: Paint = (ctx, W, H) => {
-  ground(ctx, W, H, '#d6a034', 23, 0.06);
+  ground(ctx, W, H, '#e2b23e', 23, 0.06);
   const r = W / 2;
   resist(ctx, '#5c3a17', W * 0.018);
   ctx.beginPath();
@@ -156,7 +156,7 @@ const shippo: Paint = (ctx, W, H) => {
 
 /** 矢絣 Arrow feathers: columns of chevrons, purple and white turn about, each column half a step from the next. */
 const yagasuri: Paint = (ctx, W, H) => {
-  ground(ctx, W, H, '#5d3d7c', 37, 0.06);
+  ground(ctx, W, H, '#7b55a3', 37, 0.06);
   const col = W / 2;
   const step = H / 2;
   ctx.fillStyle = '#f2e9ee';
@@ -229,15 +229,16 @@ const sakuraNagashi: Paint = (ctx, W, H) => {
   // Bands of water, each three lines that swell and curl over at the crest.
   for (let b = 0; b < 4; b++) {
     const y0 = (b / 4) * H;
-    for (let l = 0; l < 3; l++) {
-      ctx.beginPath();
-      for (let i = 0; i <= 120; i++) {
-        const x = (i / 120) * W;
-        const y = y0 + l * H * 0.022 + Math.sin((x / W) * Math.PI * 2 * 2 + b * 1.7) * H * 0.04;
-        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    for (const dy of [0, H, -H])
+      for (let l = 0; l < 3; l++) {
+        ctx.beginPath();
+        for (let i = 0; i <= 120; i++) {
+          const x = (i / 120) * W;
+          const y = dy + y0 + l * H * 0.022 + Math.sin((x / W) * Math.PI * 2 * 2 + b * 1.7) * H * 0.04;
+          i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        }
+        ctx.stroke();
       }
-      ctx.stroke();
-    }
   }
   plain(ctx);
   const r = rng(52);
@@ -259,7 +260,7 @@ const sakuraNagashi: Paint = (ctx, W, H) => {
 
 /** 雲 Auspicious clouds: banks of round lobes with curling tails, pale on light indigo-green. */
 const kumo: Paint = (ctx, W, H) => {
-  ground(ctx, W, H, '#4a9fac', 61);
+  ground(ctx, W, H, '#5bb3bd', 61);
   const r = rng(62);
   const cloud = (x: number, y: number, s: number, flip: number) => {
     ctx.save();
@@ -283,7 +284,7 @@ const kumo: Paint = (ctx, W, H) => {
     ctx.bezierCurveTo(-1.8, 0.32, -1.3, 0.42, -0.9, 0.42);
     ctx.fill();
     // The curls inside each lobe, in the ground colour.
-    ctx.strokeStyle = '#4a9fac';
+    ctx.strokeStyle = '#5bb3bd';
     ctx.lineWidth = 0.045;
     ctx.lineCap = 'round';
     for (const [lx, ly, lr] of lobes.slice(1, 4)) {
@@ -496,11 +497,13 @@ const greatWaves: Paint = (ctx, W, H) => {
         ty /= l;
         // Outward normal (away from the body: to the left of the path's direction).
         const nx = ty, ny = -tx;
-        const len = 0.07 * (1 - i / lip.length * 0.5);
+        const jr = rng(200 + i);
+        const len = 0.07 * (1 - (i / lip.length) * 0.5) * (0.6 + 0.8 * jr());
+        const lean = 0.4 + 0.6 * jr();
         ctx.beginPath();
         ctx.moveTo(px - tx * 0.022, py - ty * 0.022);
-        ctx.quadraticCurveTo(px + nx * len, py + ny * len, px + nx * len * 0.9 + tx * len * 0.7, py + ny * len * 0.9 + ty * len * 0.7);
-        ctx.quadraticCurveTo(px + nx * len * 0.55 + tx * len * 0.35, py + ny * len * 0.55 + ty * len * 0.35, px + tx * 0.022, py + ty * 0.022);
+        ctx.quadraticCurveTo(px + nx * len, py + ny * len, px + nx * len * 0.9 + tx * len * lean, py + ny * len * 0.9 + ty * len * lean);
+        ctx.quadraticCurveTo(px + nx * len * 0.55 + tx * len * lean * 0.5, py + ny * len * 0.55 + ty * len * lean * 0.5, px + tx * 0.022, py + ty * 0.022);
         ctx.closePath();
         ctx.fillStyle = foam;
         ctx.fill();
@@ -559,12 +562,12 @@ export type ClothId = 'noren' | 'asanoha' | 'shippo' | 'yagasuri' | 'sakura' | '
 /** [painter, canvas px w, h, repeat metres (w) or null for a picture] — a repeat's height follows the canvas's aspect. */
 const DESIGNS: Record<ClothId, [Paint, number, number, number | null]> = {
   noren: [norenWaves, 2048, 1232, null],
-  asanoha: [asanoha, 1024, 1774, 0.3],
-  shippo: [shippo, 1024, 1024, 0.26],
+  asanoha: [asanoha, 1024, 1774, 0.24],
+  shippo: [shippo, 1024, 1024, 0.22],
   yagasuri: [yagasuri, 1024, 1280, 0.28],
-  sakura: [sakuraNagashi, 1024, 1024, 0.9],
-  kumo: [kumo, 1024, 1024, 0.95],
-  seigaiha: [seigaiha, 1024, 1024, 0.3],
+  sakura: [sakuraNagashi, 1024, 1024, 0.62],
+  kumo: [kumo, 1024, 1024, 0.75],
+  seigaiha: [seigaiha, 1024, 1024, 0.24],
   waves: [greatWaves, 2048, 2512, null],
 };
 

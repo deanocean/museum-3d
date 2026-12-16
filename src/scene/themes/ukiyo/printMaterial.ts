@@ -114,7 +114,7 @@ const fragment = /* glsl */ `
       boardTone = (step(0.5, hash12(vec2(row, joint))) - 0.5) * up;
       grainUV = vec2(p.y * 0.6, (row + fa) * 1.0);
     }
-    col *= 1.0 + boardTone * 0.16;
+    col *= 1.0 + boardTone * 0.3;
 
     if (uGrain > 0.0) {
       vec2 g = uPlank.w > 0.5 ? grainUV : (uGrainAxis == 0 ? vO.yz : uGrainAxis == 1 ? vO.xz : vO.xy).yx;

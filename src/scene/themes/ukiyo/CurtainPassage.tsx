@@ -53,11 +53,15 @@ const LAYERS: Layer[] = [
   { z: 7.35, design: 'waves', strips: [[-1.08, 2.2], [1.1, 2.16]], bottom: 0.22, top: 5.5, thin: 0.7 },
 ];
 
-/** Paper lanterns between the first layers: [x, height, s]. */
+/**
+ * Floor lanterns (andon) standing by the walls between the first layers, [x, height of the glow, s]:
+ * their light pools on the floor and leaks under the hems, and glows through the cloth beside them.
+ */
 const LANTERNS: [number, number, number][] = [
-  [0.9, 3.95, 1.88],
-  [-1.0, 3.7, 2.83],
-  [0.55, 4.05, 3.78],
+  [-1.92, 0.5, 0.93],
+  [1.92, 0.5, 1.88],
+  [-1.92, 0.5, 2.83],
+  [1.92, 0.5, 3.78],
 ];
 const LANTERN_COLOR = new THREE.Color(1.0, 0.6, 0.26).multiplyScalar(2.2);
 
@@ -109,7 +113,7 @@ const surfaceFragment = /* glsl */ `
   uniform vec3 uColor;
   uniform float uKind;       // 0 plain, 1 floor boards, 2 wall boards
   uniform sampler2D uProfile;
-  uniform vec3 uLanterns[3];
+  uniform vec3 uLanterns[4];
   uniform vec3 uLanternColor;
   uniform float uHalfL;
   varying vec3 vP;
@@ -119,28 +123,30 @@ const surfaceFragment = /* glsl */ `
 
   void main() {
     float s = vP.z + uHalfL;
-    vec3 light = texture2D(uProfile, vec2(clamp((s + 0.6) / 9.6, 0.0, 1.0), 0.5)).rgb * 2.0 * 2.2;
+    vec3 light = texture2D(uProfile, vec2(clamp((s + 0.6) / 9.6, 0.0, 1.0), 0.5)).rgb * 2.0 * 2.6;
     vec3 n = normalize(vN);
     // Light from the depth comes mostly from above and from the open ends; the corners stay dark.
     float k = 0.45 + 0.35 * max(n.y, 0.0) + 0.2 * abs(n.z);
     float low = vP.y < 0.01 ? 1.0 : mix(0.55, 1.0, smoothstep(0.0, 2.5, vP.y));
     vec3 col = light * k * low;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
       vec3 d = uLanterns[i] - vP;
       float r2 = dot(d, d);
       float lam = max(dot(n, normalize(d)), 0.0);
-      col += uLanternColor * 0.9 * lam / (1.0 + r2 * 1.6);
+      col += uLanternColor * 1.2 * lam / (1.0 + r2 * 2.2);
     }
     vec3 base = uColor;
-    if (uKind > 0.5) {
+    if (uKind > 1.5 && vP.y > 1.1) base = vec3(0.32, 0.27, 0.2);
+    if (uKind > 1.5 && abs(vP.y - 1.1) < 0.04) base = vec3(0.05, 0.035, 0.025);
+    if (uKind > 0.5 && (uKind < 1.5 || vP.y < 1.1)) {
       // Boards: along the hall on the floor, upright on the walls; a dark seam between, each board its own tone.
       float a = (uKind < 1.5 ? vP.x : vP.z) / 0.24;
       float row = floor(a);
       float f = fract(a);
       float w = fwidth(a);
       float seam = 1.0 - smoothstep(0.0, max(w * 1.2, 0.03), min(f, 1.0 - f));
-      base *= 0.9 + 0.2 * hash11(row * 3.7);
-      base = mix(base, base * 0.35, seam);
+      base *= step(0.5, hash11(row * 3.7)) > 0.5 ? 1.12 : 0.86;
+      base = mix(base, vec3(0.006, 0.006, 0.012), seam * 0.9);
     }
     gl_FragColor = vec4(base * col, 1.0);
   }
@@ -171,54 +177,60 @@ function surfaceMaterial(color: string, kind: 0 | 1 | 2, shared: Record<string, 
 
 // ---------------------------------------------------------------------------
 
-/** A paper lantern (chōchin): ribbed paper glowing warm, black-lacquered rims, hung on a cord. */
+/** A floor lantern (andon): a paper box in a dark wooden frame on four short legs, glowing warm, its lattice showing. */
 function Lantern({ at }: { at: [number, number, number] }) {
-  const [x, y, z] = at;
-  const geo = useMemo(() => {
-    const pts: THREE.Vector2[] = [];
-    for (let i = 0; i <= 16; i++) {
-      const t = i / 16;
-      pts.push(new THREE.Vector2(0.075 + 0.11 * Math.sin(Math.PI * t), -0.24 + 0.48 * t));
-    }
-    return new THREE.LatheGeometry(pts, 20);
-  }, []);
+  const [x, , z] = at;
   const paper = useMemo(() => {
     const c = document.createElement('canvas');
-    c.width = 64;
+    c.width = 128;
     c.height = 256;
     const ctx = c.getContext('2d')!;
     const g = ctx.createLinearGradient(0, 0, 0, 256);
-    g.addColorStop(0, '#d98a3a');
-    g.addColorStop(0.5, '#ffe2a8');
-    g.addColorStop(1, '#d98a3a');
+    g.addColorStop(0, '#f2b867');
+    g.addColorStop(0.55, '#ffe6b0');
+    g.addColorStop(1, '#f6c47a');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 64, 256);
-    // The bamboo ribs show as fine darker rings through the paper.
-    ctx.fillStyle = 'rgba(120,50,10,0.35)';
-    for (let i = 8; i < 256; i += 13) ctx.fillRect(0, i, 64, 2);
+    ctx.fillRect(0, 0, 128, 256);
+    // The lattice behind the paper: a cross bar or two and the frame's edge, as shadows.
+    ctx.fillStyle = 'rgba(90,40,10,0.55)';
+    ctx.fillRect(0, 0, 128, 6);
+    ctx.fillRect(0, 250, 128, 6);
+    ctx.fillRect(0, 0, 5, 256);
+    ctx.fillRect(123, 0, 5, 256);
+    ctx.fillStyle = 'rgba(90,40,10,0.3)';
+    ctx.fillRect(0, 84, 128, 3);
+    ctx.fillRect(0, 170, 128, 3);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }, []);
   const mats = useMemo(
     () => ({
-      paper: new THREE.MeshBasicMaterial({ map: paper, color: new THREE.Color(1.6, 1.4, 1.2) }),
-      rim: new THREE.MeshBasicMaterial({ color: '#120d0a' }),
+      paper: new THREE.MeshBasicMaterial({ map: paper, color: new THREE.Color(1.7, 1.45, 1.2) }),
+      frame: new THREE.MeshBasicMaterial({ color: '#160f0b' }),
     }),
     [paper],
   );
-  useEffect(() => () => (geo.dispose(), paper.dispose(), mats.paper.dispose(), mats.rim.dispose()), [geo, paper, mats]);
+  useEffect(() => () => (paper.dispose(), mats.paper.dispose(), mats.frame.dispose()), [paper, mats]);
+  const W = 0.3;
+  const H = 0.62;
+  const foot = 0.16;
   return (
-    <group position={[x, y, z]}>
-      <mesh geometry={geo} material={mats.paper} />
-      {[0.24, -0.24].map((h) => (
-        <mesh key={h} position-y={h} material={mats.rim}>
-          <cylinderGeometry args={[0.085, 0.085, 0.05, 16]} />
+    <group position={[x, 0, z]}>
+      <mesh position-y={foot + H / 2} material={mats.paper}>
+        <boxGeometry args={[W, H, W]} />
+      </mesh>
+      {/* Corner posts from the floor to the top rail, and the rails. */}
+      {[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, k]) => (
+        <mesh key={`${i}${k}`} position={[(i * (W + 0.02)) / 2, (foot + H + 0.03) / 2, (k * (W + 0.02)) / 2]} material={mats.frame}>
+          <boxGeometry args={[0.03, foot + H + 0.03, 0.03]} />
         </mesh>
       ))}
-      <mesh position-y={(5.6 - y + 0.26) / 2} material={mats.rim}>
-        <cylinderGeometry args={[0.006, 0.006, 5.6 - y - 0.26, 4]} />
-      </mesh>
+      {[foot, foot + H].map((y) => (
+        <mesh key={y} position-y={y} material={mats.frame}>
+          <boxGeometry args={[W + 0.05, 0.03, W + 0.05]} />
+        </mesh>
+      ))}
     </group>
   );
 }
@@ -228,6 +240,9 @@ function Lantern({ at }: { at: [number, number, number] }) {
 interface StripState {
   push: number;
   pushV: number;
+  /** The hem, on a looser spring of its own: it trails the push and swings past as it falls back. */
+  hem: number;
+  hemV: number;
   spread: number;
   spreadV: number;
   /** +1 when the visitor comes from the lobby (pushing toward the sea), −1 the other way. */
@@ -258,15 +273,19 @@ export function CurtainPassage({ passage }: { passage: Passage }) {
         m.uniforms.uLightSea.value.copy(lightAt(layer.z + 0.45, c));
         m.uniforms.uLightLobby.value.copy(lightAt(layer.z - 0.45, c));
         // The last layer's sea face stands in the open day: lit as fully as the print world around it.
-        if (li === LAYERS.length - 1) m.uniforms.uLightSea.value.setRGB(3.0, 2.95, 2.8);
+        m.uniforms.uThroughSea.value.copy(m.uniforms.uLightSea.value);
+        if (li === LAYERS.length - 1) {
+          m.uniforms.uLightSea.value.setRGB(3.0, 2.95, 2.8);
+          m.uniforms.uThroughSea.value.setRGB(0.55, 0.78, 1.15);
+        }
         // The breeze off the sea: the last layers move most.
         m.uniforms.uWind.value = 0.012 + 0.05 * Math.pow(li / (LAYERS.length - 1), 1.6);
         if (li === 0) m.uniforms.uContact.value = layer.bottom + 0.3;
         m.uniforms.uGlowColor.value.copy(LANTERN_COLOR);
         // Lanterns on either side of this layer, within one gap.
         for (const [lx, ly, ls] of LANTERNS) {
-          if (ls > layer.z && ls - layer.z < 1.0) m.uniforms.uGlowSea.value.set(lx, ly, 0.5, 2.6);
-          if (ls < layer.z && layer.z - ls < 1.0) m.uniforms.uGlowLobby.value.set(lx, ly, 0.5, 2.6);
+          if (ls > layer.z && ls - layer.z < 1.0) m.uniforms.uGlowSea.value.set(lx, ly, 0.55, 2.4);
+          if (ls < layer.z && layer.z - ls < 1.0) m.uniforms.uGlowLobby.value.set(lx, ly, 0.55, 2.4);
         }
         const geometry = new THREE.PlaneGeometry(width, layer.top - layer.bottom, Math.max(4, Math.round(width * 11)), 36);
         geometry.translate(0, -(layer.top - layer.bottom) / 2, 0);
@@ -306,7 +325,7 @@ export function CurtainPassage({ passage }: { passage: Passage }) {
   useEffect(() => () => intro.dispose(), [intro]);
 
   const meshes = useRef<(THREE.Mesh | null)[]>([]);
-  const state = useRef<StripState[]>(strips.map(() => ({ push: 0, pushV: 0, spread: 0, spreadV: 0, dir: 1, touching: false })));
+  const state = useRef<StripState[]>(strips.map(() => ({ push: 0, pushV: 0, hem: 0, hemV: 0, spread: 0, spreadV: 0, dir: 1, touching: false })));
   const origin = useMemo(() => new THREE.Vector2(a[0], a[1]), [a]);
   const along = useMemo(() => new THREE.Vector2(b[0] - a[0], b[1] - a[1]).normalize(), [a, b]);
   const last = useRef<{ approach: string | null; door: string | null }>({ approach: null, door: null });
@@ -385,8 +404,12 @@ export function CurtainPassage({ passage }: { passage: Passage }) {
         g.push += g.pushV * dt;
         g.spreadV += (k1 * (spreadT - g.spread) - c1 * g.spreadV) * dt;
         g.spread += g.spreadV * dt;
+        g.hemV += (22 * (g.push - g.hem) - 2.2 * g.hemV) * dt;
+        g.hem += g.hemV * dt;
       }
       m.uniforms.uPush.value = g.push;
+      m.uniforms.uHem.value = g.hem;
+      if (overlap > 0.05) m.uniforms.uContactX.value = THREE.MathUtils.clamp(off, -half, half);
       m.uniforms.uSpread.value = g.spread;
       const touching = Math.abs(pushT) > 0.12;
       if (touching && !g.touching && time - lastBrush.current > 0.12) {
