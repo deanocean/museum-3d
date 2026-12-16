@@ -77,6 +77,19 @@
     "licence": "Public domain",
     "fetchedAt": "2026-12-08"
   },
+  "great-wave": {
+    "file": "paintings/great-wave.jpg",
+    "fullFile": "paintings/great-wave@full.jpg",
+    "width": 2048,
+    "height": 1377,
+    "originalWidth": 3859,
+    "originalHeight": 2594,
+    "trimmed": false,
+    "sha256": "9bc2ec10e0cd31061dace23df9daed8821eafa4a91b9264616a8dbe1c3618bf3",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/45434",
+    "licence": "CC0 (Met Open Access)",
+    "fetchedAt": "2026-12-16"
+  },
   "judith-maidservant": {
     "file": "paintings/judith-maidservant.jpg",
     "fullFile": "paintings/judith-maidservant@full.jpg",
@@ -101,19 +114,6 @@
     "sha256": "9b278954135d0342887d800ecb02799b26be45036cee27cf5a2efd451160afe8",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Las_Meninas,_by_Diego_Vel%C3%A1zquez,_from_Prado_in_Google_Earth.jpg",
     "licence": "Public domain",
-    "fetchedAt": "2026-12-16"
-  },
-  "great-wave": {
-    "file": "paintings/great-wave.jpg",
-    "fullFile": "paintings/great-wave@full.jpg",
-    "width": 2048,
-    "height": 1377,
-    "originalWidth": 3859,
-    "originalHeight": 2594,
-    "trimmed": false,
-    "sha256": "9bc2ec10e0cd31061dace23df9daed8821eafa4a91b9264616a8dbe1c3618bf3",
-    "sourceUrl": "https://www.metmuseum.org/art/collection/search/45434",
-    "licence": "CC0 (Met Open Access)",
     "fetchedAt": "2026-12-16"
   },
   "little-street": {
