@@ -33,5 +33,8 @@ for k, t in enumerate(steps, 1):
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-ss', f'{t:.3f}', '-t', '1.1', '-i', SRC,
                     '-af', 'afade=t=in:d=0.02,afade=t=out:st=0.75:d=0.35,loudnorm=I=-20:TP=-3,aresample=44100',
                     '-ac', '1', '-b:a', '96k', f'public/sounds/wading-{k}.mp3'], check=True)
-json.dump({'wading': len(steps)}, open('src/content/generated/sound-sprites.json', 'w'))
+path = 'src/content/generated/sound-sprites.json'
+sprites = json.load(open(path))
+sprites['wading'] = len(steps)
+json.dump(sprites, open(path, 'w'))
 print(len(steps), 'steps at', [round(t, 2) for t in steps])

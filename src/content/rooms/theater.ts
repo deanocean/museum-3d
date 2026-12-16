@@ -128,11 +128,14 @@ const BLOCKED: BlockedArea[] = [
     { kind: 'furniture' as const, outline: rect(HOUSE.cx - FLATS.inner - 0.65, z - 0.05, HOUSE.cx - FLATS.inner - 0.25, z - 0.5) },
     { kind: 'furniture' as const, outline: rect(HOUSE.cx + FLATS.inner + 0.25, z - 0.05, HOUSE.cx + FLATS.inner + 0.65, z - 0.5) },
   ]),
-  // The two leaves of the door at the top of the corridor: the east one shut, the west one ajar into
-  // the house (55°, about a metre to slip through). Footprints from scripts/blender/theater.py
-  // (THEATER_DOORS=1 prints them).
-  { kind: 'wall', outline: [[0.923, -5.647], [-0.234, -5.987], [-0.256, -5.91], [0.9, -5.571]] },
-  { kind: 'wall', outline: [[-1.427, -6.319], [-0.485, -7.072], [-0.435, -7.01], [-1.377, -6.257]] },
+  // The two leaves of the double door at the top of the corridor, as they stand swung open into the
+  // house against their reveals (88°: theater/TheaterTheme.tsx DOOR.wide; they stand shut to a crack
+  // until the visitor reaches them). Turned from the leaves in meta.json door.leaves.
+  { kind: 'wall', outline: [[0.95, -5.599], [1.249, -6.767], [1.172, -6.787], [0.873, -5.619]] },
+  { kind: 'wall', outline: [[-1.364, -6.275], [-0.984, -7.42], [-1.06, -7.445], [-1.44, -6.301]] },
+  // The velvet curtains tied back either side of the corridor's lobby end, their hems on the floor.
+  { kind: 'furniture', outline: rect(-CORRIDOR.halfWidth, -0.12, -0.95, -0.55) },
+  { kind: 'furniture', outline: rect(0.95, -0.12, CORRIDOR.halfWidth, -0.55) },
 ];
 
 /** First match wins: the slopes, then the flats; the stage is the default floor (0). */

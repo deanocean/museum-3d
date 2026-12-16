@@ -59,6 +59,11 @@ export interface CustomSpot {
    * spot can be kept low and light the space round the work in the picture's own direction.
    */
   canvas?: number;
+  /**
+   * The framing light gathered into a pool instead of edge to edge: brightest (peak) round `at` (the
+   * canvas's u, v from its lower left), falling to `edge` beyond `radius` (in canvas widths).
+   */
+  pool?: { at: [number, number]; radius: number; edge: number; peak: number };
 }
 
 export interface ThemeEntry {
@@ -223,19 +228,19 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
       custom: {
         // Caravaggio: one hard raking light from high on the right, the angle of the light in the picture
         // (from over the next wing flat), its shaft seen in the smoke; the frame's shadow falls across.
-        'calling-st-matthew': { from: [2.3, 4.2, 2.6], at: [0.3, -0.2, 0], color: '#ffe9c8', intensity: 30, angle: 0.5, penumbra: 0.5, shadow: true, canvas: 0.32 },
+        'calling-st-matthew': { from: [2.3, 4.2, 2.6], at: [0.3, -0.2, 0], color: '#ffe9c8', intensity: 30, angle: 0.5, penumbra: 0.5, shadow: true, canvas: 0.32, pool: { at: [0.62, 0.62], radius: 0.75, edge: 0.62, peak: 1.25 } },
         // Artemisia: only the candle on its stand at her left (scripts/blender/theater.py, painting_candles:
         // keep these in step with it; meta.json paintingCandles has the flame's room-local position).
-        'judith-maidservant': { from: [-0.904, 0.145, 0.62], at: [0.15, -0.3, 0], color: '#ffa850', intensity: 4.2, angle: 1.4, penumbra: 1, canvas: 0.28 },
+        'judith-maidservant': { from: [-0.904, 0.145, 0.62], at: [0.15, -0.3, 0], color: '#ffa850', intensity: 2.4, angle: 1.4, penumbra: 1, canvas: 0.32, pool: { at: [0.3, 0.6], radius: 0.8, edge: 0.6, peak: 1.25 } },
         // La Tour: the candle on the little table at her left, below the picture's middle; aimed a little
         // down, so it lights the table top as well as the canvas.
-        'penitent-magdalen': { from: [-0.674, -0.427, 0.55], at: [0.2, -0.6, 0], color: '#ffa850', intensity: 4.2, angle: 1.45, penumbra: 1, canvas: 0.28 },
+        'penitent-magdalen': { from: [-0.674, -0.427, 0.55], at: [0.2, -0.6, 0], color: '#ffa850', intensity: 2.6, angle: 1.45, penumbra: 1, canvas: 0.31, pool: { at: [0.42, 0.45], radius: 0.75, edge: 0.6, peak: 1.25 } },
         // Velázquez: broad, soft daylight from the right, as from the windows down the side of the room:
         // brightest at the canvas's right edge, falling off across it. Kept inside the bay (the wing flat
         // beyond is at 2.5 m to the right): from further off it lit the flats too.
-        'las-meninas': { from: [2.1, 1.3, 1.3], at: [-0.7, -0.1, 0], color: '#f3ece0', intensity: 18, angle: 0.8, penumbra: 1, canvas: 0.3 },
+        'las-meninas': { from: [2.0, 1.1, 1.7], at: [-1.0, -0.2, 0], color: '#f0e4cf', intensity: 12, angle: 0.8, penumbra: 1, canvas: 0.38, pool: { at: [0.78, 0.55], radius: 0.85, edge: 0.65, peak: 1.2 } },
         // Rembrandt: a stage lamp high on the left, its pool on the captain, the lieutenant and the girl.
-        'night-watch': { from: [-2.2, 5.0, 5.5], at: [0.3, -0.7, 0], color: '#ffd8a0', intensity: 70, angle: 0.36, penumbra: 0.9, shadow: true, canvas: 0.3 },
+        'night-watch': { from: [-2.2, 5.0, 5.5], at: [0.3, -0.7, 0], color: '#ffd8a0', intensity: 70, angle: 0.36, penumbra: 0.9, shadow: true, canvas: 0.34, pool: { at: [0.5, 0.36], radius: 0.6, edge: 0.45, peak: 1.5 } },
       },
     },
     label: 'dark',
@@ -243,8 +248,9 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     // Dark and warm: only the gilt takes much of it (as reflection); the bake carries the light.
     // Cool from above, warm round the sides: the gilt picks up a little of both.
     environment: { zenith: '#232a38', horizon: '#5a4430', ground: '#140d08', intensity: 0.8 },
-    ambience: 'quiet',
-    footsteps: 'stone',
+    // An empty wooden theatre: its long dark tail, boots on boards, creaks, a harpsichord far off (audio/ambience.ts).
+    ambience: 'theater',
+    footsteps: 'wood',
     isolated: true,
     veil: THEATER_VEIL,
     // Stage smoke: a thin, cool haze, enough to show the shafts of light and to let the far house sink into the dark.

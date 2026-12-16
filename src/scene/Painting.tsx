@@ -98,6 +98,24 @@ export function Painting({ placed, theme }: PaintingProps) {
   useFrame(() => {
     if (framed && canvasMat.current) canvasMat.current.emissiveIntensity = framed * (canvasLevel.get(painting.id) ?? 0);
   });
+  // The framing light gathered into a pool on the canvas (spot.custom[id].pool), if the theme asks.
+  const pool = framed ? own?.pool : undefined;
+  const poolCompile = useMemo(() => {
+    if (!pool) return undefined;
+    return (shader: THREE.WebGLProgramParametersWithUniforms) => {
+      shader.uniforms.uPool = { value: new THREE.Vector4(pool.at[0], pool.at[1], pool.radius, w / h) };
+      shader.uniforms.uPoolK = { value: new THREE.Vector2(pool.edge, pool.peak) };
+      shader.fragmentShader = 'uniform vec4 uPool;\nuniform vec2 uPoolK;\n' + shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+  {
+    vec2 q = ( vMapUv - uPool.xy ) * vec2( 1.0, 1.0 / uPool.w );
+    float d = length( q ) / uPool.z;
+    totalEmissiveRadiance *= mix( uPoolK.y, uPoolK.x, smoothstep( 0.15, 1.0, d ) );
+  }`,
+      );
+    };
+  }, [pool, w, h]);
   const quality = useMuseum((s) => s.quality);
   const image = texture.image as
     | (CanvasImageSource & { width: number; height: number })
@@ -197,6 +215,7 @@ export function Painting({ placed, theme }: PaintingProps) {
                 key={relief ? relief.uuid : "flat"}
                 map={texture}
                 {...(framed ? { emissiveMap: texture, emissive: framingColor, emissiveIntensity: 0 } : {})}
+                {...(poolCompile ? { onBeforeCompile: poolCompile, customProgramCacheKey: () => `pool-${painting.id}` } : {})}
                 roughness={0.62}
                 metalness={0}
                 normalMap={relief}

@@ -294,7 +294,7 @@ def write_gltf(objs, vc, ranges, out_dir):
     total = 0
     for key, o in sorted(objs.items()):
         me = o.data
-        mode, mat = key.split(":")
+        mode, mat, *part = key.split(":")
         me.calc_loop_triangles()
         nl = len(me.loops)
         co = np.zeros(len(me.vertices) * 3, np.float32)
@@ -362,7 +362,7 @@ def write_gltf(objs, vc, ranges, out_dir):
             materials.append({"name": mat})
             mat_index[mat] = len(materials) - 1
         meshes_.append({"name": key, "primitives": [{"attributes": attrs, "indices": ia, "material": mat_index[mat]}]})
-        nodes.append({"name": key, "mesh": len(meshes_) - 1, "translation": [float(x) for x in centre], "scale": [float(x) for x in half], "extras": {"mode": mode, "mat": mat}})
+        nodes.append({"name": key, "mesh": len(meshes_) - 1, "translation": [float(x) for x in centre], "scale": [float(x) for x in half], "extras": {"mode": mode, "mat": mat, **({"part": part[0]} if part else {})}})
         total += len(P)
         print(f"  {key}: {len(P)} verts, {len(idx) // 3} tris")
     binc = b"".join(bin_parts)
