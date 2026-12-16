@@ -707,7 +707,7 @@ def _yaw(n):
     return Ry(math.atan2(n.x, n.z))
 
 
-def sconce(F):
+def sconce(F, w=None):
     """A wall sconce at F (z out of the wall): an oval backplate, a scrolled arm, a pan and a candle."""
     gilt = M_("gilt", "vc")
     wax = M_("wax", "vc")
@@ -723,7 +723,7 @@ def sconce(F):
     top = arm[-1] + ey * 0.03
     place(gilt, lathe_piece([(0.0, 0.0), (0.03, 0.0), (0.07, 0.035), (0.075, 0.045), (0.02, 0.05), (0.018, 0.08), (0.0, 0.08)], sides=12), T(*top) @ S(1))
     place(wax, lathe_piece([(0.0, 0.0), (0.016, 0.0), (0.016, 0.16), (0.012, 0.172), (0.0, 0.175)], sides=10), T(*(top + V(0, 0.08, 0))))
-    FLAMES["house"].append([round(c, 4) for c in (top + V(0, 0.08 + 0.21, 0))] + [FLAME_W["sconce"]])
+    FLAMES["house"].append([round(c, 4) for c in (top + V(0, 0.08 + 0.21, 0))] + [FLAME_W["sconce"] if w is None else w])
 
 
 # ...... the corridor .................................................................................................
@@ -793,6 +793,10 @@ def corridor():
             box(woodv, T(x - side * 0.03, (yb + yt) / 2, z), 0.06, yt - yb, 0.22)
             box(gilt, T(x - side * 0.062, (yb + yt) / 2 + 0.3, z), 0.006, yt - yb - 1.6, 0.012)
             box(woodv, T(0, yt - 0.1, z), hw * 2, 0.2, 0.16)
+    # Two low candles on the way up, one each side, so the climb shows in the dark: one by the
+    # curtains at the lobby end, one half way up; the door's crack stays the brightest thing ahead.
+    for side, z in ((1, -0.95), (-1, -2.45)):
+        sconce(frame_at(V(side * (hw - 0.005), floor_y(z) + 2.05, z), V(0, 0, side), UP), w=0.22)
     # Ceiling: boards, rising with the floor.
     zc = zs + [zfar]
     for za, zb in zip(zc, zc[1:]):
@@ -865,7 +869,9 @@ DOOR_META = {}
 # The curtains at the lobby end of the corridor: depth inside the doorway, the tie-back's height.
 PORT_Z = -0.32
 PORT_TIE = 1.15
-PORT_TOP = 3.62
+PORT_TOP = 3.9
+# (the pelmet hangs over the curtains' heads, in front of them)
+PELMET_TOP = 4.17
 
 
 def portiere(side, hw, dw):
@@ -927,7 +933,7 @@ def pelmet(hw):
     gilt = M_("gilt", "vc")
     z = PORT_Z - 0.1
     n = 48
-    top, depth = PORT_TOP + 0.55, 0.42
+    top, depth = PELMET_TOP, 0.42
     pts_t, pts_b = [], []
     for i in range(n + 1):
         x = -hw + 0.04 + (2 * hw - 0.08) * i / n

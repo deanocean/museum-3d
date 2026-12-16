@@ -490,7 +490,7 @@ interface CandleOut {
 }
 
 /** The Night Watch's glow at full (uGlow). */
-const GLOW = 1.6;
+const GLOW = 5;
 const SNUFF = { start: 1.6, sconce: 0.42, candle: 0.11, fade: 0.45, relight: 2.6, stage: 0.34 };
 
 function candleOut(meta: TheaterMeta): CandleOut {
@@ -667,7 +667,7 @@ function useTheater(group: React.RefObject<THREE.Group | null>, door: DoorLeaves
       LEVEL.works[id] = ease(LEVEL.works[id], c.works[id] ?? 0);
       const f = id in CANDLE_PHASE ? flicker(t, CANDLE_PHASE[id]) : 1;
       // As the house goes dark, the Night Watch comes up: at the end it is all there is.
-      const swell = id === NIGHT_WATCH ? 1 + 0.85 * dark : 1;
+      const swell = id === NIGHT_WATCH && cue === 'nightWatch' ? 0.75 + 1.35 * dark : 1;
       spotGain.set(id, LEVEL.works[id] * f * swell);
       // (the candlelit canvases breathe with their candle, less)
       canvasLevel.set(id, LEVEL.works[id] * (1 + (f - 1) * 0.4) * swell);
@@ -774,7 +774,7 @@ export function TheaterTheme({ room }: ThemeProps) {
       {assets && <Built assets={assets} onDoor={setDoor} />}
       {assets && <Flames points={house} level={() => LEVEL.house} each={out?.lit} />}
       {/* The wing and foot lights are shuttered outright for a bay's scene: a flame left burning there, its light gone, looked false. */}
-      {assets && <Flames points={stage} level={() => Math.max(0, (LEVEL.stage - 0.16) / 0.84)} each={out?.stage.lit} />}
+      {assets && <Flames points={stage} level={() => 0.3 + 0.7 * THREE.MathUtils.clamp((LEVEL.stage - 0.12) / 0.88, 0, 1)} each={out?.stage.lit} />}
       {candles.map((c) => (
         <Flames key={c.id} points={c.at} size={1.25} halo={0.45} level={() => Math.min(1, LEVEL.works[c.id] * 1.5)} />
       ))}

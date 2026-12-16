@@ -238,7 +238,7 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
         // Velázquez: broad, soft daylight from the right, as from the windows down the side of the room:
         // brightest at the canvas's right edge, falling off across it. Kept inside the bay (the wing flat
         // beyond is at 2.5 m to the right): from further off it lit the flats too.
-        'las-meninas': { from: [2.0, 1.1, 1.7], at: [-1.0, -0.2, 0], color: '#f0e4cf', intensity: 10, angle: 0.8, penumbra: 1, canvas: 0.33, pool: { at: [0.78, 0.55], radius: 0.85, edge: 0.65, peak: 1.2 } },
+        'las-meninas': { from: [2.0, 1.1, 1.7], at: [-1.0, -0.2, 0], color: '#f0e4cf', intensity: 12, angle: 0.8, penumbra: 1, canvas: 0.38, pool: { at: [0.78, 0.55], radius: 0.85, edge: 0.65, peak: 1.2 } },
         // Rembrandt: a stage lamp high on the left, its pool on the captain, the lieutenant and the girl.
         'night-watch': { from: [-2.2, 5.0, 5.5], at: [0.3, -0.7, 0], color: '#ffd8a0', intensity: 70, angle: 0.36, penumbra: 0.9, shadow: true, canvas: 0.34, pool: { at: [0.5, 0.36], radius: 0.6, edge: 0.45, peak: 1.5 } },
       },

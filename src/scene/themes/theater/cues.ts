@@ -45,8 +45,9 @@ export const CUES: Record<CueId, Cue> = {
   R1: bay(BAY_PAINTING.R1),
   L2: bay(BAY_PAINTING.L2),
   R2: bay(BAY_PAINTING.R2),
-  // (the house candles then go out one by one: TheaterTheme, candleOut)
-  nightWatch: { house: 0.75, stage: 0.85, works: { [NIGHT_WATCH]: 1.2 } },
+  // Arriving, the stage is still lit round the visitor; then the house's candles go out one by one,
+  // and last the stage's, until only the painting is left (TheaterTheme, candleOut).
+  nightWatch: { house: 0.75, stage: 1.4, works: { [NIGHT_WATCH]: 1.2 } },
 };
 
 /**
