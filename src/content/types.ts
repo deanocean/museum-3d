@@ -96,7 +96,7 @@ export interface PaintingPlacement {
   easel?: { at: Vec2; yaw: number; tilt: number };
 }
 
-export type ThemeId = 'lobby' | 'night' | 'figurative' | 'sublime' | 'garden' | 'theater';
+export type ThemeId = 'lobby' | 'night' | 'figurative' | 'sublime' | 'garden' | 'ukiyo' | 'theater';
 
 export interface RoomDef {
   id: string;

@@ -1,7 +1,9 @@
 import { Canvas } from '@react-three/fiber';
 import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import type { BloomEffect, VignetteEffect } from 'postprocessing';
 import { ambience } from './audio/ambience';
 import { getRoom } from './content/rooms';
 import { PlayerController } from './player/PlayerController';
@@ -9,6 +11,7 @@ import { Museum } from './scene/Museum';
 import { TheaterGrade } from './scene/post/Grade';
 import { Impression } from './scene/post/Impression';
 import { Painterly } from './scene/post/Painterly';
+import { postGrade, Woodblock } from './scene/post/Woodblock';
 import { PortraitFov } from './scene/PortraitFov';
 import { Prewarm } from './scene/Prewarm';
 import { ScreenshotKey } from './scene/ScreenshotKey';
@@ -18,8 +21,10 @@ import { Overlay } from './ui/Overlay';
 
 export function App() {
   const quality = useMuseum((s) => s.quality);
-  // The painted garden needs no ambient occlusion or extra pixels.
-  const painted = useMuseum((s) => s.currentRoomId === 'garden');
+  // The painted garden and the printed sea need no ambient occlusion or extra pixels.
+  const painted = useMuseum((s) => s.currentRoomId === 'garden' || s.currentRoomId === 'ukiyo');
+  const bloom = useRef<BloomEffect>(null);
+  const vignette = useRef<VignetteEffect>(null);
   const high = quality === 'high' && !painted;
   // Multisampling stays on in the garden too (Dean, 12/11: the willow strands' edges are softer with it).
   const msaa = quality === 'high';
@@ -42,24 +47,38 @@ export function App() {
           <Prewarm />
           <ScreenshotKey />
           <PortraitFov />
+          <GradeByRoom bloom={bloom} vignette={vignette} />
         </Suspense>
         <EffectComposer multisampling={msaa ? 4 : 0}>
           {/* Contact shadow where live objects (frames, benches, stanchions) meet walls and floors; kept light, as the bake already darkens the architecture. */}
           <>{high && <N8AO aoRadius={0.4} distanceFalloff={0.6} intensity={1} halfRes quality="medium" />}</>
-          <Bloom mipmapBlur luminanceThreshold={0.9} luminanceSmoothing={0.2} intensity={0.6} />
+          <Bloom ref={bloom} mipmapBlur luminanceThreshold={0.9} luminanceSmoothing={0.2} intensity={0.6} />
           {/* Oil-paint look, only in the hall of forms (off elsewhere). */}
           <Painterly />
           {/* Impressionist air and brushwork, only in the garden of light. */}
           <Impression />
           {/* Cool shadows against the candlelight, only in the theatre of light. */}
           <TheaterGrade />
-          <Vignette offset={0.28} darkness={0.55} />
+          <Vignette ref={vignette} offset={0.28} darkness={0.55} />
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+          {/* The floating world as a woodblock print: undoes the film curve, so it must come after it. */}
+          <Woodblock />
         </EffectComposer>
       </Canvas>
       <Overlay />
     </>
   );
+}
+
+/** Bloom and vignette fade out where a room asks (a print has neither); uniforms only, so nothing recompiles. */
+function GradeByRoom({ bloom, vignette }: { bloom: React.RefObject<BloomEffect | null>; vignette: React.RefObject<VignetteEffect | null> }) {
+  const k = useRef(1);
+  useFrame((_, dt) => {
+    k.current += (postGrade(useMuseum.getState().currentRoomId) - k.current) * Math.min(1, dt * 3);
+    if (bloom.current) bloom.current.intensity = 0.6 * k.current;
+    if (vignette.current) vignette.current.darkness = 0.55 * k.current;
+  });
+  return null;
 }
 
 function useAudioFollowsRoom() {

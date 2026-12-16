@@ -103,6 +103,19 @@
     "licence": "Public domain",
     "fetchedAt": "2026-12-16"
   },
+  "great-wave": {
+    "file": "paintings/great-wave.jpg",
+    "fullFile": "paintings/great-wave@full.jpg",
+    "width": 2048,
+    "height": 1377,
+    "originalWidth": 3859,
+    "originalHeight": 2594,
+    "trimmed": false,
+    "sha256": "9bc2ec10e0cd31061dace23df9daed8821eafa4a91b9264616a8dbe1c3618bf3",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/45434",
+    "licence": "CC0 (Met Open Access)",
+    "fetchedAt": "2026-12-16"
+  },
   "little-street": {
     "file": "paintings/little-street.jpg",
     "fullFile": "paintings/little-street@full.jpg",
@@ -181,6 +194,19 @@
     "licence": "CC0 (Met Open Access)",
     "fetchedAt": "2026-12-16"
   },
+  "plum-kameido": {
+    "file": "paintings/plum-kameido.jpg",
+    "fullFile": "paintings/plum-kameido@full.jpg",
+    "width": 1408,
+    "height": 2048,
+    "originalWidth": 4565,
+    "originalHeight": 6638,
+    "trimmed": false,
+    "sha256": "876804f58407d93aa0fa281fee7bfbaf13b961d4e29498024feb23ad62f95c8f",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Plum_garden_at_Kameido_(Kameido_umeyashiki)_(CBL_J_2693).jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-16"
+  },
   "raft-of-medusa": {
     "file": "paintings/raft-of-medusa.jpg",
     "fullFile": "paintings/raft-of-medusa@full.jpg",
@@ -193,6 +219,19 @@
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:JEAN_LOUIS_TH%C3%89ODORE_G%C3%89RICAULT_-_La_Balsa_de_la_Medusa_(Museo_del_Louvre,_1818-19).jpg",
     "licence": "Public domain",
     "fetchedAt": "2026-12-08"
+  },
+  "red-fuji": {
+    "file": "paintings/red-fuji.jpg",
+    "fullFile": "paintings/red-fuji@full.jpg",
+    "width": 2048,
+    "height": 1412,
+    "originalWidth": 3865,
+    "originalHeight": 2665,
+    "trimmed": false,
+    "sha256": "bbb01452dad2c1294ee05690071d71334ffc12ca19c0248b54c7a2a615601b16",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/36490",
+    "licence": "CC0 (Met Open Access)",
+    "fetchedAt": "2026-12-16"
   },
   "starry-night": {
     "file": "paintings/starry-night.jpg",
@@ -219,6 +258,19 @@
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Starry_Night_Over_the_Rhone.jpg",
     "licence": "Public domain",
     "fetchedAt": "2026-12-07"
+  },
+  "sudden-shower": {
+    "file": "paintings/sudden-shower.jpg",
+    "fullFile": "paintings/sudden-shower@full.jpg",
+    "width": 1335,
+    "height": 1908,
+    "originalWidth": 1335,
+    "originalHeight": 1908,
+    "trimmed": false,
+    "sha256": "0ccf479be9c3a3b67972f0fce7662e5dbc20ef17fbdd3b1b460b48da003c9fee",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/36461",
+    "licence": "CC0 (Met Open Access)",
+    "fetchedAt": "2026-12-16"
   },
   "two-men-moon": {
     "file": "paintings/two-men-moon.jpg",
