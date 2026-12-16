@@ -24,8 +24,11 @@ jobs:
           for row in $(jq -r '.sounds[] | "\(.id)=\(.url)"' src/content/sounds.json); do
             id="${row%%=*}"; url="${row#*=}"
             case "$id" in *[!a-z0-9_-]*) echo "bad id $id"; exit 1;; esac
-            curl -fsSL --retry 3 -A "museum-3d-asset-fetch (non-commercial virtual gallery)" -o "sound-src/$id.mp3" "$url"
-            test -s "sound-src/$id.mp3"
+            ext="${url##*.}"
+            case "$ext" in mp3|ogg|flac) ;; *) echo "bad extension $ext"; exit 1;; esac
+            [ -s "sound-src/$id.$ext" ] && continue
+            curl -fsSL --retry 3 -A "museum-3d-asset-fetch (non-commercial virtual gallery)" -o "sound-src/$id.$ext" "$url"
+            test -s "sound-src/$id.$ext"
           done
           ls -la sound-src
       - name: Commit

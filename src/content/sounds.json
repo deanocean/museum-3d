@@ -1,5 +1,5 @@
 {
-  "note": "CC0 field recordings, fetched in CI by .github/workflows/fetch-sounds.yml into sound-src/ (raw), then cut into the page's sounds (scripts/cut-wading.py, scripts/cut-wind.sh).",
+  "note": "CC0 / public-domain recordings, fetched in CI by .github/workflows/fetch-sounds.yml into sound-src/ (raw), then cut into the page's sounds (scripts/cut-wading.py, scripts/cut-wind.sh, scripts/cut-theater.py).",
   "sounds": [
     {
       "id": "wading",
@@ -16,6 +16,54 @@
       "license": "CC0 1.0",
       "page": "https://freesound.org/people/felix.blume/sounds/146914/",
       "url": "https://cdn.freesound.org/previews/146/146914_1661766-hq.mp3"
+    },
+    {
+      "id": "theater-steps",
+      "title": "Footsteps on wood floor",
+      "author": "IENBA",
+      "license": "CC0 1.0",
+      "page": "https://freesound.org/people/IENBA/sounds/485421/",
+      "url": "https://cdn.freesound.org/previews/485/485421_9616576-hq.mp3"
+    },
+    {
+      "id": "theater-steps-b",
+      "title": "Walking On A Wooden Floor",
+      "author": "ralph.whitehead",
+      "license": "CC0 1.0",
+      "page": "https://freesound.org/people/ralph.whitehead/sounds/331447/",
+      "url": "https://cdn.freesound.org/previews/331/331447_1971023-hq.mp3"
+    },
+    {
+      "id": "theater-creaks",
+      "title": "Foley_Creak_Wood_Floor_Sequence_Stereo",
+      "author": "Nox_Sound",
+      "license": "CC0 1.0",
+      "page": "https://freesound.org/people/Nox_Sound/sounds/822745/",
+      "url": "https://cdn.freesound.org/previews/822/822745_9250976-hq.mp3"
+    },
+    {
+      "id": "theater-creaks-b",
+      "title": "Floorboard Creaking",
+      "author": "Talitha5",
+      "license": "CC0 1.0",
+      "page": "https://freesound.org/people/Talitha5/sounds/321883/",
+      "url": "https://cdn.freesound.org/previews/321/321883_4458028-hq.mp3"
+    },
+    {
+      "id": "harpsichord-k87",
+      "title": "Domenico Scarlatti, Sonata in B minor K. 87 (digital harpsichord)",
+      "author": "Membeth (Wikimedia Commons)",
+      "license": "CC0 1.0",
+      "page": "https://commons.wikimedia.org/wiki/File:Domenico.Scarlatti.Sonata.b.minor.Kirkpatrick.87.ogg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/e/e2/Domenico.Scarlatti.Sonata.b.minor.Kirkpatrick.87.ogg"
+    },
+    {
+      "id": "harpsichord-aria",
+      "title": "J. S. Bach, Aria from the Goldberg Variations (digital harpsichord)",
+      "author": "Membeth (Wikimedia Commons)",
+      "license": "CC0 1.0",
+      "page": "https://commons.wikimedia.org/wiki/File:Bach.Aria.Goldberg-Variationen.WerckmeisterIII.Harpsichord.Raumklang.ogg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/2/26/Bach.Aria.Goldberg-Variationen.WerckmeisterIII.Harpsichord.Raumklang.ogg"
     }
   ]
 }
