@@ -303,6 +303,83 @@ export const PAINTINGS = [
       '塞納河畔富爾奈茲餐廳的陽台上，一群朋友在條紋遮陽篷下吃完午餐，酒杯、葡萄和笑聲還留在桌上。雷諾瓦把畫家朋友、演員和未來的妻子都畫了進去。',
     palette: ['#d9c9a3', '#6b8d5a', '#2f3a4f', '#c9744a'],
   },
+  // ---- Gallery II, the floating world: a journey through four woodblock prints ----
+  {
+    id: 'red-fuji',
+    impasto: 0,
+    title: { zh: '凱風快晴（赤富士）', en: 'South Wind, Clear Sky (Red Fuji)' },
+    artist: { zh: '葛飾北齋', en: 'Katsushika Hokusai' },
+    year: '約 1830–32',
+    medium: '木版畫、紙本',
+    sizeCm: { w: 35.6, h: 24.4 },
+    collection: {
+      zh: '紐約大都會藝術博物館',
+      en: 'The Metropolitan Museum of Art, New York',
+      url: 'https://www.metmuseum.org/art/collection/search/36490',
+    },
+    license: 'CC0',
+    source: { kind: 'met', objectId: 36490 },
+    description:
+      '《富嶽三十六景》之一。夏末初秋的清晨，南風吹散了雲，朝陽把富士山染成赭紅，天上排著一列列魚鱗雲。北齋只用三四種顏色，就把整座山畫成一個簡單又莊嚴的形狀。',
+    palette: ['#2b4f7e', '#a5452c', '#e6dcc2', '#3a5a3a'],
+  },
+  {
+    id: 'great-wave',
+    impasto: 0,
+    title: { zh: '神奈川沖浪裏', en: 'Under the Wave off Kanagawa' },
+    artist: { zh: '葛飾北齋', en: 'Katsushika Hokusai' },
+    year: '約 1830–32',
+    medium: '木版畫、紙本',
+    sizeCm: { w: 37.9, h: 25.7 },
+    collection: {
+      zh: '紐約大都會藝術博物館',
+      en: 'The Metropolitan Museum of Art, New York',
+      url: 'https://www.metmuseum.org/art/collection/search/45434',
+    },
+    license: 'CC0',
+    source: { kind: 'met', objectId: 45434 },
+    description:
+      '《富嶽三十六景》中最有名的一幅。巨浪像張開的爪子撲向三艘押送船，遠方的富士山小得像浪花的一部分。畫中大量使用剛從歐洲傳入的普魯士藍，讓這片海格外深邃。',
+    palette: ['#1f3d6b', '#e9e1c9', '#6f8fae', '#c9b48a'],
+  },
+  {
+    id: 'plum-kameido',
+    impasto: 0,
+    title: { zh: '龜戶梅屋舖', en: 'Plum Park in Kameido' },
+    artist: { zh: '歌川廣重', en: 'Utagawa Hiroshige' },
+    year: '1857',
+    medium: '木版畫、紙本',
+    sizeCm: { w: 23.5, h: 36 },
+    collection: { zh: '布魯克林博物館', en: 'Brooklyn Museum, New York' },
+    license: 'PD-Art',
+    source: {
+      kind: 'commons',
+      file: 'Hiroshige,_Plum_Park_in_Kameido.jpg',
+      search: 'Hiroshige Plum Park Kameido Brooklyn Museum',
+    },
+    description:
+      '《名所江戶百景》之一。龜戶的梅園裡有一株名叫「臥龍梅」的老梅，枝幹像龍一樣貼地蜿蜒。廣重把它的枝幹拉到畫面最前方，透過枝間看見遠處賞梅的人；梵谷曾經臨摹過這幅畫。',
+    palette: ['#b83a2a', '#f1ead6', '#3d5a3a', '#2a1e18'],
+  },
+  {
+    id: 'sudden-shower',
+    impasto: 0,
+    title: { zh: '大橋安宅驟雨', en: 'Sudden Shower over Shin-Ōhashi Bridge and Atake' },
+    artist: { zh: '歌川廣重', en: 'Utagawa Hiroshige' },
+    year: '1857',
+    medium: '木版畫、紙本',
+    sizeCm: { w: 24.1, h: 34 },
+    collection: {
+      zh: '紐約大都會藝術博物館',
+      en: 'The Metropolitan Museum of Art, New York',
+      url: 'https://www.metmuseum.org/art/collection/search/36461',
+    },
+    license: 'CC0',
+    source: { kind: 'met', objectId: 36461 },
+    description:
+      '《名所江戶百景》之一。夏日午後的驟雨突然落下，橋上的行人撐傘、披蓑奔走，對岸的安宅在雨幕裡只剩淡淡的影子。廣重用兩組不同角度的細線刻出雨絲，梵谷也臨摹過這幅畫。',
+    palette: ['#2e3a3f', '#c9c3a6', '#4f6b7a', '#7a6a4a'],
+  },
 ] as const satisfies readonly Painting[];
 
 export type PaintingId = (typeof PAINTINGS)[number]['id'];

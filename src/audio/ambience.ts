@@ -33,6 +33,8 @@ class Ambience {
   /** Recorded single steps in shallow water; empty until loaded. */
   private wading: AudioBuffer[] = [];
   private lastWade = -1;
+  /** The floating world's sea and wind bell, heard through the cloth (see setShore). */
+  private shore: { gain: GainNode; muffle: BiquadFilterNode; level: number } | null = null;
 
   /** Must run inside a user gesture (the Start button). */
   start() {
@@ -55,6 +57,7 @@ class Ambience {
     this.beds.set('quiet', this.quietBed());
     this.beds.set('delft', this.delftBed());
     this.beds.set('sublime', this.sublimeBed());
+    this.shore = this.shoreLayer();
     this.loadWading();
   }
 
@@ -346,6 +349,159 @@ class Ambience {
     env.connect(this.master);
     env.connect(this.reverb);
     src.start(t, Math.random() * 2, 5.6);
+  }
+
+  /**
+   * The floating world's sea: slow swells breaking on the piles with a wash
+   * of foam after each, and a glass wind bell (fūrin) stirred by the breeze.
+   * Not a bed: it rises layer by layer through the hall of cloth, muffled at
+   * first as if heard through it, and is fully open on the boardwalk
+   * (setShore). Synthesised for now; recordings come with the room's sound.
+   */
+  private shoreLayer() {
+    const ctx = this.ctx!;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    const muffle = ctx.createBiquadFilter();
+    muffle.type = 'lowpass';
+    muffle.frequency.value = 500;
+    muffle.Q.value = 0.4;
+    gain.connect(muffle).connect(this.master!);
+    const layer = { gain, muffle, level: 0 };
+
+    // The swell: two voices of low noise, each breathing in its own long cycle.
+    const swell = (cycle: number, cutoff: number, peak: number, pan: number) => {
+      const src = this.loopNoise();
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = cutoff;
+      const env = ctx.createGain();
+      env.gain.value = 0;
+      const p = ctx.createStereoPanner();
+      p.pan.value = pan;
+      src.connect(lp).connect(env).connect(p).connect(gain);
+      const wave = () => {
+        if (!this.ctx) return;
+        const len = cycle * (0.8 + Math.random() * 0.4);
+        if (layer.level > 0.005) {
+          const t = ctx.currentTime;
+          const top = peak * (0.7 + Math.random() * 0.5);
+          // Gathers, breaks, and drains away.
+          env.gain.cancelScheduledValues(t);
+          env.gain.setValueAtTime(env.gain.value, t);
+          env.gain.linearRampToValueAtTime(top * 0.35, t + len * 0.35);
+          env.gain.linearRampToValueAtTime(top, t + len * 0.5);
+          env.gain.exponentialRampToValueAtTime(top * 0.12, t + len * 0.95);
+          lp.frequency.cancelScheduledValues(t);
+          lp.frequency.setValueAtTime(cutoff * 0.6, t);
+          lp.frequency.linearRampToValueAtTime(cutoff * 1.6, t + len * 0.5);
+          lp.frequency.linearRampToValueAtTime(cutoff * 0.7, t + len * 0.95);
+          if (Math.random() < 0.85) this.foam(gain, t + len * 0.48, top * 0.5, pan);
+        }
+        setTimeout(wave, len * 1000);
+      };
+      setTimeout(wave, Math.random() * cycle * 500);
+    };
+    swell(8.5, 420, 0.16, -0.35);
+    swell(11, 300, 0.12, 0.4);
+    // A steady low wash under it all.
+    const bed = this.loopNoise();
+    const bedLp = ctx.createBiquadFilter();
+    bedLp.type = 'lowpass';
+    bedLp.frequency.value = 260;
+    const bedGain = ctx.createGain();
+    bedGain.gain.value = 0.05;
+    bed.connect(bedLp).connect(bedGain).connect(gain);
+
+    // The wind bell: a glass bell struck two to four times by its clapper when the breeze catches the strip.
+    const bell = () => {
+      if (!this.ctx) return;
+      if (layer.level > 0.02) {
+        const hits = 1 + Math.floor(Math.random() * 3.5);
+        const base = [2350, 2620, 2480][Math.floor(Math.random() * 3)];
+        let at = ctx.currentTime + 0.02;
+        for (let i = 0; i < hits; i++) {
+          this.chime(gain, at, base * (0.995 + Math.random() * 0.01), 0.022 * (1 - i * 0.18) * (0.6 + Math.random() * 0.4));
+          at += 0.13 + Math.random() * 0.32;
+        }
+      }
+      setTimeout(bell, 2500 + Math.random() * 6500);
+    };
+    setTimeout(bell, 1500);
+    return layer;
+  }
+
+  /** Foam running up after a wave breaks: a soft, bright hiss that swells and dies. */
+  private foam(out: AudioNode, t: number, level: number, pan: number) {
+    const ctx = this.ctx!;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1400, t);
+    bp.frequency.linearRampToValueAtTime(2600, t + 1.2);
+    bp.Q.value = 0.7;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(level * 0.35, t + 0.5);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + 3.2);
+    const p = ctx.createStereoPanner();
+    p.pan.value = pan * 0.6;
+    src.connect(bp).connect(env).connect(p).connect(out);
+    src.start(t, Math.random() * 2, 3.3);
+  }
+
+  /** One strike of a glass wind bell: a bright ring with a few inharmonic partials, beating faintly. */
+  private chime(out: AudioNode, t: number, f: number, level: number) {
+    const ctx = this.ctx!;
+    const p = ctx.createStereoPanner();
+    p.pan.value = 0.25;
+    p.connect(out);
+    p.connect(this.reverb!);
+    for (const [ratio, amp, decay] of [[1, 1, 1.8], [1.004, 0.5, 1.8], [2.71, 0.35, 0.9], [5.2, 0.12, 0.35]] as const) {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = f * ratio;
+      const e = ctx.createGain();
+      e.gain.setValueAtTime(0.0001, t);
+      e.gain.exponentialRampToValueAtTime(level * amp, t + 0.004);
+      e.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+      o.connect(e).connect(p);
+      o.start(t);
+      o.stop(t + decay + 0.05);
+    }
+  }
+
+  /** How near the floating world's sea is, 0 (unheard) … 1 (on the boardwalk). Opens up as it grows. */
+  setShore(k: number) {
+    const sh = this.shore;
+    if (!this.ctx || !sh) return;
+    const t = this.ctx.currentTime;
+    sh.level = k;
+    sh.gain.gain.setTargetAtTime(Math.min(1, k * 1.05), t, 0.35);
+    sh.muffle.frequency.setTargetAtTime(380 + 9000 * k * k * k, t, 0.35);
+  }
+
+  /** Cloth brushed aside: a soft swish, `k` 0..1 how squarely, `depth` 0..1 how far into the hall (heavier cloth near the lobby). */
+  clothBrush(k: number, depth: number) {
+    const ctx = this.ctx;
+    if (!ctx || !this.master || !this.noise) return;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    const f = 1500 + depth * 900 + Math.random() * 400;
+    bp.frequency.setValueAtTime(f * 0.7, t);
+    bp.frequency.linearRampToValueAtTime(f, t + 0.18);
+    bp.Q.value = 0.9;
+    const env = ctx.createGain();
+    const level = 0.035 * (0.5 + 0.5 * k);
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(level, t + 0.08);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+    src.connect(bp).connect(env).connect(this.master);
+    src.start(t, Math.random() * 3, 0.5);
   }
 
   /** True when a bed is audible, so generators can rest while it is faded out. */
