@@ -6,6 +6,7 @@ import { ambience } from './audio/ambience';
 import { getRoom } from './content/rooms';
 import { PlayerController } from './player/PlayerController';
 import { Museum } from './scene/Museum';
+import { TheaterGrade } from './scene/post/Grade';
 import { Impression } from './scene/post/Impression';
 import { Painterly } from './scene/post/Painterly';
 import { PortraitFov } from './scene/PortraitFov';
@@ -50,6 +51,8 @@ export function App() {
           <Painterly />
           {/* Impressionist air and brushwork, only in the garden of light. */}
           <Impression />
+          {/* Cool shadows against the candlelight, only in the theatre of light. */}
+          <TheaterGrade />
           <Vignette offset={0.28} darkness={0.55} />
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         </EffectComposer>

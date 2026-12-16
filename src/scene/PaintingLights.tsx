@@ -24,12 +24,23 @@ const SHADOW_SLOTS = 3;
 const FADE_PER_SECOND = 3;
 
 export interface PaintingSpot {
+  /** The painting's id. */
+  id: string;
   position: THREE.Vector3;
   target: THREE.Vector3;
   color: THREE.Color;
   intensity: number;
   angle: number;
+  penumbra: number;
+  /** Wants a shadow-casting slot. */
+  shadow: boolean;
 }
+
+/**
+ * Live dimmers, by painting id (1 when absent): a theme raises and lowers its works' own lights with
+ * these (the theatre's lighting cues), with no change to which light serves which work.
+ */
+export const spotGain = new Map<string, number>();
 
 /** Where a painting's light hangs and how wide its cone is, from its room's theme. */
 export function spotFor(p: PlacedPainting): PaintingSpot {
@@ -38,11 +49,30 @@ export function spotFor(p: PlacedPainting): PaintingSpot {
   const s = theme.spot;
   const normal = new THREE.Vector3(p.normal[0], 0, p.normal[1]);
   const target = new THREE.Vector3(...p.position).addScaledVector(normal, 0.05);
+  const reach = (Math.max(p.widthM, p.heightM) / 2 + 0.12) * 1.45;
+  const own = s.custom?.[p.painting.id];
+  if (own) {
+    // The visitor faces the wall: their right is the normal turned a quarter clockwise seen from above.
+    const right = new THREE.Vector3(normal.z, 0, -normal.x);
+    const centre = new THREE.Vector3(...p.position);
+    const at = (o: [number, number, number]) => centre.clone().addScaledVector(right, o[0]).add(new THREE.Vector3(0, o[1], 0)).addScaledVector(normal, o[2]);
+    const position = at(own.from);
+    const aim = own.at ? at(own.at) : target;
+    return {
+      id: p.painting.id,
+      position,
+      target: aim,
+      color: new THREE.Color(own.color ?? s.color),
+      intensity: own.intensity,
+      angle: own.angle ?? Math.atan(reach / position.distanceTo(aim)),
+      penumbra: own.penumbra ?? 0.65,
+      shadow: !!own.shadow,
+    };
+  }
   const position = new THREE.Vector3(p.position[0], s.aboveCenter !== undefined ? p.position[1] + s.aboveCenter : room.def.wallHeight - s.belowCeiling, p.position[2]).addScaledVector(normal, s.distance);
   // The pool of light is about 1.45× the framed work.
-  const reach = (Math.max(p.widthM, p.heightM) / 2 + 0.12) * 1.45;
   const angle = Math.atan(reach / position.distanceTo(target));
-  return { position, target, color: new THREE.Color(s.color), intensity: s.intensity * (p.featured ? 1.5 : 1), angle };
+  return { id: p.painting.id, position, target, color: new THREE.Color(s.color), intensity: s.intensity * (p.featured ? 1.5 : 1), angle, penumbra: 0.65, shadow: false };
 }
 
 interface Slot {
@@ -53,12 +83,14 @@ interface Slot {
 }
 
 /** Keeps slots already on a wanted painting, and hands the free ones the rest. */
-function assign(slots: Slot[], wanted: number[]) {
+function assign(slots: Slot[], wanted: number[], wantsShadow: (i: number) => boolean) {
   const keep = new Set(wanted);
   for (const s of slots) s.wanted = s.assigned !== null && keep.has(s.assigned) ? s.assigned : null;
   const covered = new Set(slots.map((s) => s.wanted));
   const free = slots.filter((s) => s.wanted === null);
-  for (const i of wanted) {
+  // Works that ask for a shadow take the free shadow-casting slots (the first ones) before the rest.
+  const order = [...wanted.filter(wantsShadow), ...wanted.filter((i) => !wantsShadow(i))];
+  for (const i of order) {
     if (covered.has(i)) continue;
     const slot = free.shift();
     if (slot) slot.wanted = i;
@@ -113,7 +145,7 @@ export function PaintingLights() {
       // to another slot (say, a shadow-casting one) would fade it out and back in,
       // which a visitor sees as the painting blinking. Newly ranked works take free
       // slots, shadow-casting ones first.
-      assign(slots.current, ranked);
+      assign(slots.current, ranked, (i) => spots[i].shadow);
     }
 
     for (const slot of slots.current) {
@@ -128,13 +160,19 @@ export function PaintingLights() {
             slot.light.target.position.copy(s.target);
             slot.light.color.copy(s.color);
             slot.light.angle = s.angle;
-            if (slot.light.castShadow) slot.light.shadow.needsUpdate = true;
+            slot.light.penumbra = s.penumbra;
+            if (slot.light.castShadow) {
+              // Room for lights hung further off than the standard 2–3 m.
+              slot.light.shadow.camera.far = Math.max(6, s.position.distanceTo(s.target) + 3);
+              slot.light.shadow.camera.updateProjectionMatrix();
+              slot.light.shadow.needsUpdate = true;
+            }
           }
         }
       } else if (slot.assigned !== null) {
         slot.level = Math.min(1, slot.level + step);
       }
-      slot.light.intensity = slot.assigned === null ? 0 : spots[slot.assigned].intensity * slot.level;
+      slot.light.intensity = slot.assigned === null ? 0 : spots[slot.assigned].intensity * slot.level * (spotGain.get(spots[slot.assigned].id) ?? 1);
     }
   });
 

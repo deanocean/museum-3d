@@ -1186,6 +1186,7 @@ def stage():
     flats()
     wing_lights()
     bays()
+    painting_candles()
     night_watch_frame()
 
 
@@ -1251,8 +1252,13 @@ def footlights():
             FLAMES["stage"].append([round(c, 4) for c in (p + V(0, 0.045 + 0.133 + 0.03, 0))] + [FLAME_W["foot"]])
 
 
+FLAT_PROFILES = {(f["side"], f["i"]): f["top"] for f in json.load(open(os.path.join("bake", "input", "theater-flats.json")))}
+
+
 def flats():
-    """Six wing flats: a painted face toward the house (the atlas, scenery.jpg), raw canvas and battens behind."""
+    """Six wing flats, cut out along the skyline painted on them (scripts/theater_scenery.py writes the
+    atlas, scenery.jpg, and each flat's top edge, theater-flats.json): a painted face toward the house,
+    raw canvas and battens behind."""
     sc = M_("scenery", "lm")
     canvas = M_("canvas", "lm")
     woodv = M_("wood", "vc")
@@ -1263,26 +1269,46 @@ def flats():
         for i, z in enumerate(FLATS_Z):
             xa, xb = sorted((CX + s * SHW, CX + s * FLATS_IN))
             w = xb - xa
+            top = [(min(max(x, xa), xb), y) for x, y in FLAT_PROFILES[(s, i)]]
+            top[0] = (xa, top[0][1])
+            top[-1] = (xb, top[-1][1])
+
+            def prof(x0, x1):
+                """Lowest point of the top edge over [x0, x1]."""
+                ys = [y for x, y in top if x0 <= x <= x1]
+                for xq in (x0, x1):
+                    for (xp, yp), (xn, yn) in zip(top, top[1:]):
+                        if xp <= xq <= xn and xn > xp:
+                            ys.append(yp + (yn - yp) * (xq - xp) / (xn - xp))
+                return min(ys) if ys else h
+
             # The painted face (u across, v up), its cell in the 3 x 2 atlas.
             u0, u1 = i / cols, (i + 1) / cols
             v0, v1 = side_i / 2, (side_i + 1) / 2
-            pts = [V(xa, 0.02, z + t / 2), V(xb, 0.02, z + t / 2), V(xb, h, z + t / 2), V(xa, h, z + t / 2)]
-            ids = [sc.vert(p) for p in pts]
-            sc.face(ids, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], V(0, 0, 1))
+            outline = [(xa, 0.02), (xb, 0.02)] + list(reversed(top))
+            uv = lambda x, y: (u0 + (x - xa) / w * (u1 - u0), v0 + y / h * (v1 - v0))
+            sc.face([sc.vert(V(x, y, z + t / 2)) for x, y in outline], [uv(x, y) for x, y in outline], V(0, 0, 1))
             # The back: canvas.
-            quad(canvas, [V(xb, 0.02, z - t / 2), V(xa, 0.02, z - t / 2), V(xa, h, z - t / 2), V(xb, h, z - t / 2)], V(0, 0, -1), (0, 1))
-            # Edges.
+            canvas.face([canvas.vert(V(x, y, z - t / 2)) for x, y in outline], [(x, y) for x, y in outline], V(0, 0, -1))
+            # Edges: the onstage stile's edge, and the cut top all along the skyline.
             inner = xb if s < 0 else xa
-            quad(woodv, [V(inner, 0.02, z + t / 2), V(inner, 0.02, z - t / 2), V(inner, h, z - t / 2), V(inner, h, z + t / 2)], V(-s, 0, 0), (2, 1))
-            quad(woodv, [V(xa, h, z + t / 2), V(xb, h, z + t / 2), V(xb, h, z - t / 2), V(xa, h, z - t / 2)], UP, (0, 2))
-            # Battens on the back: stiles, rails, a toggle, two corner braces.
+            y_in = top[-1][1] if s < 0 else top[0][1]
+            quad(woodv, [V(inner, 0.02, z + t / 2), V(inner, 0.02, z - t / 2), V(inner, y_in, z - t / 2), V(inner, y_in, z + t / 2)], V(-s, 0, 0), (2, 1))
+            for (x0, y0), (x1, y1) in zip(top, top[1:]):
+                if math.hypot(x1 - x0, y1 - y0) < 1e-4:
+                    continue
+                out = V(-(y1 - y0), x1 - x0, 0).normalized()
+                quad(woodv, [V(x0, y0, z + t / 2), V(x1, y1, z + t / 2), V(x1, y1, z - t / 2), V(x0, y0, z - t / 2)], out, (0, 2))
+            # Battens on the back: stiles, rails, a toggle, two corner braces, all kept under the skyline.
             zb = z - t / 2 - 0.012
             for xx in (xa + 0.05, xb - 0.05):
-                box(woodv, T(xx, h / 2, zb), 0.1, h - 0.04, 0.024)
-            for yy in (0.08, h * 0.36, h * 0.68, h - 0.06):
+                hh = prof(xx - 0.05, xx + 0.05) - 0.04
+                box(woodv, T(xx, hh / 2, zb), 0.1, hh - 0.02, 0.024)
+            low = prof(xa, xb)
+            for yy in (0.08, low * 0.4, low * 0.75, low - 0.12):
                 box(woodv, T((xa + xb) / 2, yy, zb - 0.002), w - 0.2, 0.09, 0.022)
             # (the braces run from the onstage stile back toward the wall, s points to the wall)
-            for (yy0, yy1) in ((0.6, 0.08), (h - 0.65, h - 0.06)):
+            for (yy0, yy1) in ((0.6, 0.08), (low - 0.7, low - 0.12)):
                 a, b = V(inner + s * 0.1, yy0, zb), V(inner + s * w * 0.55, yy1, zb)
                 d = b - a
                 box(woodv, frame_at((a + b) / 2, d.normalized(), V(0, 0, 1).cross(d.normalized())), d.length, 0.07, 0.02)
@@ -1402,6 +1428,47 @@ def bays():
         _shell(gilt, F, y1 + 0.66, 0.08, 0.16)
 
 
+# The candles that are two paintings' own light (lit live on the page, not in the bake): room-local
+# flame positions by painting id, written to meta.json.
+PAINTING_CANDLES = {}
+
+
+def painting_candles():
+    """Judith's bay: a tall gilt pricket stand on the floor at the painting's left, its candle level with
+    the canvas's lower half, where Artemisia's candle burns. The Magdalen's: a small round table at
+    her left, a brass candlestick on it, as on the table in La Tour's picture."""
+    gilt = M_("gilt", "vc")
+    wax = M_("wax", "vc")
+    woodv = M_("wood", "vc")
+    iron = M_("iron", "vc")
+    for p in SPEC["paintings"]:
+        x, z = p["at"]
+        side = 1 if p["wall"] == "west" else -1  # into the room along x
+        # The visitor faces the wall: their left is +z on the west wall, -z on the east.
+        left = 1 if p["wall"] == "west" else -1
+        pw = p["width"] + 0.9
+        if p["id"] == "judith-maidservant":
+            b = V(x + side * 0.42, 0, z + left * (pw / 2 + 0.18))
+            # Tripod foot, a turned shaft with knops, a drip pan, the pricket and a tall candle.
+            for k in range(3):
+                a = 2 * math.pi * k / 3 + 0.3
+                tube(gilt, [b + V(0.0, 0.16, 0.0), b + V(0.2 * math.cos(a), 0.05, 0.2 * math.sin(a)), b + V(0.24 * math.cos(a), 0.0, 0.24 * math.sin(a))], 0.018, sides=6)
+            place(gilt, lathe_piece([(0.0, 0.0), (0.05, 0.0), (0.06, 0.05), (0.035, 0.1), (0.03, 0.2), (0.022, 0.25), (0.022, 0.75), (0.045, 0.8), (0.025, 0.86), (0.02, 1.08), (0.04, 1.12), (0.03, 1.16), (0.11, 1.18), (0.12, 1.2), (0.03, 1.21), (0.0, 1.22)], sides=14), T(b.x, 0.12, b.z))
+            place(wax, lathe_piece([(0.0, 0.0), (0.024, 0.0), (0.024, 0.3), (0.018, 0.315), (0.0, 0.32)], sides=10), T(b.x, 1.34, b.z))
+            PAINTING_CANDLES[p["id"]] = [round(c, 4) for c in (b.x, 1.34 + 0.32 + 0.035, b.z)]
+        elif p["id"] == "penitent-magdalen":
+            b = V(x + side * 0.5, 0, z + left * (pw / 2 + 0.05))
+            # A gueridon: three splayed legs, a turned stem, a round top with a moulded edge.
+            for k in range(3):
+                a = 2 * math.pi * k / 3 + 0.5
+                tube(woodv, [b + V(0.0, 0.22, 0.0), b + V(0.17 * math.cos(a), 0.06, 0.17 * math.sin(a)), b + V(0.22 * math.cos(a), 0.0, 0.22 * math.sin(a))], 0.022, sides=6)
+            place(woodv, lathe_piece([(0.0, 0.0), (0.05, 0.0), (0.045, 0.08), (0.03, 0.15), (0.04, 0.3), (0.028, 0.45), (0.03, 0.55), (0.05, 0.58), (0.0, 0.6)], sides=12), T(b.x, 0.12, b.z))
+            place(woodv, lathe_piece([(0.0, 0.0), (0.22, 0.0), (0.24, 0.015), (0.24, 0.03), (0.225, 0.04), (0.0, 0.04)], sides=28), T(b.x, 0.72, b.z))
+            place(gilt, lathe_piece([(0.0, 0.0), (0.06, 0.0), (0.065, 0.012), (0.03, 0.03), (0.016, 0.05), (0.02, 0.16), (0.04, 0.18), (0.042, 0.19), (0.018, 0.2), (0.0, 0.2)], sides=14), T(b.x, 0.76, b.z))
+            place(wax, lathe_piece([(0.0, 0.0), (0.017, 0.0), (0.017, 0.12), (0.012, 0.13), (0.0, 0.133)], sides=10), T(b.x, 0.96, b.z))
+            PAINTING_CANDLES[p["id"]] = [round(c, 4) for c in (b.x, 0.96 + 0.133 + 0.03, b.z)]
+
+
 def night_watch_frame():
     """The back of the stage: the Night Watch in an inner proscenium of its own, a lacquered aedicule
     standing on the boards in front of the velvet, gilt bolection round the canvas, a cornice over it."""
@@ -1504,4 +1571,4 @@ for k, m in sorted(MESHES.items()):
 if os.environ.get("THEATER_DRY"):
     sys.exit(0)
 bpy.ops.wm.read_factory_settings(use_empty=True)
-theater_bake.run(MESHES, FLAMES, OUT, RES, SAMPLES, {"chandeliers": [list(c) for c in CHANDELIERS], "atlas": {"cols": 3, "rows": 2}})
+theater_bake.run(MESHES, FLAMES, OUT, RES, SAMPLES, {"chandeliers": [list(c) for c in CHANDELIERS], "atlas": {"cols": 3, "rows": 2}, "paintingCandles": PAINTING_CANDLES})

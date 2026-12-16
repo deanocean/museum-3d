@@ -30,6 +30,27 @@ export interface SpotSettings {
   aboveCenter?: number;
   /** Draw the track-light head (off where there is no ceiling to hang it from). */
   fixture: boolean;
+  /** Works lit their own way (by painting id), in place of the room's standard light. */
+  custom?: Record<string, CustomSpot>;
+}
+
+/**
+ * A work's own light: where it comes from, as the visitor facing the work sees it, in metres from
+ * the canvas centre (to the right, up, out of the wall), and what it is like.
+ */
+export interface CustomSpot {
+  from: [number, number, number];
+  /** Where it points, same frame (default: the canvas centre). */
+  at?: [number, number, number];
+  color?: string;
+  /** Candela. */
+  intensity: number;
+  /** Half-angle of the cone (default: wide enough for the work's pool). */
+  angle?: number;
+  /** Softness of the cone's edge, 0 (hard) to 1 (default 0.65). */
+  penumbra?: number;
+  /** Prefer a shadow-casting light, so the frame throws its shadow across the canvas. */
+  shadow?: boolean;
 }
 
 export interface ThemeEntry {
@@ -178,15 +199,40 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
   theater: {
     // The Blender theatre (theater/TheaterTheme): its own baked candlelight; the painting lights add on top.
     Component: TheaterTheme,
-    spot: { color: '#ffe0b0', intensity: 14, distance: 2.6, belowCeiling: 10, aboveCenter: 2.6, fixture: false },
+    // Each work lit only by its own light (theater/cues.ts raises it when the visitor reaches its bay).
+    // Offsets: metres to the right, up, out, as the visitor facing the work sees it.
+    spot: {
+      color: '#ffe0b0',
+      intensity: 14,
+      distance: 2.6,
+      belowCeiling: 10,
+      aboveCenter: 2.6,
+      fixture: false,
+      custom: {
+        // Caravaggio: one hard raking light from high on the right, the angle of the light in the picture
+        // (from over the next wing flat), its shaft seen in the smoke; the frame's shadow falls across.
+        'calling-st-matthew': { from: [2.3, 4.2, 2.6], color: '#ffe9c8', intensity: 46, penumbra: 0.18, shadow: true },
+        // Artemisia: only the candle on its stand at her left (scripts/blender/theater.py, painting_candles).
+        'judith-maidservant': { from: [-1.34, 0.145, 0.375], at: [-0.1, -0.1, 0], color: '#ffa850', intensity: 5.2, angle: 1.3, penumbra: 1 },
+        // La Tour: the candle on the little table at her left, below the picture's middle.
+        'penitent-magdalen': { from: [-1.01, -0.43, 0.455], at: [0.05, 0.05, 0], color: '#ffa850', intensity: 4.2, angle: 1.3, penumbra: 1 },
+        // Velázquez: broad, soft daylight from the right, as from the windows down the side of the room.
+        'las-meninas': { from: [1.9, 3.5, 3.4], color: '#e9ecf0', intensity: 64, penumbra: 1, angle: 0.62 },
+        // Rembrandt: a stage lamp high on the left, as the light falls on the lieutenant and the girl.
+        'night-watch': { from: [-3.2, 4.6, 4.2], color: '#ffd8a0', intensity: 110, penumbra: 0.55, shadow: true },
+      },
+    },
     label: 'dark',
     labels: false,
     // Dark and warm: only the gilt takes much of it (as reflection); the bake carries the light.
-    environment: { zenith: '#3a2a1c', horizon: '#6a4a2a', ground: '#140d08', intensity: 0.8 },
+    // Cool from above, warm round the sides: the gilt picks up a little of both.
+    environment: { zenith: '#232a38', horizon: '#5a4430', ground: '#140d08', intensity: 0.8 },
     ambience: 'quiet',
     footsteps: 'stone',
     isolated: true,
     veil: THEATER_VEIL,
+    // Stage smoke: a thin, cool haze, enough to show the shafts of light and to let the far house sink into the dark.
+    fog: { color: '#07080b', density: 0.012 },
     passage: { wall: '#2a2420', floor: '#1c1815', light: '#ffd9a0' },
   },
 };

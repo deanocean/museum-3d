@@ -1,10 +1,15 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { useMuseum } from '../../../state/store';
+import { WORLD } from '../../../world/world';
+import { spotFor, spotGain } from '../../PaintingLights';
 import type { VeilLook } from '../../ThresholdVeil';
 import { LightDoor } from '../NightTheme';
 import type { ThemeProps } from '../types';
 import { loadTheater, type Layer, type TheaterAssets } from './assets';
+import { Beams, type BeamSpec } from './Beams';
+import { CUES, cueAt, THEATER_PAINTINGS, type CueId } from './cues';
 
 /**
  * Gallery V, the theatre of light: a Baroque wooden theatre standing in the
@@ -28,8 +33,11 @@ export const THEATER_VEIL: VeilLook = { base: '#0b0806', mist: '#1c140d', stars:
 export const BAKE: Record<Layer, { color: string; k: number }> = {
   house: { color: '#ffd0a0', k: 1.7 },
   stage: { color: '#ffd4a6', k: 1.25 },
-  fill: { color: '#6c6a72', k: 0.1 },
+  // The dark above is cool: shadows go a little blue-grey against the candles' amber.
+  fill: { color: '#4c5c82', k: 0.2 },
 };
+/** The full levels; the lighting cues scale house and stage from these. */
+const BAKE_FULL = { house: BAKE.house.k, stage: BAKE.stage.k };
 
 /** Shared by every baked material: each layer's colour x strength x pi (see bakedMaterial). */
 const UNIFORMS = {
@@ -58,10 +66,14 @@ function setBake() {
     const s = BAKE[layer].k * Math.PI;
     u.value.set(c.r * s, c.g * s, c.b * s);
   }
-  UNIFORMS.uGlint.value = Array.from({ length: MAX_GLINTS }, (_, i) => {
+  // (Called every frame by the lighting cues: the glints are updated in place.)
+  const gl = UNIFORMS.uGlint.value;
+  for (let i = 0; i < MAX_GLINTS; i++) {
     const g = GLINTS[i];
-    return g ? new THREE.Vector4(g.at.x, g.at.y, g.at.z, g.w * BAKE[g.layer].k) : new THREE.Vector4(0, -1000, 0, 0);
-  });
+    gl[i] ??= new THREE.Vector4();
+    if (g) gl[i].set(g.at.x, g.at.y, g.at.z, g.w * BAKE[g.layer].k);
+    else gl[i].set(0, -1000, 0, 0);
+  }
 }
 
 /** Where the glints come from, in world space (the room's frame applied). */
@@ -85,8 +97,10 @@ function setGlints(meta: TheaterAssets['meta'], toWorld: THREE.Matrix4) {
   GLINTS.splice(MAX_GLINTS);
 }
 
+/** Live state of the lighting, for ?debug (window.__theater): the cue, and a cue to hold instead. */
+const DEBUG: { BAKE: typeof BAKE; apply: () => void; cue: CueId; force: CueId | null } = { BAKE, apply: setBake, cue: 'house', force: null };
 if (typeof window !== 'undefined' && new URLSearchParams(location.search).has('debug'))
-  (window as unknown as { __theater: unknown }).__theater = { BAKE, apply: setBake };
+  (window as unknown as { __theater: unknown }).__theater = DEBUG;
 
 const BAKE_MIX = 'mat3( uBakeHouse, uBakeStage, uBakeFill )';
 
@@ -270,40 +284,111 @@ function haloTexture(): THREE.Texture {
   return t;
 }
 
-/** Every candle's flame: a small bright teardrop and a faint halo, flickering a little. */
-function Flames({ points }: { points: [number, number, number][] }) {
-  const { flames, phases } = useMemo(() => {
-    const flame = new THREE.SpriteMaterial({ map: flameTexture(), color: new THREE.Color(2.4, 2.0, 1.5), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-    const halo = new THREE.SpriteMaterial({ map: haloTexture(), color: new THREE.Color(1, 0.8, 0.6), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+let FLAME_TEX: THREE.Texture | null = null;
+let HALO_TEX: THREE.Texture | null = null;
+
+/**
+ * Every candle's flame: a small bright teardrop and a faint halo, flickering a little. level (read
+ * each frame) shutters the whole group for the lighting cues; flicker, when given, makes each flame's
+ * brightness follow its light's own flicker.
+ */
+function Flames({ points, level, size = 1 }: { points: [number, number, number][]; level: () => number; size?: number }) {
+  const { flames, phases, flameMat, haloMat } = useMemo(() => {
+    FLAME_TEX ??= flameTexture();
+    HALO_TEX ??= haloTexture();
+    const flameMat = new THREE.SpriteMaterial({ map: FLAME_TEX, color: new THREE.Color(2.4, 2.0, 1.5), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const haloMat = new THREE.SpriteMaterial({ map: HALO_TEX, color: new THREE.Color(1, 0.8, 0.6), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     const g = new THREE.Group();
     const phases: { f: THREE.Sprite; h: THREE.Sprite; p: number }[] = [];
     points.forEach(([x, y, z], i) => {
-      const f = new THREE.Sprite(flame);
+      const f = new THREE.Sprite(flameMat);
       f.position.set(x, y, z);
-      f.scale.set(0.03, 0.06, 1);
-      const h = new THREE.Sprite(halo);
+      f.scale.set(0.03 * size, 0.06 * size, 1);
+      const h = new THREE.Sprite(haloMat);
       h.position.set(x, y - 0.005, z);
-      h.scale.set(0.32, 0.32, 1);
+      h.scale.set(0.32 * size, 0.32 * size, 1);
       g.add(f, h);
       phases.push({ f, h, p: i * 1.37 });
     });
-    return { flames: g, phases };
-  }, [points]);
+    return { flames: g, phases, flameMat, haloMat };
+  }, [points, size]);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
+    const l = level();
+    flames.visible = l > 0.01;
+    // A shuttered candle: the flame shrinks to an ember before it goes, the halo fades first.
+    flameMat.color.setRGB(2.4, 2.0, 1.5).multiplyScalar(Math.min(1, 0.25 + l));
+    flameMat.opacity = Math.min(1, l * 3);
+    haloMat.opacity = Math.min(1, l);
     for (const { f, h, p } of phases) {
       const k = 1 + 0.08 * Math.sin(t * 9.1 + p) + 0.05 * Math.sin(t * 15.3 + p * 2.1);
-      f.scale.set(0.03 * (2 - k), 0.06 * k, 1);
-      h.scale.setScalar(0.32 * (0.96 + 0.04 * k));
+      f.scale.set(0.03 * size * (2 - k), 0.06 * size * k, 1);
+      h.scale.setScalar(0.32 * size * (0.96 + 0.04 * k));
     }
   });
   return <primitive object={flames} />;
 }
 
+/** A candle's flicker: a slow sway and a quicker shiver, about ±12 %. */
+export function flicker(t: number, phase = 0): number {
+  return 1 + 0.06 * Math.sin(t * 7.3 + phase) + 0.035 * Math.sin(t * 13.1 + phase * 1.7) + 0.025 * Math.sin(t * 23.9 + phase * 0.6);
+}
+
+/** The painting candles' lights flicker; their ids and a phase each. */
+const CANDLE_PHASE: Record<string, number> = { 'judith-maidservant': 0.4, 'penitent-magdalen': 2.3 };
+
+/** Current level of each part of the light, eased toward the cue's. */
+const LEVEL = { house: 1, stage: 1, works: Object.fromEntries(THEATER_PAINTINGS.map((id) => [id, CUES.house.works[id] ?? 0])) as Record<string, number> };
+
+/**
+ * Picks the cue from where the visitor stands and eases every light toward it: the baked house and
+ * stage light, the flames, each painting's own light (with the candles' flicker).
+ */
+function useCues(group: React.RefObject<THREE.Group | null>) {
+  const inv = useMemo(() => new THREE.Matrix4(), []);
+  const local = useMemo(() => new THREE.Vector3(), []);
+  const look = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera, clock }, delta) => {
+    const g = group.current;
+    if (!g) return;
+    let cue: CueId = 'house';
+    if (useMuseum.getState().currentRoomId === 'theater') {
+      inv.copy(g.matrixWorld).invert();
+      local.copy(camera.position).applyMatrix4(inv);
+      camera.getWorldDirection(look).transformDirection(inv);
+      cue = DEBUG.force ?? cueAt(local.x, local.z, look.x, DEBUG.cue);
+    }
+    DEBUG.cue = cue;
+    const c = CUES[cue];
+    // Going down is quicker than coming up, as a cue would be run: the old scene darkens, the new one grows.
+    const ease = (cur: number, to: number) => cur + (to - cur) * (1 - Math.exp(-delta * (to < cur ? 2.6 : 1.5)));
+    LEVEL.house = ease(LEVEL.house, c.house);
+    LEVEL.stage = ease(LEVEL.stage, c.stage);
+    BAKE.house.k = BAKE_FULL.house * LEVEL.house;
+    BAKE.stage.k = BAKE_FULL.stage * LEVEL.stage;
+    setBake();
+    const t = clock.elapsedTime;
+    for (const id of THEATER_PAINTINGS) {
+      LEVEL.works[id] = ease(LEVEL.works[id], c.works[id] ?? 0);
+      spotGain.set(id, LEVEL.works[id] * (id in CANDLE_PHASE ? flicker(t, CANDLE_PHASE[id]) : 1));
+    }
+  });
+}
+
+/** Room-local copy of a world point. */
+function toLocal(v: THREE.Vector3, placement: { position: readonly [number, number]; rotation: number }): THREE.Vector3 {
+  return v.clone().sub(new THREE.Vector3(placement.position[0], 0, placement.position[1])).applyAxisAngle(new THREE.Vector3(0, 1, 0), -placement.rotation);
+}
+
+/** Which paintings' lights show as shafts in the smoke, and how strongly. */
+// (Not the Meninas: daylight through a window is broad and soft; its shaft hung in the air like a searchlight.)
+const BEAMS: Record<string, number> = { 'calling-st-matthew': 0.08, 'night-watch': 0.045 };
+
 export function TheaterTheme({ room }: ThemeProps) {
   const { placement, def } = room;
   const [assets, setAssets] = useState<TheaterAssets | null>(null);
   const alive = useRef(true);
+  const group = useRef<THREE.Group>(null);
   useEffect(() => {
     alive.current = true;
     loadTheater().then((a) => alive.current && setAssets(a), (e) => console.error('[theater]', e));
@@ -311,11 +396,33 @@ export function TheaterTheme({ room }: ThemeProps) {
       alive.current = false;
     };
   }, []);
-  const flames = useMemo(() => (assets ? [...assets.meta.flames.house, ...assets.meta.flames.stage].map((f) => [f[0], f[1], f[2]] as [number, number, number]) : []), [assets]);
+  useCues(group);
+  const pt = (f: number[]) => [f[0], f[1], f[2]] as [number, number, number];
+  const house = useMemo(() => (assets ? assets.meta.flames.house.map(pt) : []), [assets]);
+  const stage = useMemo(() => (assets ? assets.meta.flames.stage.map(pt) : []), [assets]);
+  const candles = useMemo(() => (assets ? Object.entries(assets.meta.paintingCandles ?? {}).map(([id, f]) => ({ id, at: [pt(f)] })) : []), [assets]);
+  const beams = useMemo<BeamSpec[]>(
+    () =>
+      WORLD.paintings
+        .filter((p) => p.roomId === def.id && p.painting.id in BEAMS)
+        .map((p) => {
+          const s = spotFor(p);
+          const from = toLocal(s.position, placement);
+          const to = toLocal(s.target, placement);
+          const id = p.painting.id;
+          return { from, to, radius: Math.tan(s.angle) * s.position.distanceTo(s.target) * 0.8, color: s.color, strength: BEAMS[id], level: () => LEVEL.works[id] ?? 0 };
+        }),
+    [def.id, placement],
+  );
   return (
-    <group position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
+    <group ref={group} position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
       {assets && <Built assets={assets} />}
-      {assets && <Flames points={flames} />}
+      {assets && <Flames points={house} level={() => LEVEL.house} />}
+      {assets && <Flames points={stage} level={() => LEVEL.stage} />}
+      {candles.map((c) => (
+        <Flames key={c.id} points={c.at} size={1.25} level={() => Math.min(1, LEVEL.works[c.id] * 1.5)} />
+      ))}
+      <Beams beams={beams} />
       {def.doorways.map((door, i) => (
         <LightDoor key={i} roomId={def.id} wall={room.walls[door.wall]} offset={door.offset} width={door.width} height={door.height} look={THEATER_VEIL} lineColor="#ffd9a0" />
       ))}

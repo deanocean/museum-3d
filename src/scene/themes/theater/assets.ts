@@ -17,6 +17,8 @@ export interface TheaterMeta {
   /** x, y, z (room-local) and the flame's weight in its layer's bake (a chandelier's candles weigh most). */
   flames: { house: number[][]; stage: number[][] };
   chandeliers: [number, number, number][];
+  /** The candles that are a painting's own light (by painting id), lit live, not baked. */
+  paintingCandles?: Record<string, number[]>;
 }
 
 export interface TheaterAssets {

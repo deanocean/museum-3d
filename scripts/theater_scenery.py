@@ -28,8 +28,14 @@ FLATS_IN = SPEC["flats"]["inner"]
 H_FLAT = 6.5
 CELL_W, CELL_H = 720, 1560
 SS = 2  # supersampling
-EYE = np.array([CX, 2.8, -8.0])
+# The ideal eye: a standing visitor's height, out in the house on the axis (the prince's seat of the
+# Baroque stage, at orchestra level). Low enough that little of the flats' foot lies below the street.
+EYE = np.array([CX, 1.6, -8.0])
 STREET = 4.6  # each palace front stands this far out from the flats' outer edge
+# The palaces are painted squat enough that their rooflines, urns and statues fall inside each flat:
+# the flats are then cut out along that skyline (scripts/blender/theater.py reads the profile), the
+# way Baroque wings were, instead of ending in a straight top edge.
+HK = 1.62
 rng = np.random.default_rng(1618)
 
 # Painted palette (sRGB 0..1): warm stone in the painted light, umber shade, a dusky sky.
@@ -61,7 +67,7 @@ def elevation(s, h, side=1):
     pal = np.floor(sp / PALACE_LEN).astype(int) + (0 if side > 0 else 2)
     pi_ = pal % len(TINT)
     s_in = sp - np.floor(sp / PALACE_LEN) * PALACE_LEN  # metres into this palace
-    h = h * SCALE[pi_]
+    h = h * HK * SCALE[pi_]
     bay = BAY[pi_]
     # Bays centred in each palace, so its ends are whole (quoins at the joints).
     nb = np.floor(PALACE_LEN / bay)
@@ -131,9 +137,25 @@ def elevation(s, h, side=1):
     tb = (h >= 11.6) & (h < top)
     col[tb] = SHADE
     col[tb & (frac(s / 0.24) < 0.5) & (h < 12.25)] = STONE
-    urn = (np.abs(np.abs(du) - bay / 2) < 0.22) & (h >= top) & (h < top + 0.9 - 0.5 * np.abs(np.abs(du) - bay / 2) / 0.22)
+    # Urns over the pilasters: foot, round body, lid (broad: the flats see the street edge-on).
+    du_u = np.abs(np.abs(du) - bay / 2)
+    hu = h - top
+    urn = (((du_u / 0.5) ** 2 + ((hu - 0.5) / 0.34) ** 2) < 1) | ((du_u < 0.22) & (hu >= 0) & (hu < 0.2)) | ((du_u < 0.26 * np.clip(1 - (hu - 0.8) / 0.32, 0, 1)) & (hu >= 0.8) & (hu < 1.12))
+    urn &= hu >= 0
     building |= urn
     col[urn] = STONE_LIT
+    # Statues over the middle of each bay of the grander fronts: a plinth, a robed figure, a head.
+    hs = h - top
+    stat = (HEAD[pi_] == 2) | ((HEAD[pi_] == 1) & (np.floor(s / bay) % 2 == 0))
+    plinth = stat & (np.abs(du) < 0.6) & (hs >= 0) & (hs < 0.35)
+    robe_w = 0.36 + 0.16 * np.clip(1 - (hs - 0.35) / 1.3, 0, 1)
+    robe = stat & (hs >= 0.35) & (hs < 1.75) & (np.abs(du + 0.08 * np.sin(hs * 3)) < robe_w)
+    arm = stat & (hs >= 1.2) & (hs < 1.42) & (du > 0) & (du < 0.85)
+    head = stat & (((du / 0.22) ** 2 + ((hs - 1.88) / 0.15) ** 2) < 1)
+    fig = plinth | robe | arm | head
+    building |= fig
+    col[fig] = STONE * 0.9
+    col[robe & (du > 0.04)] = SHADE * 1.2
     # Quoins at each palace's ends, a dark slot between neighbours.
     edge = np.minimum(s_in, PALACE_LEN - s_in)
     quoin = (edge < 0.75) & (h < top) & (edge > 0.12)
@@ -156,6 +178,43 @@ def sky(h, s):
     return c
 
 
+PROFILES = []
+
+
+def rdp(pts, tol):
+    """Douglas-Peucker: drop points within tol of the line through their neighbours."""
+    if len(pts) < 3:
+        return pts
+    a, b = np.array(pts[0]), np.array(pts[-1])
+    d = b - a
+    n = np.hypot(*d) or 1.0
+    dist = [abs(d[0] * (p[1] - a[1]) - d[1] * (p[0] - a[0])) / n for p in pts[1:-1]]
+    k = int(np.argmax(dist)) + 1
+    if dist[k - 1] <= tol:
+        return [pts[0], pts[-1]]
+    return rdp(pts[: k + 1], tol)[:-1] + rdp(pts[k:], tol)
+
+
+def profile(building, px, side, i):
+    """The flat's top edge: the painted skyline (top of the highest building pixel in each column),
+    as room-local (x, y), x rising, simplified."""
+    Hh = building.shape[0]
+    any_b = building.any(axis=0)
+    first = np.where(any_b, building.argmax(axis=0), Hh)
+    ytop = np.clip(H_FLAT - first / Hh * H_FLAT, 0.5, H_FLAT)
+    step = 6
+    xs = px[::step]
+    ys = ytop[::step]
+    # Keep the steps square: where the height jumps between samples, add the corner.
+    pts = []
+    for k, (x, y) in enumerate(zip(xs, ys)):
+        if pts and abs(y - pts[-1][1]) > 0.06:
+            pts.append((float(x), pts[-1][1]))
+        pts.append((float(x), float(y)))
+    pts = rdp(pts, 0.006)
+    return {"side": side, "i": i, "z": FLATS_Z[i], "top": [[round(x, 4), round(y, 4)] for x, y in pts]}
+
+
 def paint_flat(i, side):
     """side: -1 west, +1 east; i: 0 front .. 2 back."""
     z = FLATS_Z[i] + 0.04
@@ -174,21 +233,19 @@ def paint_flat(i, side):
     # The front recedes from the painted light: the nearer parts lit, the depths dimmer.
     depth = np.clip((s - 4) / 40, 0, 1)
     col = col * (1 - 0.45 * depth)[..., None]
-    sk = sky(hy, s)
+    # The sky is cut away with the flat's top; painted dark so filtering at the cut leaves no pale fringe.
+    sk = np.broadcast_to(SHADE * 0.35, col.shape)
     out = np.where(building[..., None], col, sk)
-    # Below the street's level: its paving, flags in perspective, darker toward the houses.
+    # Below the street's level the fronts' base runs on down into shadow: no painted paving (on an
+    # upright board it read as a slope), only the flat's foot darkening toward the stage floor.
     ground = hy < 0
     if ground.any():
-        # Where the ray meets the street (y = 0) instead.
-        tg = EYE[1] / (EYE[1] - Y)
-        gx = EYE[0] + (X - EYE[0]) * tg
-        gz = EYE[2] + (z - EYE[2]) * tg
-        flag = (frac(gx / 0.9) < 0.04) | (frac(gz / 0.9) < 0.04)
-        pave = np.where(flag[..., None], SHADE * 0.8, STONE * 0.72)
-        out = np.where(ground[..., None], pave, out)
+        base = STONE * 0.42 * np.clip(1 + hy * HK / 2.5, 0.3, 1)[..., None]
+        out = np.where(ground[..., None], base, out)
     # Painted light from the upper left of the stage: a broad warm wash, stronger high up.
     wash = 0.85 + 0.25 * np.clip(hy / 12, 0, 1)
     out = out * wash[..., None]
+    PROFILES.append(profile(building, px, side, i))
     img = Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8))
     img = img.resize((CELL_W, CELL_H), Image.LANCZOS)
     a = np.asarray(img).astype(np.float32) / 255
@@ -229,6 +286,7 @@ atlas = np.zeros((CELL_H * 2, CELL_W * 3, 3), np.float32)
 for row, side in ((0, 1), (1, -1)):
     for i in range(3):
         atlas[row * CELL_H:(row + 1) * CELL_H, i * CELL_W:(i + 1) * CELL_W] = paint_flat(i, side)
+json.dump(PROFILES, open(os.path.join("bake", "input", "theater-flats.json"), "w"), indent=1)
 out = os.path.join("public", "models", "theater", "scenery.jpg")
 Image.fromarray((atlas * 255).astype(np.uint8)).save(out, quality=86, optimize=True)
 print("wrote", out, f"{os.path.getsize(out) / 1e6:.2f} MB")
