@@ -1,0 +1,341 @@
+import { useFrame } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import type { Vec2 } from '../../../content/types';
+import { LOOK } from './look';
+
+/**
+ * The far world: sky, open sea and Mount Fuji travel with the visitor (all
+ * inside the camera's 80 m far plane), so they read as infinitely far.
+ * Every colour is a printed one: flat blocks wiped into each other (bokashi).
+ */
+
+/** Sea level, below the deck tops (0). */
+export const SEA = -0.6;
+
+const noise = /* glsl */ `
+  float hash11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
+  float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+  float vnoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y);
+  }
+`;
+
+// ---------------------------------------------------------------------------
+// Sky: three blocks of colour wiped into one another, and Hokusai's mackerel clouds.
+
+const skyVertex = /* glsl */ `
+  varying vec3 vDir;
+  void main() {
+    vDir = normalize(position);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+const skyFragment = /* glsl */ `
+  uniform vec3 uTop;
+  uniform vec3 uMid;
+  uniform vec3 uHorizon;
+  uniform float uClouds;
+  uniform vec3 uCloud;
+  uniform vec2 uDrift;
+  varying vec3 vDir;
+  ${noise}
+
+  // Rows of small torn clouds, as in Red Fuji: short flat flakes with ragged ends, laid in loose bands.
+  const float CIRCLE = 56.0;
+  float flakes(vec2 p) {
+    // p: east-west, north-south on a plane overhead, in flake rows.
+    float k = 0.0;
+    for (int o = 0; o < 2; o++) {
+      vec2 q = p + vec2(float(o) * 0.37, float(o) * 0.5);
+      float row = floor(q.y);
+      float fy = fract(q.y);
+      // A whole number of flakes round the sky in every row, so the dome has no seam.
+      float n = floor(CIRCLE / (1.1 + 0.5 * hash11(row * 1.9)));
+      float per = CIRCLE / n;
+      float x = q.x + hash11(row * 3.7 + float(o)) * CIRCLE;
+      float cell = mod(floor(x / per), n);
+      float fx = fract(x / per);
+      float r = hash12(vec2(cell, row + float(o) * 17.0));
+      float len = 0.45 + 0.45 * r;
+      float start = 0.5 * (1.0 - len);
+      // Ragged edges from noise taken round a circle, so it too closes without a seam.
+      float ang = x / CIRCLE * 6.28318;
+      vec2 ring = vec2(cos(ang), sin(ang)) * (CIRCLE / 6.28318);
+      float rag = vnoise(ring * 7.0 + q.y * vec2(11.0, 3.0)) * 0.5 + vnoise(ring * 19.0 + q.y * vec2(29.0, 7.0)) * 0.25;
+      float inX = smoothstep(start - 0.015, start + 0.015, fx + (rag - 0.35) * 0.35) * (1.0 - smoothstep(start + len - 0.015, start + len + 0.015, fx - (rag - 0.35) * 0.35));
+      float th = 0.16 + 0.16 * hash12(vec2(cell * 2.1, row + 0.5));
+      float cy = 0.5 + (hash12(vec2(cell * 0.7, row * 2.3)) - 0.5) * 0.3;
+      float inY = 1.0 - smoothstep(th - 0.02, th + 0.02, abs(fy - cy) + (rag - 0.35) * 0.16);
+      float keep = step(0.3 + 0.25 * float(o), hash12(vec2(cell + 0.37, row * 1.7 + float(o))));
+      k = max(k, inX * inY * keep);
+    }
+    return k;
+  }
+
+  void main() {
+    vec3 d = normalize(vDir);
+    float y = d.y;
+    // Overhead the block is dark and flat; it lightens into the middle band, and is wiped pale just above the horizon.
+    vec3 col = mix(uMid, uTop, smoothstep(0.16, 0.62, y));
+    col = mix(uHorizon, col, smoothstep(0.0, 0.2, y));
+    // Flakes laid on the dome: always level on screen, whichever way one looks; rows close up toward the
+    // horizon. The seam of the azimuth lies due south, behind the gatehouse.
+    if (uClouds > 0.001 && y > 0.01) {
+      float elev = degrees(asin(clamp(y, 0.0, 1.0)));
+      float az = atan(d.z, d.x);
+      vec2 p = vec2(az / 6.28318 * CIRCLE + uDrift.x, 18.5 * log(elev + 24.8));
+      float band = smoothstep(0.6, 3.0, elev) * (1.0 - smoothstep(48.0, 66.0, elev));
+      // (Not fwidth(p.x): the azimuth jumps at the seam.)
+      float aa = 1.0 - smoothstep(0.3, 0.7, fwidth(p.y));
+      float k = flakes(p) * band * aa * uClouds;
+      col = mix(col, uCloud, k);
+    }
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+// ---------------------------------------------------------------------------
+// Sea: Prussian blue, darkest at the horizon, drawn with rows of small scalloped wave lines.
+
+export const seaVertex = /* glsl */ `
+  varying vec3 vW;
+  void main() {
+    vec4 w = modelMatrix * vec4(position, 1.0);
+    vW = w.xyz;
+    gl_Position = projectionMatrix * viewMatrix * w;
+  }
+`;
+export const seaFragment = /* glsl */ `
+  uniform vec3 uNear;
+  uniform vec3 uFar;
+  uniform vec3 uLine;
+  uniform vec3 uFoam;
+  uniform vec3 uEye;
+  uniform float uTime;
+  uniform float uRow;      // metres between rows of waves
+  uniform float uFarDist;  // where the blue is deepest
+  varying vec3 vW;
+  ${noise}
+
+  // Distance (in rows) to the nearest scalloped line: rows along x, each a chain of shallow arcs.
+  float waves(vec2 p, float t, out float crest) {
+    float row = floor(p.y);
+    float best = 1.0;
+    crest = 0.0;
+    for (int k = -1; k <= 1; k++) {
+      float r = row + float(k);
+      float per = 1.6 + 0.6 * hash11(r * 1.7);
+      float x = p.x / per + hash11(r * 9.1) * 7.0 + t * (0.04 + 0.03 * hash11(r));
+      float fx = fract(x);
+      float arc = 0.32 * sqrt(max(fx * (1.0 - fx), 0.0)) * 2.0;
+      float ly = r + 0.5 - arc * (0.7 + 0.3 * hash12(vec2(r, floor(x))));
+      float dy = abs(p.y - ly);
+      // Only part of each arc is cut: lines break off, as on the block.
+      float cut = step(0.32, hash12(vec2(floor(x), r * 3.3)));
+      if (cut > 0.5 && dy < best) {
+        best = dy;
+        crest = smoothstep(0.1, 0.0, abs(fx - 0.5)) * step(0.82, hash12(vec2(floor(x) + 0.5, r)));
+      }
+    }
+    return best;
+  }
+
+  void main() {
+    vec2 q = vW.xz;
+    float dist = length(q - uEye.xz);
+    vec3 col = mix(uNear, uFar, smoothstep(4.0, uFarDist, dist));
+    vec2 p = vec2(q.x, q.y / uRow);
+    // Waves turn the same way everywhere: rows run east-west.
+    float crest;
+    float dRow = waves(vec2(p.x, p.y), uTime, crest);
+    float w = fwidth(p.y);
+    float line = 1.0 - smoothstep(w * 0.6, w * 1.6 + 0.02, dRow);
+    line *= 1.0 - smoothstep(0.12, 0.35, w);
+    col = mix(col, uLine, line * 0.85);
+    col = mix(col, uFoam, crest * line);
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+export function seaMaterial(opts: { near: string; far: string; line: string; row: number; farDist: number }) {
+  return new THREE.ShaderMaterial({
+    vertexShader: seaVertex,
+    fragmentShader: seaFragment,
+    uniforms: {
+      uNear: { value: new THREE.Color(opts.near) },
+      uFar: { value: new THREE.Color(opts.far) },
+      uLine: { value: new THREE.Color(opts.line) },
+      uFoam: { value: new THREE.Color('#f1ecdf') },
+      uEye: { value: new THREE.Vector3() },
+      uTime: { value: 0 },
+      uRow: { value: opts.row },
+      uFarDist: { value: opts.farDist },
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Fuji: a concave cone, a deep south face (flattened, as it is always seen from the south), coloured in the shader.
+
+const fujiVertex = /* glsl */ `
+  varying vec3 vO;
+  void main() {
+    vO = position;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+const fujiFragment = /* glsl */ `
+  uniform float uRed;
+  uniform vec2 uSize; // radius, height in metres
+  varying vec3 vO;
+  ${noise}
+
+  void main() {
+    float h = clamp(vO.y, 0.0, 1.0);
+    float r = length(vO.xz);
+    float az = atan(vO.x, vO.z);
+    float ns = vnoise(vec2(az * 6.0, h * 3.0));
+
+    // Red Fuji: vermilion low, red-brown higher, near black-brown at the summit; the wood grain shows through.
+    vec3 red = mix(vec3(0.56, 0.15, 0.09), vec3(0.45, 0.1, 0.06), smoothstep(0.18, 0.5, h));
+    red = mix(red, vec3(0.13, 0.045, 0.025), smoothstep(0.45, 0.78, h));
+    red = mix(red, vec3(0.045, 0.025, 0.02), smoothstep(0.78, 0.96, h));
+    // The forest at its foot: deep blue-green, wiped up into the red, pale jade at the very bottom.
+    float forestTop = 0.2 + 0.05 * ns;
+    float forest = 1.0 - smoothstep(forestTop - 0.1, forestTop + 0.06, h);
+    vec3 green = mix(vec3(0.16, 0.34, 0.27), vec3(0.03, 0.09, 0.085), smoothstep(0.0, 0.1, h));
+    red = mix(red, green, forest);
+    // Trees: small dark spikes, packed in the forest and scattering up the slope.
+    vec2 m = vec2(az * max(r, 0.05) * uSize.x / 0.5, h * uSize.y / 0.42);
+    vec2 cell = floor(m);
+    vec2 f = fract(m);
+    f += (vec2(hash12(cell), hash12(cell + 3.1)) - 0.5) * vec2(0.6, 0.5);
+    float sz = 0.55 + 0.45 * hash12(cell + 9.2);
+    vec2 g = (f - vec2(0.5, 0.1)) / sz;
+    float tri = step(abs(g.x) * 2.6, 1.0 - g.y) * step(0.0, g.y) * step(g.y, 1.0);
+    float dens = (1.0 - smoothstep(forestTop - 0.14, forestTop + 0.1, h)) * 0.85 + 0.18 * (1.0 - smoothstep(forestTop, forestTop + 0.2, h));
+    float trees = tri * step(hash12(cell + 7.7), dens) * smoothstep(0.0, 0.03, h);
+    float aa = 1.0 - smoothstep(0.35, 0.8, fwidth(m.y));
+    red = mix(red, vec3(0.02, 0.06, 0.07), trees * aa * 0.9);
+
+    // Blue-grey Fuji (the other prints): pale, darkening upward.
+    vec3 blue = mix(vec3(0.33, 0.43, 0.55), vec3(0.09, 0.16, 0.3), smoothstep(0.15, 0.85, h));
+    vec3 col = mix(blue, red, uRed);
+
+    // Snow: the crater rim, and runnels down the gullies, each wandering, pointed at its lower end; a few fork.
+    float N = 16.0;
+    float a = az / 6.28318 * N + (vnoise(vec2(az * 3.0, h * 7.0)) - 0.5) * 0.5;
+    float ci = floor(a);
+    float fa = fract(a) - 0.5 - (hash11(ci * 1.3) - 0.5) * 0.35;
+    float len = mix(0.1, 0.42, pow(hash11(ci * 7.1 + 2.0), 1.3)) * mix(1.3, 1.0, uRed);
+    float t = (h - (0.985 - len)) / len;
+    float width = (0.07 + 0.42 * t * t + 0.1 * hash11(ci * 5.3)) * (0.6 + 0.8 * vnoise(vec2(ci * 3.0, h * 24.0)));
+    float streak = step(0.0, t) * (1.0 - smoothstep(width * 0.42, width * 0.5, abs(fa)));
+    float fork = step(0.5, hash11(ci + 0.7)) * step(0.25, t) * (1.0 - smoothstep(0.03, 0.045, abs(fa - 0.32 * (1.0 - t) * (hash11(ci + 4.0) - 0.5) * 2.0)));
+    float cap = step(0.972 - 0.02 * vnoise(vec2(az * 26.0, 1.0)), h);
+    float snow = max(max(streak, fork), cap);
+    col = mix(col, mix(vec3(0.92, 0.9, 0.84), vec3(0.95, 0.95, 0.96), 1.0 - uRed), snow);
+
+    // Wood grain of the block, faint horizontal lines across the mountain.
+    float gr = fract(h * uSize.y * 1.6 + vnoise(vec2(az * 30.0, h * 8.0)) * 1.4);
+    col *= 1.0 - 0.06 * smoothstep(0.45, 0.5, gr) * (1.0 - smoothstep(0.5, 0.6, gr));
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+function fujiGeometry() {
+  // Concave flanks rising to a small flat crater; radius 1, height 1.
+  const pts: THREE.Vector2[] = [];
+  const n = 48;
+  for (let i = 0; i <= n; i++) {
+    const y = i / n;
+    const r = 0.055 + 0.945 * Math.pow(1 - y, 1.9);
+    pts.push(new THREE.Vector2(r, y * 0.985));
+  }
+  pts.push(new THREE.Vector2(0.03, 1.0), new THREE.Vector2(0, 0.995));
+  return new THREE.LatheGeometry(pts, 128);
+}
+
+// ---------------------------------------------------------------------------
+
+/** Mount Fuji at full scale (the Red Fuji view): peak height and base radius, metres, at this distance. */
+const FUJI = { distance: 50, height: 23.5, radius: 50, bearing: 0.3 };
+
+export function FarWorld({ eye }: { eye: React.RefObject<Vec2> }) {
+  const dome = useRef<THREE.Group>(null);
+  const fuji = useRef<THREE.Mesh>(null);
+  const sky = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: skyVertex,
+        fragmentShader: skyFragment,
+        uniforms: {
+          uTop: { value: LOOK.top },
+          uMid: { value: LOOK.mid },
+          uHorizon: { value: LOOK.horizon },
+          uClouds: LOOK.clouds,
+          uCloud: { value: new THREE.Color('#f2ecd8') },
+          uDrift: { value: new THREE.Vector2() },
+        },
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+      }),
+    [],
+  );
+  const sea = useMemo(() => seaMaterial({ near: '#2c62a0', far: '#0f2f63', line: '#6b9cc9', row: 1.05, farDist: 60 }), []);
+  const fujiMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: fujiVertex,
+        fragmentShader: fujiFragment,
+        uniforms: { uRed: LOOK.fujiRed, uSize: { value: new THREE.Vector2(FUJI.radius, FUJI.height) } },
+        fog: false,
+      }),
+    [],
+  );
+  const fujiGeo = useMemo(fujiGeometry, []);
+  useEffect(() => () => [sky, sea, fujiMat, fujiGeo].forEach((m) => m.dispose()), [sky, sea, fujiMat, fujiGeo]);
+
+  useFrame(({ camera }, dt) => {
+    const g = dome.current;
+    if (g) g.position.set(eye.current[0], 0, eye.current[1]);
+    sea.uniforms.uEye.value.copy(camera.position);
+    sea.uniforms.uTime.value += dt;
+    const drift = sky.uniforms.uDrift.value as THREE.Vector2;
+    drift.x = (drift.x + dt * 0.02) % 56;
+    const f = fuji.current;
+    if (f) {
+      // Scaled about its foot on the horizon, keeping its distance.
+      const s = LOOK.fujiScale;
+      // Nearly flat front to back: it is always seen from the same side, and a deep cone reached into the plum island.
+      f.scale.set(FUJI.radius * s, FUJI.height * s, FUJI.radius * s * 0.04);
+      fujiMat.uniforms.uSize.value.set(FUJI.radius * s, FUJI.height * s);
+    }
+  });
+
+  return (
+    <group ref={dome} userData={{ bake: 'skip' }}>
+      <mesh material={sky} renderOrder={-10} frustumCulled={false}>
+        <sphereGeometry args={[74, 48, 24]} />
+      </mesh>
+      {/* Inside the far plane (80 m) and finely divided: sea reaching past the far plane, or one huge fan of
+          triangles under the camera, drew over the decks or blacked out the frame. */}
+      <mesh material={sea} rotation-x={-Math.PI / 2} position-y={SEA} frustumCulled={false}>
+        <ringGeometry args={[0.01, 76, 96, 24]} />
+      </mesh>
+      {/* Mount Fuji: north, a little east, always on the horizon. */}
+      <mesh
+        ref={fuji}
+        geometry={fujiGeo}
+        material={fujiMat}
+        position={[Math.sin(FUJI.bearing) * FUJI.distance, SEA - 0.2, -Math.cos(FUJI.bearing) * FUJI.distance]}
+        rotation-y={-FUJI.bearing}
+        frustumCulled={false}
+      />
+    </group>
+  );
+}

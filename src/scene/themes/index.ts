@@ -15,7 +15,8 @@ import { SublimeTheme } from './sublime/SublimeTheme';
 import { SUBLIME_FOG, SUMMIT_VEIL } from './sublime/weather';
 import type { ThemeProps } from './types';
 import { CurtainPassage } from './ukiyo/CurtainPassage';
-import { UKIYO_FOG, UkiyoTheme } from './ukiyo/UkiyoTheme';
+import { UKIYO_FOG } from './ukiyo/look';
+import { UkiyoTheme } from './ukiyo/UkiyoTheme';
 
 /** How a theme lights the paintings hung in it. */
 export interface SpotSettings {
@@ -76,6 +77,8 @@ export interface ThemeEntry {
   warmViews?: readonly (readonly [number, number, number, number])[];
   /** Set false where haze fills the room but the works should stay clear of it (they hang close to the visitor). */
   canvasFog?: boolean;
+  /** The works are prints on paper: shown in their own colours, unlit and unvarnished. */
+  printSurface?: boolean;
   /** Look of the passage that leads into a room of this theme. */
   passage: { wall: string; floor: string; light: string };
 }
@@ -183,6 +186,8 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     spot: { color: '#fff3e0', intensity: 10, distance: 3, belowCeiling: 3, aboveCenter: 2.4, fixture: false },
     label: 'dark',
     labels: false,
+    printSurface: true,
+    canvasFog: false,
     environment: { zenith: '#b9c6d6', horizon: '#efe3c8', ground: '#2a4a74', intensity: 0.6 },
     // Skeleton: borrowed beds; the sea, wind chimes and wooden boards come later.
     ambience: 'quiet',

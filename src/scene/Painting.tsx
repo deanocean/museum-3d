@@ -177,19 +177,23 @@ export function Painting({ placed, theme }: PaintingProps) {
             userData={{ paintingId: painting.id, bake: "occluder" }}
           >
             <planeGeometry args={[w, h]} />
-            {/* Varnished canvas: a thin clear coat over the paint, with relief from the strokes on high quality. */}
-            <meshPhysicalMaterial
-              key={relief ? relief.uuid : "flat"}
-              map={texture}
-              roughness={0.62}
-              metalness={0}
-              normalMap={relief}
-              normalScale={[reliefStrength, reliefStrength]}
-              clearcoat={0.35}
-              clearcoatRoughness={0.38}
-              fog={theme.canvasFog !== false}
-              userData={{ envScale: 0.35 }}
-            />
+            {theme.printSurface ? (
+              // A print on paper: its own colours, no light or varnish on it.
+              <meshBasicMaterial map={texture} fog={theme.canvasFog !== false} />
+            ) : (
+              <meshPhysicalMaterial
+                key={relief ? relief.uuid : "flat"}
+                map={texture}
+                roughness={0.62}
+                metalness={0}
+                normalMap={relief}
+                normalScale={[reliefStrength, reliefStrength]}
+                clearcoat={0.35}
+                clearcoatRoughness={0.38}
+                fog={theme.canvasFog !== false}
+                userData={{ envScale: 0.35 }}
+              />
+            )}
           </mesh>
           {/* Stretcher depth: dark sides so the canvas reads as an object, not a decal. */}
           {/* A painter's stretcher is about 2 cm deep; a hung one sits out from the wall. */}

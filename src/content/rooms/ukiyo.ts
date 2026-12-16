@@ -68,21 +68,55 @@ export const DECKS = {
   bridgeBay: [5.5, -23, 7.5, -17],
 } as const;
 
-/** The four stations: where to stand, and the sky there (top of the dome, then the horizon). */
+/** How the floating world looks from a station (blended between stations as the visitor walks). */
+export interface StationLook {
+  /** Sky, a woodblock bokashi: overhead, the middle band, at the horizon. */
+  sky: [string, string, string];
+  /** Mackerel clouds (Red Fuji), 0..1. */
+  clouds: number;
+  /** Mount Fuji: its size on the horizon (1 = the Red Fuji view, peak about 17° up) and how red it burns (0 = blue-grey). */
+  fuji: { scale: number; red: number };
+}
+
+/** The four stations: where to stand, how the world looks there, the print hung there. */
 export interface Station {
   id: 'A' | 'W' | 'P' | 'B';
   name: string;
   at: Vec2;
-  sky: [string, string];
+  look: StationLook;
   /** The print hung here. */
   paintingId: string;
 }
 
 export const STATIONS: readonly Station[] = [
-  { id: 'A', name: '站 A　渡口・赤富士（黎明）', at: [0, -2.5], sky: ['#1f3a6e', '#f0d6aa'], paintingId: 'red-fuji' },
-  { id: 'W', name: '站 W　浪之棧橋・神奈川沖浪裏（陰天的早晨）', at: [-15, -20.5], sky: ['#8c9fb2', '#eee4cc'], paintingId: 'great-wave' },
-  { id: 'P', name: '站 P　梅之島・龜戶梅屋舖（早春黃昏）', at: [-4, -40], sky: ['#b8452f', '#f3ead4'], paintingId: 'plum-kameido' },
-  { id: 'B', name: '站 B　大橋・大橋安宅驟雨（夏日驟雨）', at: [4, -20], sky: ['#2b3034', '#8e9494'], paintingId: 'sudden-shower' },
+  {
+    id: 'A',
+    name: '站 A　渡口・赤富士（黎明）',
+    at: [0, -2.5],
+    look: { sky: ['#1a4a8a', '#4f8fc2', '#e3ebe1'], clouds: 1, fuji: { scale: 1, red: 1 } },
+    paintingId: 'red-fuji',
+  },
+  {
+    id: 'W',
+    name: '站 W　浪之棧橋・神奈川沖浪裏（陰天的早晨）',
+    at: [-15, -20.5],
+    look: { sky: ['#8c9fb2', '#c9cfcc', '#eee4cc'], clouds: 0, fuji: { scale: 0.32, red: 0 } },
+    paintingId: 'great-wave',
+  },
+  {
+    id: 'P',
+    name: '站 P　梅之島・龜戶梅屋舖（早春黃昏）',
+    at: [-4, -40],
+    look: { sky: ['#b8452f', '#eab69c', '#f3ead4'], clouds: 0, fuji: { scale: 0.55, red: 0.15 } },
+    paintingId: 'plum-kameido',
+  },
+  {
+    id: 'B',
+    name: '站 B　大橋・大橋安宅驟雨（夏日驟雨）',
+    at: [4, -20],
+    look: { sky: ['#2b3034', '#5d6567', '#8e9494'], clouds: 0, fuji: { scale: 0.55, red: 0 } },
+    paintingId: 'sudden-shower',
+  },
 ];
 
 /** Prints are small (about 25 × 37 cm): hung at 3.5× as scrolls on their stands. */

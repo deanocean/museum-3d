@@ -15,18 +15,22 @@ await mkdir(outDir, { recursive: true });
 const VIEWS = [
   ['00-lobby-door', 'lobby', 3, 0, -Math.PI / 2, 0.05],
   ['01-cloth-first', 'ukiyo', 0, 7.7, 0, 0.05],
-  ['02-cloth-mid', 'ukiyo', -0.3, 4.6, 0.05, 0.08],
   ['03-cloth-last', 'ukiyo', 0.3, 1.5, 0, 0.0],
-  ['04-landing', 'ukiyo', 0, -1.5, 0, 0.0],
-  ['05-landing-left', 'ukiyo', 0.5, -2, 0.7, 0.0],
+  // Station A, the landing (Red Fuji).
+  ['a1-station', 'ukiyo', 0, -2.5, 0, 0.06],
+  ['a2-step-out', 'ukiyo', 0, -0.6, 0.05, 0.02],
+  ['a3-scroll', 'ukiyo', -2.6, -3.9, 0.05, 0.02],
+  ['a4-east-ferry', 'ukiyo', 1.5, -3.2, -1.25, -0.08],
+  ['a5-west-pine', 'ukiyo', -1.5, -3.5, 1.15, 0.12],
+  ['a6-back-to-gate', 'ukiyo', -0.6, -6.2, Math.PI + 0.1, 0.12],
+  ['a7-gate-from-boardwalk', 'ukiyo', -10.7, -9, -2.3, 0.08],
+  ['a8-basin', 'ukiyo', 2.6, -1.2, -1.9, -0.35],
+  // The rest of the loop (skeleton).
   ['06-station-wave', 'ukiyo', -15, -20.5, 0.35, 0.12],
-  ['07-boardwalk-wave', 'ukiyo', -10.7, -28, 0.6, 0.15],
   ['08-plum', 'ukiyo', -8, -35.6, -0.35, 0.0],
   ['09-bridge-station', 'ukiyo', 4, -20, -Math.PI / 2 + 0.25, 0.0],
-  ['10-bridge-back', 'ukiyo', 4, -31, Math.PI, 0.0],
-  ['11-back-to-gate', 'ukiyo', 0, -6, Math.PI, 0.1],
   ['12-overview', 'ukiyo', 0, -2, 0, 0, [-3, 46, 10, -3, -21]],
-  ['13-overview-low', 'ukiyo', 0, -2, 0, 0, [22, 22, 6, -4, -24]],
+  ['13-overview-low', 'ukiyo', 0, -2, 0, 0, [16, 9, 6, -2, -6]],
 ];
 
 const { page, errors, close } = await openMuseum();
