@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { SEA } from './FarWorld';
 import { printMaterial } from './printMaterial';
 
 /**
@@ -22,12 +23,13 @@ const mats = {
   plaster: printMaterial({ color: '#ece2c8', shade: '#c4bca6' }),
   tile: printMaterial({ color: '#5f6a76', shade: '#3e4856', tiles: 0.3, side: THREE.DoubleSide }),
   ridge: printMaterial({ color: '#3b434e', shade: '#2a313b' }),
-  sill: printMaterial({ color: '#9d998b' }),
+  sill: printMaterial({ color: '#a29d8e', shade: '#787a7a' }),
+  joint: printMaterial({ color: '#4f5054' }),
   gable: printMaterial({ color: '#d9cfb4', shade: '#b9b09a', side: THREE.DoubleSide }),
 };
 
 /** Roof: eaves overhang the walls; the ridge runs north-south. */
-const ROOF = { x: W + 1.05, z0: -1.05, z1: L + 1.05, eave: 6.45, rise: 4.6, gableAt: 0.46 };
+const ROOF = { x: W + 1.35, z0: -1.35, z1: L + 1.35, eave: 6.45, rise: 4.6, gableAt: 0.46 };
 
 /** Height of a side slope at |x| (eave at ROOF.x, ridge at 0): concave, lifting at the eave. */
 function sideY(ax: number) {
@@ -146,8 +148,11 @@ export function Gatehouse() {
 
   return (
     <group>
-      {/* A stone footing round the whole house, and a sill across the doorway. */}
-      <Box at={[0, 0.06, L / 2]} size={[2 * W + 0.3, 0.12, L + 0.3]} material={mats.sill} />
+      {/* The house stands on a stone base rising out of the sea, its courses drawn as dark joints. */}
+      <Box at={[0, (0.12 + SEA - 0.5) / 2, L / 2 + 0.1]} size={[2 * W + 0.6, 0.12 - SEA + 0.5, L + 0.4]} material={mats.sill} />
+      {[-0.12, -0.4].map((y) => (
+        <Box key={y} at={[0, y, L / 2 + 0.1]} size={[2 * W + 0.62, 0.025, L + 0.42]} material={mats.joint} />
+      ))}
 
       {/* The sea face, either side of the door. */}
       {[-1, 1].map((s) => (

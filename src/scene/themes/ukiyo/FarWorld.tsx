@@ -44,8 +44,8 @@ const skyFragment = /* glsl */ `
   ${noise}
 
   // Rows of small torn clouds, as in Red Fuji: short flat flakes with ragged ends, laid in loose bands.
-  const float CIRCLE = 56.0;
-  float flakes(vec2 p) {
+  const float CIRCLE = 92.0;
+  float flakes(vec2 p, float thin) {
     // p: east-west, north-south on a plane overhead, in flake rows.
     float k = 0.0;
     for (int o = 0; o < 2; o++) {
@@ -53,23 +53,23 @@ const skyFragment = /* glsl */ `
       float row = floor(q.y);
       float fy = fract(q.y);
       // A whole number of flakes round the sky in every row, so the dome has no seam.
-      float n = floor(CIRCLE / (1.1 + 0.5 * hash11(row * 1.9)));
+      float n = floor(CIRCLE / (1.3 + 0.9 * hash11(row * 1.9)));
       float per = CIRCLE / n;
       float x = q.x + hash11(row * 3.7 + float(o)) * CIRCLE;
       float cell = mod(floor(x / per), n);
       float fx = fract(x / per);
       float r = hash12(vec2(cell, row + float(o) * 17.0));
-      float len = 0.45 + 0.45 * r;
+      float len = 0.6 + 0.36 * r;
       float start = 0.5 * (1.0 - len);
       // Ragged edges from noise taken round a circle, so it too closes without a seam.
       float ang = x / CIRCLE * 6.28318;
       vec2 ring = vec2(cos(ang), sin(ang)) * (CIRCLE / 6.28318);
-      float rag = vnoise(ring * 7.0 + q.y * vec2(11.0, 3.0)) * 0.5 + vnoise(ring * 19.0 + q.y * vec2(29.0, 7.0)) * 0.25;
-      float inX = smoothstep(start - 0.015, start + 0.015, fx + (rag - 0.35) * 0.35) * (1.0 - smoothstep(start + len - 0.015, start + len + 0.015, fx - (rag - 0.35) * 0.35));
-      float th = 0.16 + 0.16 * hash12(vec2(cell * 2.1, row + 0.5));
+      float rag = vnoise(ring * 5.0 + q.y * vec2(5.0, 3.0)) * 0.45 + vnoise(ring * 23.0 + q.y * vec2(9.0, 7.0)) * 0.3;
+      float inX = smoothstep(start - 0.008, start + 0.008, fx + (rag - 0.35) * 0.35) * (1.0 - smoothstep(start + len - 0.008, start + len + 0.008, fx - (rag - 0.35) * 0.35));
+      float th = 0.13 + 0.13 * hash12(vec2(cell * 2.1, row + 0.5));
       float cy = 0.5 + (hash12(vec2(cell * 0.7, row * 2.3)) - 0.5) * 0.3;
-      float inY = 1.0 - smoothstep(th - 0.02, th + 0.02, abs(fy - cy) + (rag - 0.35) * 0.16);
-      float keep = step(0.3 + 0.25 * float(o), hash12(vec2(cell + 0.37, row * 1.7 + float(o))));
+      float inY = 1.0 - smoothstep(th - 0.012, th + 0.012, abs(fy - cy) + (rag - 0.35) * 0.16);
+      float keep = step(0.3 + 0.25 * float(o) + 0.4 * thin, hash12(vec2(cell + 0.37, row * 1.7 + float(o))));
       k = max(k, inX * inY * keep);
     }
     return k;
@@ -86,11 +86,13 @@ const skyFragment = /* glsl */ `
     if (uClouds > 0.001 && y > 0.01) {
       float elev = degrees(asin(clamp(y, 0.0, 1.0)));
       float az = atan(d.z, d.x);
-      vec2 p = vec2(az / 6.28318 * CIRCLE + uDrift.x, 18.5 * log(elev + 24.8));
-      float band = smoothstep(0.6, 3.0, elev) * (1.0 - smoothstep(48.0, 66.0, elev));
+      vec2 p = vec2(az / 6.28318 * CIRCLE + uDrift.x, 27.0 * log(elev + 24.8));
+      float band = smoothstep(0.6, 3.0, elev) * (1.0 - smoothstep(30.0, 52.0, elev));
+      // Thinner overhead: fewer flakes survive as the sky deepens.
+      float thin = smoothstep(14.0, 40.0, elev);
       // (Not fwidth(p.x): the azimuth jumps at the seam.)
       float aa = 1.0 - smoothstep(0.3, 0.7, fwidth(p.y));
-      float k = flakes(p) * band * aa * uClouds;
+      float k = flakes(p, thin) * band * aa * uClouds;
       col = mix(col, uCloud, k);
     }
     gl_FragColor = vec4(col, 1.0);
@@ -190,6 +192,7 @@ const fujiVertex = /* glsl */ `
 const fujiFragment = /* glsl */ `
   uniform float uRed;
   uniform vec2 uSize; // radius, height in metres
+  uniform vec3 uMist;
   varying vec3 vO;
   ${noise}
 
@@ -239,6 +242,9 @@ const fujiFragment = /* glsl */ `
     float snow = max(max(streak, fork), cap);
     col = mix(col, mix(vec3(0.92, 0.9, 0.84), vec3(0.95, 0.95, 0.96), 1.0 - uRed), snow);
 
+    // Its foot dissolves into the horizon's haze (the pale bokashi along the print's lower edge).
+    col = mix(uMist, col, smoothstep(0.0, 0.09, h + 0.03 * ns));
+
     // Wood grain of the block, faint horizontal lines across the mountain.
     float gr = fract(h * uSize.y * 1.6 + vnoise(vec2(az * 30.0, h * 8.0)) * 1.4);
     col *= 1.0 - 0.06 * smoothstep(0.45, 0.5, gr) * (1.0 - smoothstep(0.5, 0.6, gr));
@@ -262,7 +268,8 @@ function fujiGeometry() {
 // ---------------------------------------------------------------------------
 
 /** Mount Fuji at full scale (the Red Fuji view): peak height and base radius, metres, at this distance. */
-const FUJI = { distance: 50, height: 23.5, radius: 50, bearing: 0.3 };
+/** `foot`: its base sits exactly on the sea's horizon line as seen from eye height (the sea ends 76 m out). */
+const FUJI = { distance: 50, height: 23.5, radius: 50, bearing: 0.3, foot: 1.6 - (1.6 - SEA) * (50 / 76) };
 
 export function FarWorld({ eye }: { eye: React.RefObject<Vec2> }) {
   const dome = useRef<THREE.Group>(null);
@@ -292,7 +299,7 @@ export function FarWorld({ eye }: { eye: React.RefObject<Vec2> }) {
       new THREE.ShaderMaterial({
         vertexShader: fujiVertex,
         fragmentShader: fujiFragment,
-        uniforms: { uRed: LOOK.fujiRed, uSize: { value: new THREE.Vector2(FUJI.radius, FUJI.height) } },
+        uniforms: { uRed: LOOK.fujiRed, uSize: { value: new THREE.Vector2(FUJI.radius, FUJI.height) }, uMist: { value: LOOK.horizon } },
         fog: false,
       }),
     [],
@@ -332,7 +339,7 @@ export function FarWorld({ eye }: { eye: React.RefObject<Vec2> }) {
         ref={fuji}
         geometry={fujiGeo}
         material={fujiMat}
-        position={[Math.sin(FUJI.bearing) * FUJI.distance, SEA - 0.2, -Math.cos(FUJI.bearing) * FUJI.distance]}
+        position={[Math.sin(FUJI.bearing) * FUJI.distance, FUJI.foot, -Math.cos(FUJI.bearing) * FUJI.distance]}
         rotation-y={-FUJI.bearing}
         frustumCulled={false}
       />

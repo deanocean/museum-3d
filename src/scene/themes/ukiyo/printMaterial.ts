@@ -84,7 +84,7 @@ const fragment = /* glsl */ `
     vec3 n = normalize(vN);
     if (!gl_FrontFacing) n = -n;
     // Two blocks: lit and shaded, with only a narrow step between them.
-    float lit = smoothstep(-0.05, 0.2, dot(n, uLight));
+    float lit = smoothstep(0.02, 0.08, dot(n, uLight));
     vec3 col = mix(uShade, uColor, lit);
 
     if (uFade.z > 0.5) {

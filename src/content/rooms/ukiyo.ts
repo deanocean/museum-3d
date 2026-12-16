@@ -136,7 +136,7 @@ export const ukiyo: RoomDef = {
   intro:
     '浮世繪是江戶時代的木版畫，畫的是當下的世界：名勝、四季、天氣與旅途。穿過布簾就是畫裡的海，沿著木棧道走一圈，每一幅版畫都掛在它畫的那個地方。',
   paintings: [
-    { paintingId: 'red-fuji', wall: 0, offset: 0, scale: PRINT_SCALE, easel: { at: [-3, -6.4], yaw: 0, tilt: 0 } },
+    { paintingId: 'red-fuji', wall: 0, offset: 0, scale: PRINT_SCALE, easel: { at: [-3.9, -5.2], yaw: 0.9, tilt: 0 } },
     { paintingId: 'great-wave', wall: 0, offset: 0, scale: PRINT_SCALE, featured: true, easel: { at: [-13.4, -24.4], yaw: 0, tilt: 0 } },
     { paintingId: 'plum-kameido', wall: 0, offset: 0, scale: PRINT_SCALE, centerHeight: 1.7, easel: { at: [-6, -45.4], yaw: 0, tilt: 0 } },
     { paintingId: 'sudden-shower', wall: 0, offset: 0, scale: PRINT_SCALE, centerHeight: 1.65, easel: { at: [7.1, -20], yaw: -Math.PI / 2, tilt: 0 } },

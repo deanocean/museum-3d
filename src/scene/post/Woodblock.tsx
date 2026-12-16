@@ -121,7 +121,7 @@ export const Woodblock = forwardRef<WoodblockEffect>(function Woodblock(_, ref) 
     const u = effect.uniforms.get('uStrength')!;
     u.value += ((on ? 1 : 0) - u.value) * Math.min(1, dt * 3);
     if (!on && u.value < 0.002) u.value = 0;
-    effect.uniforms.get('uScale')!.value = 1.35 * Math.max(0.75, size.height / 900);
+    effect.uniforms.get('uScale')!.value = 1.6 * Math.max(0.75, size.height / 900);
   });
   return <primitive object={effect} dispose={null} />;
 });

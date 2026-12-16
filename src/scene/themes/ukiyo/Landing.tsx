@@ -13,13 +13,14 @@ import { printMaterial } from './printMaterial';
  */
 
 export const M = {
-  deck: (axis: 'x' | 'z') => printMaterial({ color: '#c3a477', shade: '#8a7458', grain: 0.55, planks: { axis, width: 0.3, length: 2.4 } }),
+  deck: (axis: 'x' | 'z') => printMaterial({ color: '#c3a477', shade: '#8a7458', grain: 0.3, planks: { axis, width: 0.3, length: 2.4 } }),
   fascia: printMaterial({ color: '#7d6347', shade: '#5c4836', grain: 0.6, grainAxis: 'x', grainScale: 16 }),
   pile: printMaterial({ color: '#4b3a2d', grain: 0.5, grainAxis: 'y', grainScale: 20 }),
-  stone: printMaterial({ color: '#a7a394', shade: '#767b80' }),
+  stone: printMaterial({ color: '#a8a293', shade: '#7a7c7c' }),
   stoneDark: printMaterial({ color: '#8d8a7e', shade: '#62676e' }),
   paper: printMaterial({ color: '#efe1b8', shade: '#cdbb92' }),
   bamboo: printMaterial({ color: '#8f9a5a', shade: '#5d6a48' }),
+  pole: printMaterial({ color: '#b3a06a', shade: '#7d6e4a' }),
   water: printMaterial({ color: '#2c5b92', shade: '#2c5b92' }),
   bark: printMaterial({ color: '#4a3a33', shade: '#2e2626', grain: 0.9, grainAxis: 'y', grainScale: 12 }),
   needles: printMaterial({ color: '#2f5238', shade: '#1d3830', grain: 0.9, grainAxis: 'z', grainScale: 34 }),
@@ -122,7 +123,7 @@ function StoneBasin({ at }: { at: [number, number] }) {
       <mesh material={M.stone} position-y={0.3} scale={[1, 1, 0.85]}>
         <cylinderGeometry args={[0.42, 0.48, 0.6, 9]} />
       </mesh>
-      <mesh material={M.water} position-y={0.585} rotation-x={-Math.PI / 2} scale={[1, 0.85, 1]}>
+      <mesh material={M.water} position-y={0.607} rotation-x={-Math.PI / 2} scale={[1, 0.85, 1]}>
         <circleGeometry args={[0.32, 20]} />
       </mesh>
       {/* Stepping stones before it. */}
@@ -131,10 +132,10 @@ function StoneBasin({ at }: { at: [number, number] }) {
       </mesh>
       {/* Bamboo: a post, then a pipe out over the basin, cut on the slant. */}
       <mesh material={M.bamboo} position={[0.62, 0.55, 0]}>
-        <cylinderGeometry args={[0.045, 0.05, 1.1, 10]} />
+        <cylinderGeometry args={[0.028, 0.03, 1.1, 10]} />
       </mesh>
       <mesh material={M.bamboo} position={[0.38, 0.98, 0]} rotation-z={Math.PI / 2 + 0.12}>
-        <cylinderGeometry args={[0.032, 0.032, 0.55, 10]} />
+        <cylinderGeometry args={[0.022, 0.022, 0.55, 10]} />
       </mesh>
       {/* Ladle: handle across the rim, cup at one end. */}
       <mesh material={M.bamboo} position={[-0.05, 0.63, 0.08]} rotation={[0, 0.5, Math.PI / 2]}>
@@ -253,26 +254,26 @@ function Ferry({ at, heading }: { at: [number, number]; heading: number }) {
     };
     const wall = outline(0);
     wall.holes.push(new THREE.Path(outline(0.07).getPoints(24).reverse()));
-    const sides = new THREE.ExtrudeGeometry(wall, { depth: 0.42, bevelEnabled: false, curveSegments: 16 });
+    const sides = new THREE.ExtrudeGeometry(wall, { depth: 0.5, bevelEnabled: false, curveSegments: 16 });
     const floor = new THREE.ShapeGeometry(outline(0.05), 16);
     return { sides, floor };
   }, []);
   useEffect(() => () => [geo.sides, geo.floor].forEach((g) => g.dispose()), [geo]);
   return (
-    <group position={[at[0], SEA - 0.12, at[1]]} rotation-y={heading}>
+    <group position={[at[0], SEA - 0.16, at[1]]} rotation-y={heading}>
       {/* Shape in the xy plane → lay it flat: y becomes −z (bow north), extrusion up. */}
       <group rotation-x={-Math.PI / 2}>
         <mesh geometry={geo.sides} material={M.hull} />
-        <mesh geometry={geo.floor} material={M.hull} position-z={0.1} />
+        <mesh geometry={geo.floor} material={M.deck('z')} position-z={0.26} />
       </group>
       {/* Thwarts and the pole lying along the boat. */}
       {[-1.4, 0.6].map((z) => (
-        <mesh key={z} material={M.fascia} position={[0, 0.36, z]}>
+        <mesh key={z} material={M.fascia} position={[0, 0.44, z]}>
           <boxGeometry args={[1.5, 0.05, 0.22]} />
         </mesh>
       ))}
-      <mesh material={M.bamboo} position={[0.35, 0.5, -0.2]} rotation-x={Math.PI / 2 - 0.03}>
-        <cylinderGeometry args={[0.025, 0.025, 6.4, 8]} />
+      <mesh material={M.pole} position={[0.35, 0.5, -0.2]} rotation-x={Math.PI / 2 - 0.03}>
+        <cylinderGeometry args={[0.016, 0.016, 7.2, 8]} />
       </mesh>
     </group>
   );
@@ -308,7 +309,7 @@ export function Landing() {
   return (
     <group>
       <Deck rect={DECKS.landing} />
-      <StoneLantern at={[-4.6, -5.3]} turn={0.3} />
+      <StoneLantern at={[-4.95, -6.55]} turn={0.3} />
       <StoneLantern at={[4.7, -6.2]} turn={0.1} />
       <StoneBasin at={[4.25, -1.9]} />
       <BlackPine at={[-5.05, -1.2]} />

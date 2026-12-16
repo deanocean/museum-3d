@@ -19,7 +19,7 @@ const VIEWS = [
   // Station A, the landing (Red Fuji).
   ['a1-station', 'ukiyo', 0, -2.5, 0, 0.06],
   ['a2-step-out', 'ukiyo', 0, -0.6, 0.05, 0.02],
-  ['a3-scroll', 'ukiyo', -2.6, -3.9, 0.05, 0.02],
+  ['a3-scroll', 'ukiyo', -2.45, -4.05, 0.9, 0.02],
   ['a4-east-ferry', 'ukiyo', 1.5, -3.2, -1.25, -0.08],
   ['a5-west-pine', 'ukiyo', -1.5, -3.5, 1.15, 0.12],
   ['a6-back-to-gate', 'ukiyo', -0.6, -6.2, Math.PI + 0.1, 0.12],
