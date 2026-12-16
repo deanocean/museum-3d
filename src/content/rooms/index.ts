@@ -4,10 +4,11 @@ import { garden } from './garden';
 import { lobby } from './lobby';
 import { night } from './night';
 import { sublime } from './sublime';
+import { theater } from './theater';
 import { ukiyo } from './ukiyo';
 
 /** Every built room. Add a new gallery here and place it in src/world/layout.ts. */
-export const ROOMS: readonly RoomDef[] = [lobby, night, figurative, sublime, garden, ukiyo];
+export const ROOMS: readonly RoomDef[] = [lobby, night, figurative, sublime, garden, ukiyo, theater];
 
 const byId = new Map(ROOMS.map((r) => [r.id, r]));
 

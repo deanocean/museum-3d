@@ -3,7 +3,7 @@ import type { RoomDef } from '../types';
 
 /**
  * Rotunda lobby: an octagon, 16 m across, 7 m tall, lit by a skylight.
- * Walls: 0 N (night hall), 1 NE, 2 E (floating world), 3 SE (hall of forms), 4 S (entrance), 5 SW (the sublime), 6 W (garden of light), 7 NW.
+ * Walls: 0 N (night hall), 1 NE, 2 E (floating world), 3 SE (hall of forms), 4 S (entrance), 5 SW (the sublime), 6 W (garden of light), 7 NW (theatre of light).
  */
 const OUTLINE = regularPolygon(8, 8);
 
@@ -20,10 +20,10 @@ export const lobby: RoomDef = {
     { wall: 5, offset: 0, width: 2.6, height: 3.8 },
     { wall: 6, offset: 0, width: 2.6, height: 3.8 },
     { wall: 2, offset: 0, width: 2.6, height: 3.8 },
+    { wall: 7, offset: 0, width: 2.6, height: 3.8 },
   ],
   futureDoors: [
     { wall: 1, offset: 0, label: { zh: '第四室　神話聖殿', en: 'Gallery IV' } },
-    { wall: 7, offset: 0, label: { zh: '第五室　光影劇場', en: 'Gallery V' } },
   ],
   entrance: { wall: 4, offset: 0, width: 3.2, height: 4.0 },
   paintings: [],

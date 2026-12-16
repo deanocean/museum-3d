@@ -1,11 +1,12 @@
-import { useEffect, useMemo } from "react";
+import { useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { FrameStyle } from "../content/types";
 import { textTexture, wrapText } from "../lib/proceduralTextures";
 import { scannedMaterial } from "../lib/scannedMaterial";
 import { useMuseum } from "../state/store";
 import type { PlacedPainting } from "../world/world";
-import { spotFor } from "./PaintingLights";
+import { canvasLevel, spotFor } from "./PaintingLights";
 import { sweepFrame } from "./frameProfiles";
 import { reliefFor } from "./paintingRelief";
 import { usePaintingTexture } from "./paintingTexture";
@@ -88,6 +89,15 @@ export function Painting({ placed, theme }: PaintingProps) {
   const { painting, widthM: w, heightM: h, frame } = placed;
   const focused = useMuseum((s) => s.focusedPaintingId === painting.id);
   const texture = usePaintingTexture(painting, focused);
+  // A framing projector (theme spot.custom[id].canvas): the canvas lit evenly edge to edge, as if
+  // the picture gave its own light, with no hot spot; its level follows the theme's cues.
+  const own = theme.spot.custom?.[painting.id];
+  const framed = own?.canvas ?? 0;
+  const canvasMat = useRef<THREE.MeshPhysicalMaterial>(null);
+  const framingColor = useMemo(() => new THREE.Color(own?.color ?? "#ffffff").lerp(new THREE.Color("#ffffff"), 0.5), [own?.color]);
+  useFrame(() => {
+    if (framed && canvasMat.current) canvasMat.current.emissiveIntensity = framed * (canvasLevel.get(painting.id) ?? 0);
+  });
   const quality = useMuseum((s) => s.quality);
   const image = texture.image as
     | (CanvasImageSource & { width: number; height: number })
@@ -181,14 +191,18 @@ export function Painting({ placed, theme }: PaintingProps) {
               // A print on paper: its own colours, no light or varnish on it.
               <meshBasicMaterial map={texture} fog={theme.canvasFog !== false} />
             ) : (
+              // Varnished canvas: a thin clear coat over the paint, with relief from the strokes on high quality.
               <meshPhysicalMaterial
+                ref={canvasMat}
                 key={relief ? relief.uuid : "flat"}
                 map={texture}
+                {...(framed ? { emissiveMap: texture, emissive: framingColor, emissiveIntensity: 0 } : {})}
                 roughness={0.62}
                 metalness={0}
                 normalMap={relief}
                 normalScale={[reliefStrength, reliefStrength]}
-                clearcoat={0.35}
+                // (Under a framing light the varnish shows no glare: the light is evenly spread.)
+                clearcoat={framed ? 0.08 : 0.35}
                 clearcoatRoughness={0.38}
                 fog={theme.canvasFog !== false}
                 userData={{ envScale: 0.35 }}

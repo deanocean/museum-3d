@@ -206,6 +206,10 @@ export function PlayerController() {
       scene() {
         return scene;
       },
+      /** Raises the eye this many metres above the walking height (0 = normal), for overhead views in scripts. */
+      lift(h: number) {
+        debugLift.y = h;
+      },
       /** Where the visitor is, for scripts. */
       where() {
         const { currentRoomId, insideRoom, isolatedShown } = useMuseum.getState();
@@ -524,7 +528,7 @@ export function PlayerController() {
     if (s.insideRoom !== !!room) useMuseum.setState({ insideRoom: !!room });
 
     // Walking camera pose.
-    const walkPos = camPos.current.set(pos.current[0], EYE_HEIGHT + ground.current + bobY, pos.current[1]);
+    const walkPos = camPos.current.set(pos.current[0], EYE_HEIGHT + ground.current + bobY + debugLift.y, pos.current[1]);
     const walkQuat = camQuat.current.setFromEuler(scratch.euler.set(pitch.current, yaw.current, 0, 'YXZ'));
 
     // Blend toward the focus view, so entering and leaving glide.
@@ -555,6 +559,8 @@ export function PlayerController() {
   return null;
 }
 
+/** Set only by the ?debug script hook `lift`. */
+const debugLift = { y: 0 };
 const smoothstep = (t: number) => t * t * (3 - 2 * t);
 const scratch = { euler: new THREE.Euler(), matrix: new THREE.Matrix4(), quat: new THREE.Quaternion() };
 
