@@ -25,6 +25,19 @@
     "licence": "Public domain",
     "fetchedAt": "2026-12-07"
   },
+  "calling-st-matthew": {
+    "file": "paintings/calling-st-matthew.jpg",
+    "fullFile": "paintings/calling-st-matthew@full.jpg",
+    "width": 1993,
+    "height": 2048,
+    "originalWidth": 9770,
+    "originalHeight": 10039,
+    "trimmed": false,
+    "sha256": "dd6a3a63e1ef48a991b7443025a576fa96d0b517aec39e5b22fae263ec326aa4",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:The_Calling_of_Saint_Matthew-Caravaggo_(1599-1600).jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-16"
+  },
   "delft-courtyard": {
     "file": "paintings/delft-courtyard.jpg",
     "fullFile": "paintings/delft-courtyard@full.jpg",
@@ -63,6 +76,32 @@
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:The_Fighting_Temeraire,_JMW_Turner,_National_Gallery.jpg",
     "licence": "Public domain",
     "fetchedAt": "2026-12-08"
+  },
+  "judith-maidservant": {
+    "file": "paintings/judith-maidservant.jpg",
+    "fullFile": "paintings/judith-maidservant@full.jpg",
+    "width": 1577,
+    "height": 2048,
+    "originalWidth": 2079,
+    "originalHeight": 2700,
+    "trimmed": false,
+    "sha256": "c3a011029316b4fbb83ae9f6b27df687d7687e0feb52f152ada3deb028344668",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Artemisia_Gentileschi_Judith_Maidservant_DIA.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-16"
+  },
+  "las-meninas": {
+    "file": "paintings/las-meninas.jpg",
+    "fullFile": "paintings/las-meninas@full.jpg",
+    "width": 1779,
+    "height": 2048,
+    "originalWidth": 26065,
+    "originalHeight": 30000,
+    "trimmed": false,
+    "sha256": "9b278954135d0342887d800ecb02799b26be45036cee27cf5a2efd451160afe8",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Las_Meninas,_by_Diego_Vel%C3%A1zquez,_from_Prado_in_Google_Earth.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-16"
   },
   "little-street": {
     "file": "paintings/little-street.jpg",
@@ -103,6 +142,19 @@
     "licence": "Public domain",
     "fetchedAt": "2026-12-08"
   },
+  "night-watch": {
+    "file": "paintings/night-watch.jpg",
+    "fullFile": "paintings/night-watch@full.jpg",
+    "width": 2048,
+    "height": 1716,
+    "originalWidth": 57813,
+    "originalHeight": 48438,
+    "trimmed": false,
+    "sha256": "e733f8d23ca9ebc64785c9c9e2fa5ede0b9dac91926afd2c3064eed629a1b66a",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:The_Night_Watch_-_HD.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-16"
+  },
   "oarsmen-chatou": {
     "file": "paintings/oarsmen-chatou.jpg",
     "fullFile": "paintings/oarsmen-chatou@full.jpg",
@@ -115,6 +167,19 @@
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Renoir-Oarsmen_at_Chatou-1879.jpg",
     "licence": "Public domain",
     "fetchedAt": "2026-12-09"
+  },
+  "penitent-magdalen": {
+    "file": "paintings/penitent-magdalen.jpg",
+    "fullFile": "paintings/penitent-magdalen@full.jpg",
+    "width": 1509,
+    "height": 2048,
+    "originalWidth": 2947,
+    "originalHeight": 4000,
+    "trimmed": false,
+    "sha256": "9fdccd6250eadd15d59fb6b9177dc5679be0dc37f1a114997b41090904a873e4",
+    "sourceUrl": "https://www.metmuseum.org/art/collection/search/436839",
+    "licence": "CC0 (Met Open Access)",
+    "fetchedAt": "2026-12-16"
   },
   "raft-of-medusa": {
     "file": "paintings/raft-of-medusa.jpg",
