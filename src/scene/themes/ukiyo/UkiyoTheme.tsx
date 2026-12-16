@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { DECKS, LAGOON, STATIONS } from '../../../content/rooms/ukiyo';
 import { FarWorld, SEA, seaMaterial } from './FarWorld';
 import { Gatehouse } from './Gatehouse';
-import { Deck, Landing } from './Landing';
+import { Deck, Ferry, Landing } from './Landing';
 import { blendLook } from './look';
 import { PRINT_LIGHT, printMaterial } from './printMaterial';
 import { ScrollMount } from './ScrollMount';
@@ -99,15 +99,9 @@ function Lagoon() {
       <mesh material={water} rotation-x={-Math.PI / 2} position={[(x0 + x1) / 2, SEA + 0.02, (z0 + z1) / 2]}>
         <planeGeometry args={[x1 - x0, z1 - z0, 8, 16]} />
       </mesh>
-      {/* Two small boats moored in the lagoon (skeleton). */}
-      {[
-        [-5, -14, 0.3],
-        [-1.5, -27, -0.5],
-      ].map(([x, z, r], i) => (
-        <mesh key={i} material={darkWood} position={[x, SEA + 0.2, z]} rotation-y={r}>
-          <boxGeometry args={[1.1, 0.4, 4.2]} />
-        </mesh>
-      ))}
+      {/* Two small boats moored in the lagoon. */}
+      <Ferry at={[-5, -14]} heading={0.3} scale={0.6} />
+      <Ferry at={[-1.5, -27]} heading={-0.5} scale={0.6} />
     </group>
   );
 }

@@ -139,7 +139,7 @@ export const seaFragment = /* glsl */ `
       float cut = step(0.32, hash12(vec2(floor(x), r * 3.3)));
       if (cut > 0.5 && dy < best) {
         best = dy;
-        crest = smoothstep(0.1, 0.0, abs(fx - 0.5)) * step(0.82, hash12(vec2(floor(x) + 0.5, r)));
+        crest = smoothstep(0.1, 0.0, abs(fx - 0.5)) * step(0.93, hash12(vec2(floor(x) + 0.5, r))) * 0.6;
       }
     }
     return best;
@@ -229,13 +229,13 @@ const fujiFragment = /* glsl */ `
     vec3 col = mix(blue, red, uRed);
 
     // Snow: the crater rim, and runnels down the gullies, each wandering, pointed at its lower end; a few fork.
-    float N = 16.0;
+    float N = 40.0;
     float a = az / 6.28318 * N + (vnoise(vec2(az * 3.0, h * 7.0)) - 0.5) * 0.5;
     float ci = floor(a);
     float fa = fract(a) - 0.5 - (hash11(ci * 1.3) - 0.5) * 0.35;
     float len = mix(0.1, 0.42, pow(hash11(ci * 7.1 + 2.0), 1.3)) * mix(1.3, 1.0, uRed);
     float t = (h - (0.985 - len)) / len;
-    float width = (0.07 + 0.42 * t * t + 0.1 * hash11(ci * 5.3)) * (0.6 + 0.8 * vnoise(vec2(ci * 3.0, h * 24.0)));
+    float width = (0.12 + 0.7 * t * t + 0.16 * hash11(ci * 5.3)) * (0.6 + 0.8 * vnoise(vec2(ci * 3.0, h * 24.0)));
     float streak = step(0.0, t) * (1.0 - smoothstep(width * 0.42, width * 0.5, abs(fa)));
     float fork = step(0.5, hash11(ci + 0.7)) * step(0.25, t) * (1.0 - smoothstep(0.03, 0.045, abs(fa - 0.32 * (1.0 - t) * (hash11(ci + 4.0) - 0.5) * 2.0)));
     float cap = step(0.972 - 0.02 * vnoise(vec2(az * 26.0, 1.0)), h);

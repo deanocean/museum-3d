@@ -13,7 +13,7 @@ import { printMaterial } from './printMaterial';
  */
 
 export const M = {
-  deck: (axis: 'x' | 'z') => printMaterial({ color: '#c3a477', shade: '#8a7458', grain: 0.3, planks: { axis, width: 0.3, length: 2.4 } }),
+  deck: (axis: 'x' | 'z') => printMaterial({ color: '#c3a477', shade: '#8a7458', grain: 0.15, planks: { axis, width: 0.3, length: 2.4 } }),
   fascia: printMaterial({ color: '#7d6347', shade: '#5c4836', grain: 0.6, grainAxis: 'x', grainScale: 16 }),
   pile: printMaterial({ color: '#4b3a2d', grain: 0.5, grainAxis: 'y', grainScale: 20 }),
   stone: printMaterial({ color: '#a8a293', shade: '#7a7c7c' }),
@@ -26,6 +26,7 @@ export const M = {
   needles: printMaterial({ color: '#2f5238', shade: '#1d3830', grain: 0.9, grainAxis: 'z', grainScale: 34 }),
   needlesLight: printMaterial({ color: '#4a7043', shade: '#2b4a3a', grain: 0.7, grainAxis: 'z', grainScale: 40 }),
   hull: printMaterial({ color: '#b08d62', shade: '#7b6247', grain: 0.7, grainAxis: 'x', grainScale: 10, side: THREE.DoubleSide }),
+  boards: printMaterial({ color: '#8d6d4b', shade: '#634c36', grain: 0.2, planks: { axis: 'x', width: 0.22, length: 3 } }),
   rope: printMaterial({ color: '#cbb889', shade: '#93835f' }),
 };
 
@@ -236,7 +237,7 @@ function BlackPine({ at }: { at: [number, number] }) {
 }
 
 /** The ferry: a long, low wooden boat with a pointed bow, tied to a post by a slack rope. */
-function Ferry({ at, heading }: { at: [number, number]; heading: number }) {
+export function Ferry({ at, heading, scale = 1 }: { at: [number, number]; heading: number; scale?: number }) {
   const geo = useMemo(() => {
     // Plan outline (x across, y along; bow at +y), extruded up as the hull's sides.
     const outline = (inset: number) => {
@@ -260,11 +261,11 @@ function Ferry({ at, heading }: { at: [number, number]; heading: number }) {
   }, []);
   useEffect(() => () => [geo.sides, geo.floor].forEach((g) => g.dispose()), [geo]);
   return (
-    <group position={[at[0], SEA - 0.16, at[1]]} rotation-y={heading}>
+    <group position={[at[0], SEA - 0.16 * scale, at[1]]} rotation-y={heading} scale={scale}>
       {/* Shape in the xy plane → lay it flat: y becomes −z (bow north), extrusion up. */}
       <group rotation-x={-Math.PI / 2}>
         <mesh geometry={geo.sides} material={M.hull} />
-        <mesh geometry={geo.floor} material={M.deck('z')} position-z={0.26} />
+        <mesh geometry={geo.floor} material={M.boards} position-z={0.26} />
       </group>
       {/* Thwarts and the pole lying along the boat. */}
       {[-1.4, 0.6].map((z) => (
