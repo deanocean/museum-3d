@@ -51,6 +51,11 @@ export interface CustomSpot {
   penumbra?: number;
   /** Prefer a shadow-casting light, so the frame throws its shadow across the canvas. */
   shadow?: boolean;
+  /**
+   * A framing projector besides: the canvas evenly lit edge to edge at this strength (emissive), so the
+   * spot can be kept low and light the space round the work in the picture's own direction.
+   */
+  canvas?: number;
 }
 
 export interface ThemeEntry {
@@ -199,7 +204,9 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
   theater: {
     // The Blender theatre (theater/TheaterTheme): its own baked candlelight; the painting lights add on top.
     Component: TheaterTheme,
-    // Each work lit only by its own light (theater/cues.ts raises it when the visitor reaches its bay).
+    // Each work lit only by its own light (theater/cues.ts raises it when the visitor reaches its bay): a
+    // framing projector fills the canvas evenly (canvas), and a low spot from the picture's light
+    // direction carries that light out into the bay.
     // Offsets: metres to the right, up, out, as the visitor facing the work sees it.
     spot: {
       color: '#ffe0b0',
@@ -211,18 +218,19 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
       custom: {
         // Caravaggio: one hard raking light from high on the right, the angle of the light in the picture
         // (from over the next wing flat), its shaft seen in the smoke; the frame's shadow falls across.
-        'calling-st-matthew': { from: [2.3, 4.2, 2.6], color: '#ffe9c8', intensity: 50, angle: 0.56, penumbra: 0.5, shadow: true },
+        'calling-st-matthew': { from: [2.3, 4.2, 2.6], at: [0.3, -0.2, 0], color: '#ffe9c8', intensity: 30, angle: 0.5, penumbra: 0.5, shadow: true, canvas: 0.32 },
         // Artemisia: only the candle on its stand at her left (scripts/blender/theater.py, painting_candles:
         // keep these in step with it; meta.json paintingCandles has the flame's room-local position).
-        'judith-maidservant': { from: [-1.0, 0.145, 0.575], at: [0.15, -0.3, 0], color: '#ffa850', intensity: 6.5, angle: 1.4, penumbra: 1 },
+        'judith-maidservant': { from: [-0.904, 0.145, 0.62], at: [0.15, -0.3, 0], color: '#ffa850', intensity: 4.2, angle: 1.4, penumbra: 1, canvas: 0.28 },
         // La Tour: the candle on the little table at her left, below the picture's middle; aimed a little
         // down, so it lights the table top as well as the canvas.
-        'penitent-magdalen': { from: [-0.75, -0.43, 0.505], at: [0.2, -0.6, 0], color: '#ffa850', intensity: 6.5, angle: 1.45, penumbra: 1 },
+        'penitent-magdalen': { from: [-0.674, -0.427, 0.55], at: [0.2, -0.6, 0], color: '#ffa850', intensity: 4.2, angle: 1.45, penumbra: 1, canvas: 0.28 },
         // Velázquez: broad, soft daylight from the right, as from the windows down the side of the room:
-        // brightest at the canvas's right edge, falling off across it.
-        'las-meninas': { from: [3.6, 1.2, 1.7], at: [-0.5, 0, 0], color: '#e9ecf0', intensity: 55, angle: 0.95, penumbra: 1 },
-        // Rembrandt: a stage lamp high on the left, as the light falls on the lieutenant and the girl.
-        'night-watch': { from: [-3.2, 4.6, 4.2], at: [-0.3, -0.35, 0], color: '#ffd8a0', intensity: 120, angle: 0.56, penumbra: 0.8, shadow: true },
+        // brightest at the canvas's right edge, falling off across it. Kept inside the bay (the wing flat
+        // beyond is at 2.5 m to the right): from further off it lit the flats too.
+        'las-meninas': { from: [2.1, 1.3, 1.3], at: [-0.7, -0.1, 0], color: '#f3ece0', intensity: 18, angle: 0.8, penumbra: 1, canvas: 0.3 },
+        // Rembrandt: a stage lamp high on the left, its pool on the captain, the lieutenant and the girl.
+        'night-watch': { from: [-2.2, 5.0, 5.5], at: [0.3, -0.7, 0], color: '#ffd8a0', intensity: 70, angle: 0.36, penumbra: 0.9, shadow: true, canvas: 0.3 },
       },
     },
     label: 'dark',

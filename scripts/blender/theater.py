@@ -1375,7 +1375,7 @@ def _shell(m, F, y, z, size):
 def bay_margin(w):
     """The lacquered panel's margin round a side-wall painting: narrower for the small works, so the
     dark round them does not swallow them."""
-    return min(0.9, 0.35 * w + 0.2)
+    return min(0.9, 0.25 * w + 0.15)
 
 
 def bays():
@@ -1416,10 +1416,10 @@ def bays():
             q = F @ V(sx * (pw / 2 - 0.15), ly - 0.13, 0.08)
             box(woodv, frame_at(q, rot @ V(1, 0, 0), UP), 0.1, 0.26, 0.12)
             scroll(gilt, q + n * 0.065 + UP * 0.06, n, UP, 0.06, turns=1.2, r0=0.018, r1=0.008, tail=0.3)
-        # The raised panel the painting hangs on, stepped off the wall (a reveal), a gilt bolection round it.
+        # The raised panel the painting hangs on, stepped off the wall (a reveal).
         y0p = ly + 0.04
         box(lacv, F @ T(0, (y0p + y1 - 0.12) / 2, 0.03), pw - 0.2, y1 - 0.12 - y0p, 0.02, skip=("-z",))
-        sweep(gilt, rect_stations(F @ T(0, 0, 0.02), -pw / 2 + 0.1, y0p, pw / 2 - 0.1, y1 - 0.12), list(reversed([(0.0, 0.0), (0.0, 0.03), (0.02, 0.045), (0.05, 0.04), (0.08, 0.02), (0.09, 0.0)])), closed_path=True)
+        # (No gilt bolection round it: with the painting's own frame inside, the rings of gold read as a tunnel.)
         # Cornice, a cartouche on it.
         a, b = F @ V(-pw / 2 - 0.16, y1, 0.02), F @ V(pw / 2 + 0.16, y1, 0.02)
         sweep(woodv, [up_n(a), up_n(b)], CORNICE, closed_profile=True, caps=True)

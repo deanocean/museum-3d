@@ -16,9 +16,9 @@ uniform float uStrength;
 void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
   vec3 c = max(inputColor.rgb, vec3(0.0));
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  float shadow = 1.0 - smoothstep(0.003, 0.055, l);
+  float shadow = 1.0 - smoothstep(0.003, 0.075, l);
   vec3 cool = l * vec3(0.7, 0.93, 1.5);
-  vec3 g = mix(c, cool, shadow * 0.72) + vec3(0.0005, 0.0009, 0.002) * shadow;
+  vec3 g = mix(c, cool, shadow * 0.7) + vec3(0.0005, 0.0009, 0.002) * shadow;
   outputColor = vec4(mix(c, g, uStrength), inputColor.a);
 }
 `;

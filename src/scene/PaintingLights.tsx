@@ -41,6 +41,8 @@ export interface PaintingSpot {
  * these (the theatre's lighting cues), with no change to which light serves which work.
  */
 export const spotGain = new Map<string, number>();
+/** Level of each framing light on its canvas (spot.custom[id].canvas), 0..1 and more; set by the theme. */
+export const canvasLevel = new Map<string, number>();
 
 /** Where a painting's light hangs and how wide its cone is, from its room's theme. */
 export function spotFor(p: PlacedPainting): PaintingSpot {

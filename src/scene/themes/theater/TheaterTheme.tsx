@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useMuseum } from '../../../state/store';
 import { WORLD } from '../../../world/world';
-import { spotFor, spotGain } from '../../PaintingLights';
+import { canvasLevel, spotFor, spotGain } from '../../PaintingLights';
 import type { VeilLook } from '../../ThresholdVeil';
 import { LightDoor } from '../NightTheme';
 import type { ThemeProps } from '../types';
@@ -292,7 +292,7 @@ let HALO_TEX: THREE.Texture | null = null;
  * each frame) shutters the whole group for the lighting cues; flicker, when given, makes each flame's
  * brightness follow its light's own flicker.
  */
-function Flames({ points, level, size = 1 }: { points: [number, number, number][]; level: () => number; size?: number }) {
+function Flames({ points, level, size = 1, halo = 1 }: { points: [number, number, number][]; level: () => number; size?: number; halo?: number }) {
   const { flames, phases, flameMat, haloMat } = useMemo(() => {
     FLAME_TEX ??= flameTexture();
     HALO_TEX ??= haloTexture();
@@ -306,12 +306,12 @@ function Flames({ points, level, size = 1 }: { points: [number, number, number][
       f.scale.set(0.03 * size, 0.06 * size, 1);
       const h = new THREE.Sprite(haloMat);
       h.position.set(x, y - 0.005, z);
-      h.scale.set(0.32 * size, 0.32 * size, 1);
+      h.scale.set(0.32 * halo, 0.32 * halo, 1);
       g.add(f, h);
       phases.push({ f, h, p: i * 1.37 });
     });
     return { flames: g, phases, flameMat, haloMat };
-  }, [points, size]);
+  }, [points, size, halo]);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     const l = level();
@@ -323,7 +323,7 @@ function Flames({ points, level, size = 1 }: { points: [number, number, number][
     for (const { f, h, p } of phases) {
       const k = 1 + 0.08 * Math.sin(t * 9.1 + p) + 0.05 * Math.sin(t * 15.3 + p * 2.1);
       f.scale.set(0.03 * size * (2 - k), 0.06 * size * k, 1);
-      h.scale.setScalar(0.32 * size * (0.96 + 0.04 * k));
+      h.scale.setScalar(0.32 * halo * (0.96 + 0.04 * k));
     }
   });
   return <primitive object={flames} />;
@@ -377,7 +377,10 @@ function useCues(group: React.RefObject<THREE.Group | null>) {
     const t = clock.elapsedTime;
     for (const id of THEATER_PAINTINGS) {
       LEVEL.works[id] = ease(LEVEL.works[id], c.works[id] ?? 0);
-      spotGain.set(id, LEVEL.works[id] * (id in CANDLE_PHASE ? flicker(t, CANDLE_PHASE[id]) : 1));
+      const f = id in CANDLE_PHASE ? flicker(t, CANDLE_PHASE[id]) : 1;
+      spotGain.set(id, LEVEL.works[id] * f);
+      // (the candlelit canvases breathe with their candle, less)
+      canvasLevel.set(id, LEVEL.works[id] * (1 + (f - 1) * 0.4));
     }
   });
 }
@@ -408,6 +411,17 @@ export function TheaterTheme({ room }: ThemeProps) {
   const house = useMemo(() => (assets ? assets.meta.flames.house.map(pt) : []), [assets]);
   const stage = useMemo(() => (assets ? assets.meta.flames.stage.map(pt) : []), [assets]);
   const candles = useMemo(() => (assets ? Object.entries(assets.meta.paintingCandles ?? {}).map(([id, f]) => ({ id, at: [pt(f)] })) : []), [assets]);
+  // The candles' lights are set by hand in the theme entry (spot.custom): check they still sit on the
+  // flames the model put there.
+  useEffect(() => {
+    if (!assets?.meta.paintingCandles) return;
+    for (const p of WORLD.paintings) {
+      const f = assets.meta.paintingCandles[p.painting.id];
+      if (!f) continue;
+      const at = toLocal(spotFor(p).position, placement);
+      if (at.distanceTo(new THREE.Vector3(f[0], f[1], f[2])) > 0.02) console.warn(`[theater] ${p.painting.id}: candle light at ${at.toArray().map((v) => v.toFixed(3))}, flame at ${f}`);
+    }
+  }, [assets, placement]);
   const beams = useMemo<BeamSpec[]>(
     () =>
       WORLD.paintings
@@ -428,7 +442,7 @@ export function TheaterTheme({ room }: ThemeProps) {
       {/* The wing and foot lights are shuttered outright for a bay's scene: a flame left burning there, its light gone, looked false. */}
       {assets && <Flames points={stage} level={() => Math.max(0, (LEVEL.stage - 0.16) / 0.84)} />}
       {candles.map((c) => (
-        <Flames key={c.id} points={c.at} size={1.25} level={() => Math.min(1, LEVEL.works[c.id] * 1.5)} />
+        <Flames key={c.id} points={c.at} size={1.25} halo={0.45} level={() => Math.min(1, LEVEL.works[c.id] * 1.5)} />
       ))}
       <Beams beams={beams} />
       {def.doorways.map((door, i) => (
