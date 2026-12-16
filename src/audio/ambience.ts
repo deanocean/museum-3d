@@ -12,13 +12,29 @@ import { fresh } from '../lib/fresh';
  */
 
 /** A room theme picks its bed and floor sound in scene/themes/index.ts. */
-export type AmbienceBed = 'lobby' | 'night' | 'quiet' | 'delft' | 'sublime';
-export type FootstepSurface = 'stone' | 'water';
+export type AmbienceBed = 'lobby' | 'night' | 'quiet' | 'delft' | 'sublime' | 'theater';
+export type FootstepSurface = 'stone' | 'water' | 'wood';
 type BedId = AmbienceBed;
 
 interface Bed {
   gain: GainNode;
   stop: () => void;
+}
+
+interface TheaterSound {
+  gain: GainNode;
+  hall: ConvolverNode;
+  music: GainNode;
+  muffle: BiquadFilterNode;
+  steps: AudioBuffer[];
+  creaks: AudioBuffer[];
+  hinge: AudioBuffer | null;
+  pieces: AudioBuffer[];
+  door: number;
+  musicLevel: number;
+  level: number;
+  lastStep: number;
+  loading: boolean;
 }
 
 class Ambience {
@@ -35,6 +51,8 @@ class Ambience {
   private lastWade = -1;
   /** The floating world's sea and wind bell, heard through the cloth (see setShore). */
   private shore: { gain: GainNode; muffle: BiquadFilterNode; level: number } | null = null;
+  /** The theatre: its own long, dark reverb, recorded steps and creaks, and the far harpsichord (see theaterBed). */
+  private theater: TheaterSound | null = null;
 
   /** Must run inside a user gesture (the Start button). */
   start() {
@@ -57,6 +75,7 @@ class Ambience {
     this.beds.set('quiet', this.quietBed());
     this.beds.set('delft', this.delftBed());
     this.beds.set('sublime', this.sublimeBed());
+    this.beds.set('theater', this.theaterBed());
     this.shore = this.shoreLayer();
     this.loadWading();
   }
@@ -113,6 +132,10 @@ class Ambience {
       send.gain.value = 0.25;
       env.connect(send).connect(this.reverb);
       src.start(t);
+      return;
+    }
+    if (surface === 'wood') {
+      if (this.theater?.steps.length) this.woodStep(intensity);
       return;
     }
     const src = ctx.createBufferSource();
@@ -504,6 +527,245 @@ class Ambience {
     src.start(t, Math.random() * 3, 0.5);
   }
 
+  // ---- the theatre ---------------------------------------------------------
+
+  /**
+   * The empty theatre: a deep, dark hush with a long tail (a big wooden room, every surface soft with
+   * age), a floorboard creaking somewhere in the dark now and then, and far off, as if from behind
+   * the stage, a harpsichord. All recorded (src/content/sounds.json, scripts/cut-theater.py):
+   * footsteps in boots on wood and floorboard creaks (CC0, Freesound), and two pieces on a
+   * harpsichord (CC0, Wikimedia Commons), loaded the first time the visitor comes this way.
+   * Behind the door at the top of the corridor the music is muffled (setTheater: door); at the
+   * Night Watch, as the house goes dark, it fades away (setTheater: music).
+   */
+  private theaterBed(): Bed {
+    const ctx = this.ctx!;
+    const gain = this.bedGain();
+    // The hall's tail: longer and darker than the museum's, and the dry sound kept low under it.
+    const hall = ctx.createConvolver();
+    hall.buffer = this.impulse(4.6, 3.2, 2600);
+    const hallOut = ctx.createGain();
+    hallOut.gain.value = 0.8;
+    hall.connect(hallOut).connect(gain);
+    // Room tone: the low breath of a big closed room, barely there.
+    const air = this.loopNoise();
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 180;
+    const airGain = ctx.createGain();
+    airGain.gain.value = 0.05;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 0.05;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 0.015;
+    lfo.connect(lfoGain).connect(airGain.gain);
+    lfo.start();
+    air.connect(lp).connect(airGain).connect(gain);
+    // The harpsichord: muffled through the door, dulled by distance, mostly heard as the hall's tail.
+    const music = ctx.createGain();
+    music.gain.value = 0;
+    const muffle = ctx.createBiquadFilter();
+    muffle.type = 'lowpass';
+    muffle.frequency.value = 420;
+    muffle.Q.value = 0.5;
+    const far = ctx.createBiquadFilter();
+    far.type = 'highshelf';
+    far.frequency.value = 3000;
+    far.gain.value = -8;
+    const dry = ctx.createGain();
+    dry.gain.value = 0.22;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.9;
+    music.connect(muffle).connect(far);
+    far.connect(dry).connect(gain);
+    far.connect(wet).connect(hall);
+    const t: TheaterSound = { gain, hall, music, muffle, steps: [], creaks: [], hinge: null, pieces: [], door: 0, musicLevel: 1, level: 0, lastStep: -1, loading: false };
+    this.theater = t;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    let playing: AudioBufferSourceNode | null = null;
+    let piece = 0;
+    // One piece, then a long silence, then the other.
+    const next = (delay: number) => {
+      timers[0] = setTimeout(() => {
+        if (!this.ctx) return;
+        if (!this.audible('theater') || !t.pieces.length) return next(2000);
+        const src = ctx.createBufferSource();
+        src.buffer = t.pieces[piece % t.pieces.length];
+        piece++;
+        src.connect(music);
+        src.start();
+        playing = src;
+        src.onended = () => {
+          if (playing === src) playing = null;
+          next(9000 + Math.random() * 9000);
+        };
+      }, delay);
+    };
+    next(1500);
+    // Creaks, somewhere off in the dark: mostly reverb, panned anywhere.
+    const creak = () => {
+      timers[1] = setTimeout(creak, 6000 + Math.random() * 12000);
+      if (!this.audible('theater') || !t.creaks.length) return;
+      const src = ctx.createBufferSource();
+      src.buffer = t.creaks[Math.floor(Math.random() * t.creaks.length)];
+      src.playbackRate.value = 0.8 + Math.random() * 0.3;
+      const level = ctx.createGain();
+      level.gain.value = 0.05 + Math.random() * 0.06;
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = Math.random() * 1.8 - 0.9;
+      const lp2 = ctx.createBiquadFilter();
+      lp2.type = 'lowpass';
+      lp2.frequency.value = 2200;
+      src.connect(lp2).connect(level).connect(pan);
+      pan.connect(gain);
+      const send = ctx.createGain();
+      send.gain.value = 2.2;
+      level.connect(send).connect(hall);
+      src.start();
+    };
+    timers[1] = setTimeout(creak, 4000);
+    return {
+      gain,
+      stop: () => {
+        air.stop();
+        lfo.stop();
+        playing?.stop();
+        timers.forEach(clearTimeout);
+      },
+    };
+  }
+
+  /** Loads the theatre's recordings, once, the first time the visitor heads its way. */
+  loadTheater() {
+    const t = this.theater;
+    const ctx = this.ctx;
+    if (!t || !ctx || t.loading) return;
+    t.loading = true;
+    const counts = sprites as { theaterSteps?: number; theaterCreaks?: number };
+    const get = (f: string) =>
+      fetch(fresh(`sounds/${f}.mp3`))
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(f))))
+        .then((b) => ctx.decodeAudioData(b))
+        .catch(() => null);
+    const all = (prefix: string, n = 0) => Promise.all(Array.from({ length: n }, (_, i) => get(`${prefix}-${i + 1}`))).then((b) => b.filter((x): x is AudioBuffer => !!x));
+    all('theater-step', counts.theaterSteps).then((b) => (t.steps = b));
+    all('theater-creak', counts.theaterCreaks).then((b) => (t.creaks = b));
+    get('theater-hinge').then((b) => (t.hinge = b));
+    // The shorter, darker piece first.
+    Promise.all([get('harpsichord-k87'), get('harpsichord-aria')]).then((b) => (t.pieces = b.filter((x): x is AudioBuffer => !!x)));
+  }
+
+  /**
+   * The theatre's state for its sound: door, 0 (shut, the visitor in the corridor behind it) … 1
+   * (open, or in the house); music, its level (0 at the Night Watch, as the house goes dark).
+   */
+  setTheater(door: number, music: number) {
+    const t = this.theater;
+    if (!this.ctx || !t) return;
+    const now = this.ctx.currentTime;
+    if (Math.abs(door - t.door) > 0.01) {
+      t.door = door;
+      t.muffle.frequency.setTargetAtTime(420 + 5600 * door * door, now, 0.25);
+    }
+    // Through the door the music is a murmur, louder once it opens.
+    const level = 0.5 * music * (0.35 + 0.65 * door);
+    if (Math.abs(level - t.level) > 0.004) {
+      t.music.gain.setTargetAtTime(level, now, music < t.musicLevel ? 1.6 : 0.8);
+      t.level = level;
+      t.musicLevel = music;
+    }
+  }
+
+  /** A step in boots on the theatre's boards: never the same take twice running, a little varied. */
+  private woodStep(intensity: number) {
+    const t = this.theater!;
+    const ctx = this.ctx!;
+    let k = Math.floor(Math.random() * t.steps.length);
+    if (k === t.lastStep) k = (k + 1) % t.steps.length;
+    t.lastStep = k;
+    const src = ctx.createBufferSource();
+    src.buffer = t.steps[k];
+    src.playbackRate.value = 0.92 + Math.random() * 0.12;
+    const env = ctx.createGain();
+    env.gain.value = 0.32 + intensity * 0.2;
+    src.connect(env).connect(this.master!);
+    // The hall answers every step.
+    const send = ctx.createGain();
+    send.gain.value = 0.55;
+    env.connect(send).connect(t.hall);
+    src.start();
+  }
+
+  /**
+   * A candle in the house going out, `far` metres off: a soft breath of air, low and short, heard mostly
+   * through the hall's tail (the house is behind the visitor at the Night Watch).
+   */
+  candleOut(pan: number, far: number) {
+    const t = this.theater;
+    const ctx = this.ctx;
+    if (!t || !ctx || !this.noise || !this.audible('theater')) return;
+    const now = ctx.currentTime + far / 340;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(900, now);
+    bp.frequency.exponentialRampToValueAtTime(380, now + 0.22);
+    bp.Q.value = 0.8;
+    const env = ctx.createGain();
+    const level = 0.05 / (1 + far / 8);
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.exponentialRampToValueAtTime(level, now + 0.03);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+    const p = ctx.createStereoPanner();
+    p.pan.value = pan;
+    src.connect(bp).connect(env).connect(p).connect(t.gain);
+    const send = ctx.createGain();
+    send.gain.value = 3;
+    env.connect(send).connect(t.hall);
+    src.start(now, Math.random() * 3, 0.32);
+  }
+
+  /** The door at the top of the corridor swinging on its old hinges: slow and low opening, a soft thud shutting. */
+  theaterDoor(opening: boolean) {
+    const t = this.theater;
+    const ctx = this.ctx;
+    if (!t || !ctx || !this.master) return;
+    const now = ctx.currentTime;
+    if (t.hinge) {
+      const src = ctx.createBufferSource();
+      src.buffer = t.hinge;
+      src.playbackRate.value = opening ? 0.62 : 0.75;
+      const env = ctx.createGain();
+      env.gain.value = opening ? 0.22 : 0.14;
+      const lp2 = ctx.createBiquadFilter();
+      lp2.type = 'lowpass';
+      lp2.frequency.value = 1800;
+      src.connect(lp2).connect(env).connect(this.master);
+      const send = ctx.createGain();
+      send.gain.value = 0.8;
+      env.connect(send).connect(t.hall);
+      src.start(now);
+    }
+    if (!opening) {
+      // The leaf meeting its frame: a dull wooden knock.
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(110, now + 1.5);
+      o.frequency.exponentialRampToValueAtTime(60, now + 1.75);
+      const e = ctx.createGain();
+      e.gain.setValueAtTime(0.0001, now + 1.5);
+      e.gain.exponentialRampToValueAtTime(0.25, now + 1.51);
+      e.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
+      o.connect(e).connect(this.master);
+      const send = ctx.createGain();
+      send.gain.value = 0.6;
+      e.connect(send).connect(t.hall);
+      o.start(now + 1.5);
+      o.stop(now + 1.85);
+    }
+  }
+
   /** True when a bed is audible, so generators can rest while it is faded out. */
   private audible(id: BedId) {
     return this.current === id;
@@ -638,13 +900,26 @@ class Ambience {
     return buf;
   }
 
-  private impulse(seconds: number, decay: number): AudioBuffer {
+  /** A reverb's impulse: decaying noise; with damping (Hz), the tail grows darker as it dies, as in a room of wood and cloth. */
+  private impulse(seconds: number, decay: number, damping = 0): AudioBuffer {
     const ctx = this.ctx!;
     const len = Math.floor(ctx.sampleRate * seconds);
     const buf = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let c = 0; c < 2; c++) {
       const data = buf.getChannelData(c);
-      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+      let y = 0;
+      for (let i = 0; i < len; i++) {
+        const x = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+        if (!damping) {
+          data[i] = x;
+          continue;
+        }
+        // A one-pole low-pass whose cut-off falls from damping toward a fifth of it over the tail.
+        const fc = damping * (1 - 0.8 * (i / len));
+        const a = Math.exp((-2 * Math.PI * fc) / ctx.sampleRate);
+        y = (1 - a) * x + a * y;
+        data[i] = y * 3;
+      }
     }
     return buf;
   }

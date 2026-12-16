@@ -24,8 +24,10 @@ const VERT = /* glsl */ `
   varying vec3 vWorld;
   varying vec3 vNormalW;
   varying float vT;
+  varying float vU;
   void main() {
     vT = uv.y;
+    vU = uv.x;
     vec4 w = modelMatrix * vec4( position, 1.0 );
     vWorld = w.xyz;
     vNormalW = normalize( mat3( modelMatrix ) * normal );
@@ -41,6 +43,7 @@ const FRAG = /* glsl */ `
   varying vec3 vWorld;
   varying vec3 vNormalW;
   varying float vT;
+  varying float vU;
   void main() {
     vec3 v = normalize( cameraPosition - vWorld );
     // Thickest where the eye looks through the middle of the shaft, nothing at its rim.
@@ -51,8 +54,13 @@ const FRAG = /* glsl */ `
     along *= smoothstep( 3.5, 8.0, distance( cameraPosition, uTarget ) );
     // Slow rolls of denser smoke.
     vec3 p = vWorld * 0.7 + vec3( uTime * 0.05, uTime * 0.02, -uTime * 0.03 );
-    float smoke = 0.75 + 0.25 * sin( p.x * 2.1 + sin( p.y * 1.7 + p.z ) ) * sin( p.z * 1.6 + sin( p.x * 1.3 - p.y ) );
-    gl_FragColor = vec4( uColor * ( uLevel * through * along * smoke ), 1.0 );
+    float smoke = 0.6 + 0.4 * sin( p.x * 2.1 + sin( p.y * 1.7 + p.z ) ) * sin( p.z * 1.6 + sin( p.x * 1.3 - p.y ) );
+    // Rays: faint streaks fanning out from the lamp, as a beam in haze shows them (the lens, the smoke's grain).
+    float a = vU * 6.2832;
+    float rays = 0.65 + 0.35 * sin( a * 9.0 + sin( a * 4.0 + uTime * 0.07 ) * 1.6 ) * sin( a * 23.0 - uTime * 0.05 );
+    // Warm, hot near the lamp and ambering as it goes: candle and limelight, not a grey cone.
+    vec3 tint = mix( vec3( 1.25, 1.0, 0.72 ), vec3( 1.0, 0.68, 0.36 ), vT );
+    gl_FragColor = vec4( uColor * tint * ( uLevel * through * along * smoke * rays ), 1.0 );
   }
 `;
 

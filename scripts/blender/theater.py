@@ -78,8 +78,9 @@ DOOR_AJAR = 55  # degrees the top doors stand open
 MESHES = {}
 
 
-def M_(mat, mode="vc"):
-    key = f"{mode}:{mat}"
+def M_(mat, mode="vc", part=None):
+    """The mesh for a material and kind of light; part keeps a piece the page moves on its own (the door)."""
+    key = f"{mode}:{mat}" + (f":{part}" if part else "")
     if key not in MESHES:
         MESHES[key] = Mesh(key, mat, mode)
     return MESHES[key]
@@ -802,17 +803,46 @@ def corridor():
     quad(lac, [V(-hw, 0, -0.01), V(-dw, 0, -0.01), V(-dw, 4.2, -0.01), V(-hw, 4.2, -0.01)], V(0, 0, -1), (0, 1))
     quad(lac, [V(dw, 0, -0.01), V(hw, 0, -0.01), V(hw, 4.2, -0.01), V(dw, 4.2, -0.01)], V(0, 0, -1), (0, 1))
     quad(lac, [V(-dw, dh, -0.01), V(dw, dh, -0.01), V(dw, 4.2, -0.01), V(-dw, 4.2, -0.01)], V(0, 0, -1), (0, 1))
-    # The doors at the top: one leaf shut, the west one ajar into the house, a gap of about a metre
-    # off the corridor's line, so from below only a sliver of the house shows (theater.ts blocks them).
+    # The doors at the top, a pair opening into the house. Each leaf is its own mesh (parts "door-w",
+    # "door-e"): the page swings them, the east one standing open a crack until the visitor comes up the
+    # corridor, then both wide (meta.json door: each leaf's hinge and free edge as modelled, at `angle`
+    # degrees open, and the point where the two meet when shut). Modelled: west 55 degrees open, east shut.
     Fb = _bay_frame(DOOR_BAY)
     ow = (Bp - A).length - 2 * PIER_HW
+    r4 = lambda v: [round(c, 4) for c in v]  # noqa: E731
+    leaves = []
     for s in (-1, 1):
         leaf_w = ow / 2
-        ang = s * math.radians(DOOR_AJAR) if s > 0 else 0.0  # only the west leaf stands open
+        ang = s * math.radians(DOOR_AJAR) if s > 0 else 0.0
         Fl = Fb @ T(s * ow / 2, Y_TOP, -RECESS - 0.03) @ Ry(ang)
-        door_leaf(Fl, leaf_w, Y_SPRING - Y_TOP + 0.4, -s)
+        part = "door-w" if s > 0 else "door-e"
+        door_leaf(Fl, leaf_w, Y_SPRING - Y_TOP + 0.4, -s, part=part)
+        leaves.append({"part": part, "hinge": r4(Fl @ V(0, 0, 0)), "edge": r4(Fl @ V(-s * leaf_w, 0, 0)), "angle": DOOR_AJAR if s > 0 else 0})
         if os.environ.get("THEATER_DOORS"):
             print("leaf", s, [tuple(round(c, 3) for c in (Fl @ V(-s * x, 0, z)))[::2] for x, z in ((0, 0.04), (leaf_w, 0.04), (leaf_w, -0.04), (0, -0.04))])
+    DOOR_META.update(leaves=leaves, shut=r4(Fb @ V(0, Y_TOP, -RECESS - 0.03)), height=round(Y_SPRING - Y_TOP + 0.4, 4))
+    # The corridor's end wall, in the doors' plane: closes the reveal round the doorway and the arch's
+    # lunette above the leaves, so the house shows only through the door itself. A plain architrave on
+    # the corridor side frames the opening.
+    dz = -RECESS - 0.1
+    bw = (Bp - A).length / 2 + 0.35
+    dh_ = Y_SPRING - Y_TOP + 0.4
+    y_hi = Y_SPRING + (Bp - A).length / 2 + 0.3
+    pieces = [(-bw, -ow / 2, Y_TOP - 0.05, y_hi), (ow / 2, bw, Y_TOP - 0.05, y_hi), (-ow / 2, ow / 2, Y_TOP + dh_, y_hi)]
+    for x0, x1, y0, y1 in pieces:
+        for face in (1, -1):
+            quad(lac, [Fb @ V(x0, y0, dz), Fb @ V(x1, y0, dz), Fb @ V(x1, y1, dz), Fb @ V(x0, y1, dz)], Fb.to_3x3() @ V(0, 0, -face), (0, 1))
+            _uvfix(lac, Fb, 1.0)
+    for x0, x1, y0, y1 in ((-ow / 2 - 0.16, -ow / 2, Y_TOP, Y_TOP + dh_ + 0.16), (ow / 2, ow / 2 + 0.16, Y_TOP, Y_TOP + dh_ + 0.16), (-ow / 2 - 0.16, ow / 2 + 0.16, Y_TOP + dh_, Y_TOP + dh_ + 0.16)):
+        box(woodv, Fb @ T((x0 + x1) / 2, (y0 + y1) / 2, dz - 0.03), x1 - x0, y1 - y0, 0.06)
+    for sx in (-1, 1):
+        box(gilt, Fb @ T(sx * (ow / 2 + 0.13), Y_TOP + (dh_ + 0.13) / 2, dz - 0.062), 0.012, dh_ + 0.13, 0.008)
+    box(gilt, Fb @ T(0, Y_TOP + dh_ + 0.13, dz - 0.062), ow + 0.27, 0.012, 0.008)
+    # The lobby end: a pair of heavy velvet curtains tied back either side of the doorway, under a
+    # fringed pelmet, so the corridor opens from the lobby like a box in a theatre and closes behind.
+    for side in (-1, 1):
+        portiere(side, hw, d["width"] / 2)
+    pelmet(hw)
 
 
 def _slope(k):
@@ -830,11 +860,98 @@ def _bay_frame(b):
     return frame_at(mid, ex, UP)
 
 
-def door_leaf(F, w, h, dirx):
-    """A panelled door leaf hanging from F's origin, reaching w toward local x * dirx, h tall."""
-    lac = M_("lacquer", "vc")
-    woodv = M_("wood", "vc")
+DOOR_META = {}
+
+# The curtains at the lobby end of the corridor: depth inside the doorway, the tie-back's height.
+PORT_Z = -0.32
+PORT_TIE = 1.15
+PORT_TOP = 3.62
+
+
+def portiere(side, hw, dw):
+    """One curtain of the pair: hung across from the wall to the middle, drawn back to the wall at the
+    tie-back, falling below it to a pool on the floor. Deep pleats, more where it is gathered."""
+    drape = M_("drape", "vc")
+    rows, cols = 34, 26
+    x_wall = side * (hw - 0.04)
+    grid = []
+    for r in range(rows + 1):
+        y = PORT_TOP * (1 - r / rows)
+        # How far toward the middle the cloth reaches at this height: to the middle at the top,
+        # gathered to the wall at the tie-back, spreading again below it.
+        if y >= PORT_TIE:
+            k = (y - PORT_TIE) / (PORT_TOP - PORT_TIE)
+            reach = 0.32 + (dw + 0.08 - 0.32) * (k ** 1.6)
+        else:
+            k = (PORT_TIE - y) / PORT_TIE
+            reach = 0.32 + 0.22 * math.sin(k * math.pi / 2) ** 1.3
+        gather = 1.0 - (reach - 0.32) / (dw + 0.08 - 0.32) if y >= PORT_TIE else 1.0
+        amp = 0.03 + 0.06 * gather
+        row = []
+        for c in range(cols + 1):
+            u = c / cols
+            x = x_wall - side * reach * u
+            ph = u * 7.5 * math.pi + 0.4 * side
+            z = PORT_Z + amp * math.sin(ph) - 0.05 * gather * (1 - u)
+            # The hem breaks on the floor and pools a little.
+            yy = y if r < rows else 0.0
+            if y < 0.15:
+                z += 0.06 * (1 - y / 0.15) * math.cos(ph * 0.5)
+            row.append(V(x, yy, z))
+        grid.append(row)
+    # Both faces of the cloth, each with its own vertices (a face and its reverse on the same ones
+    # would be merged away), a couple of millimetres apart.
+    for face_dir in (1, -1):
+        ids = [[drape.vert(p + V(0, 0, 0.002 * face_dir)) for p in row] for row in grid]
+        for r in range(rows):
+            for c in range(cols):
+                a, b, cc, d_ = ids[r][c], ids[r][c + 1], ids[r + 1][c + 1], ids[r + 1][c]
+                drape.face([a, b, cc, d_], [(c / cols, r / rows), ((c + 1) / cols, r / rows), ((c + 1) / cols, (r + 1) / rows), (c / cols, (r + 1) / rows)], expect=V(0, 0, face_dir))
+    # The tie-back: a gilt cord round the gathered cloth, a tassel hanging from it.
     gilt = M_("gilt", "vc")
+    xc = x_wall - side * 0.16
+    for a0 in range(12):
+        a1 = a0 + 1
+        p0 = V(xc + 0.2 * math.cos(a0 * math.pi / 6), PORT_TIE, PORT_Z + 0.1 * math.sin(a0 * math.pi / 6))
+        p1 = V(xc + 0.2 * math.cos(a1 * math.pi / 6), PORT_TIE, PORT_Z + 0.1 * math.sin(a1 * math.pi / 6))
+        dd = p1 - p0
+        box(gilt, frame_at((p0 + p1) / 2, dd.normalized(), UP), dd.length + 0.01, 0.025, 0.025)
+    tx = xc - side * 0.2
+    place(gilt, lathe_piece([(0.0, 0.0), (0.045, 0.02), (0.05, 0.12), (0.03, 0.2), (0.022, 0.24), (0.03, 0.27), (0.0, 0.3)], sides=10), T(tx, PORT_TIE - 0.34, PORT_Z + 0.05))
+    box(gilt, T(tx, PORT_TIE - 0.02, PORT_Z + 0.05), 0.012, 0.06, 0.012)
+
+
+def pelmet(hw):
+    """A deep velvet pelmet across the top, scalloped, with a gilt fringe-rail along its foot."""
+    drape = M_("drape", "vc")
+    gilt = M_("gilt", "vc")
+    z = PORT_Z - 0.1
+    n = 48
+    top, depth = PORT_TOP + 0.55, 0.42
+    pts_t, pts_b = [], []
+    for i in range(n + 1):
+        x = -hw + 0.04 + (2 * hw - 0.08) * i / n
+        scallop = 0.12 * abs(math.sin(i / n * 4 * math.pi))
+        zz = z + 0.03 * math.sin(i / n * 16 * math.pi)
+        pts_t.append(V(x, top, zz))
+        pts_b.append(V(x, top - depth + scallop, zz))
+    for face_dir in (1, -1):
+        ids_t = [drape.vert(p + V(0, 0, 0.002 * face_dir)) for p in pts_t]
+        ids_b = [drape.vert(p + V(0, 0, 0.002 * face_dir)) for p in pts_b]
+        for i in range(n):
+            drape.face([ids_t[i], ids_t[i + 1], ids_b[i + 1], ids_b[i]], [(i / n, 0), ((i + 1) / n, 0), ((i + 1) / n, 1), (i / n, 1)], expect=V(0, 0, face_dir))
+    for i in range(n):
+        a, b = pts_b[i], pts_b[i + 1]
+        dd = b - a
+        box(gilt, frame_at((a + b) / 2 + V(0, 0.01, 0.025), dd.normalized(), UP), dd.length + 0.004, 0.035, 0.02)
+    box(gilt, T(0, top + 0.03, z), 2 * hw - 0.06, 0.06, 0.08)
+
+
+def door_leaf(F, w, h, dirx, part=None):
+    """A panelled door leaf hanging from F's origin, reaching w toward local x * dirx, h tall."""
+    lac = M_("lacquer", "vc", part)
+    woodv = M_("wood", "vc", part)
+    gilt = M_("gilt", "vc", part)
     cx_ = dirx * w / 2
     box(lac, F @ T(cx_, h / 2, 0), w, h, 0.06)
     for y0, y1 in ((0.25, h * 0.45), (h * 0.5, h - 0.25)):
@@ -1578,4 +1695,4 @@ for k, m in sorted(MESHES.items()):
 if os.environ.get("THEATER_DRY"):
     sys.exit(0)
 bpy.ops.wm.read_factory_settings(use_empty=True)
-theater_bake.run(MESHES, FLAMES, OUT, RES, SAMPLES, {"chandeliers": [list(c) for c in CHANDELIERS], "atlas": {"cols": 3, "rows": 2}, "paintingCandles": PAINTING_CANDLES})
+theater_bake.run(MESHES, FLAMES, OUT, RES, SAMPLES, {"chandeliers": [list(c) for c in CHANDELIERS], "atlas": {"cols": 3, "rows": 2}, "paintingCandles": PAINTING_CANDLES, "door": DOOR_META})

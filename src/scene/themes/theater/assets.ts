@@ -19,6 +19,12 @@ export interface TheaterMeta {
   chandeliers: [number, number, number][];
   /** The candles that are a painting's own light (by painting id), lit live, not baked. */
   paintingCandles?: Record<string, number[]>;
+  /**
+   * The double door at the top of the corridor: each leaf's mesh part, hinge and free edge as modelled
+   * (standing `angle` degrees open), the point where the leaves meet when shut, and their height from
+   * the sill (room-local; y of each point is the sill's).
+   */
+  door?: { leaves: { part: string; hinge: number[]; edge: number[]; angle: number }[]; shut: number[]; height: number };
 }
 
 export interface TheaterAssets {
