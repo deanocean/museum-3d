@@ -29,6 +29,8 @@ interface MuseumState {
   /** Painting being viewed up close, with its info card open. */
   focusedPaintingId: string | null;
   currentRoomId: string | null;
+  /** What the corner label names: the room, or, past halfway along a gallery's own entrance hall, the gallery ahead. */
+  placeRoomId: string | null;
   /** False while the visitor is in a passage between rooms (currentRoomId keeps the last room). */
   insideRoom: boolean;
   /**
@@ -94,6 +96,7 @@ export const useMuseum = create<MuseumState>((set) => ({
   nearbyPaintingId: null,
   focusedPaintingId: null,
   currentRoomId: null,
+  placeRoomId: null,
   insideRoom: true,
   isolatedShown: null,
   approachOf: null,

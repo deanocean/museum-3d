@@ -4,10 +4,12 @@ import * as THREE from 'three';
 import { DECKS, LAGOON, STATIONS } from '../../../content/rooms/ukiyo';
 import { FarWorld, SEA, seaMaterial } from './FarWorld';
 import { Gatehouse } from './Gatehouse';
-import { Deck, Ferry, Landing } from './Landing';
+import { Deck, FlatStone, Ferry, Landing } from './Landing';
 import { blendLook } from './look';
 import { PRINT_LIGHT, printMaterial } from './printMaterial';
 import { ScrollMount } from './ScrollMount';
+import { FallingPetals, UkiyoModels } from './models';
+import { PlumHaze } from './PlumHaze';
 import type { Vec2 } from '../../../content/types';
 import { toLocal } from '../../../lib/geometry';
 import { useMuseum } from '../../../state/store';
@@ -53,14 +55,13 @@ export function UkiyoTheme({ room }: ThemeProps) {
       <Decks />
       <Gatehouse />
       <Landing />
-      <WaveStation />
-      <PlumIsland />
+      <UkiyoModels />
+      <FallingPetals />
+      <PlumHaze />
       <GreatBridge />
       <PrintStands room={room} />
-      {STATIONS.filter((s) => s.id !== 'A').map((s) => (
-        <mesh key={s.id} material={STEP} position={[s.at[0], 0.02, s.at[1]]} scale={[1, 1, 0.82]}>
-          <cylinderGeometry args={[0.36, 0.38, 0.05, 10]} />
-        </mesh>
+      {STATIONS.map((s, i) => (
+        <FlatStone key={s.id} at={s.at} turn={0.7 * i + 0.2} />
       ))}
       {overview}
     </group>
@@ -70,20 +71,8 @@ export function UkiyoTheme({ room }: ThemeProps) {
 // ---------------------------------------------------------------------------
 // The walkable world.
 
-const STEP = printMaterial({ color: '#a7a394', shade: '#767b80' });
 const railWood = printMaterial({ color: '#6b5038', shade: '#4a382a', grain: 0.6, grainAxis: 'z', grainScale: 14 });
 const darkWood = printMaterial({ color: '#4a3424' });
-const earth = printMaterial({ color: '#c9b083', shade: '#94815f' });
-const roof = printMaterial({ color: '#5f6a76', shade: '#3e4856' });
-
-function Slab({ rect, top = 0, material, depth = 0.7 }: { rect: readonly [number, number, number, number]; top?: number; material: THREE.Material; depth?: number }) {
-  const [x0, z0, x1, z1] = rect;
-  return (
-    <mesh material={material} position={[(x0 + x1) / 2, top - depth / 2, (z0 + z1) / 2]} receiveShadow castShadow>
-      <boxGeometry args={[x1 - x0, depth, z1 - z0]} />
-    </mesh>
-  );
-}
 
 /** The water inside the loop: shallower and paler than the open sea, the same wave lines, finer. */
 function Lagoon() {
@@ -106,120 +95,13 @@ function Lagoon() {
   );
 }
 
-/** Every deck but the landing's (Landing draws that one with its props); the island is earth. */
+/** Every deck but the landing's (Landing draws that one with its props) and the island (modelled in Blender, models.tsx). */
 function Decks() {
   return (
     <group>
       {Object.entries(DECKS).map(([id, rect]) =>
-        id === 'island' ? <Slab key={id} rect={rect} material={earth} depth={1.2} /> : id === 'landing' ? null : <Deck key={id} rect={rect} />,
+        id === 'island' || id === 'landing' ? null : <Deck key={id} rect={rect} />,
       )}
-    </group>
-  );
-}
-
-/** The Great Wave, frozen as it breaks over the outer sea, west of the pier; three boats in its trough. */
-function WaveStation() {
-  const water = useMemo(() => printMaterial({ color: '#24497f', side: THREE.DoubleSide }), []);
-  const foam = useMemo(() => printMaterial({ color: '#efe9d8' }), []);
-  // The wave's side profile, as Hokusai drew it (x toward the landing, y up, metres): a long back rising out
-  // of the sea to the crest, the lip curling over and hooking down, the hollow of the barrel under it.
-  const geometry = useMemo(() => {
-    const p = new THREE.Shape();
-    const pts: [number, number][] = [
-      [-16, -1], [-9, 3], [-4, 8], [0, 11.5], [4, 12.2], [7.5, 10.3], [8.6, 7.4], [7.2, 5.1],
-      [6.3, 7.4], [4.6, 8.8], [2.2, 8.5], [0.6, 6.4], [0.9, 3], [3, 0.4], [6, -1],
-    ];
-    p.moveTo(...pts[0]);
-    pts.slice(1).forEach(([x, y]) => p.lineTo(x, y));
-    p.closePath();
-    const g = new THREE.ExtrudeGeometry(p, { depth: 15, bevelEnabled: false });
-    g.computeVertexNormals();
-    return g;
-  }, []);
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  return (
-    <group>
-      <group position={[-25, SEA, -42]} rotation-y={0.25}>
-        <mesh geometry={geometry} material={water} />
-        {/* Foam along the lip: the claws, for now one white bar. */}
-        <mesh material={foam} position={[7.6, 6.2 - SEA * 0, 7.5]}>
-          <boxGeometry args={[0.9, 1.2, 15]} />
-        </mesh>
-      </group>
-      {/* Oshiokuri boats, long and low, in the trough. */}
-      {[
-        [-15.6, -28.5, 0.1],
-        [-16.8, -32.8, 0.05],
-        [-17.6, -37.2, 0],
-      ].map(([x, z, r], i) => (
-        <mesh key={i} material={darkWood} position={[x, SEA + 0.25, z]} rotation-y={r}>
-          <boxGeometry args={[1.3, 0.5, 7.5]} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-function PlumIsland() {
-  const trunk = useMemo(() => printMaterial({ color: '#2d211a' }), []);
-  const blossom = useMemo(() => printMaterial({ color: '#f4e9ea' }), []);
-  const pink = useMemo(() => printMaterial({ color: '#e6b3b8' }), []);
-  const trees: [number, number, number][] = [
-    [-11, -37, 1],
-    [-8, -43, 0.9],
-    [-1, -36.5, 1.1],
-    [6.5, -38, 1],
-    [-12, -44.5, 0.8],
-    [2, -44.8, 0.9],
-  ];
-  return (
-    <group>
-      {trees.map(([x, z, s], i) => (
-        <group key={i} position={[x, 0, z]} scale={s}>
-          <mesh material={trunk} position-y={1}>
-            <cylinderGeometry args={[0.12, 0.18, 2]} />
-          </mesh>
-          <mesh material={i % 2 ? pink : blossom} position-y={2.4}>
-            <sphereGeometry args={[1.3, 12, 8]} />
-          </mesh>
-        </group>
-      ))}
-      {/* The reclining-dragon plum: a great trunk crawling along the ground, right across the path. */}
-      <group position={[-1.5, 0, -40.5]}>
-        <mesh material={trunk} position={[0, 0.9, 0]} rotation-z={Math.PI / 2 - 0.25} rotation-y={0.4}>
-          <cylinderGeometry args={[0.22, 0.42, 6.5]} />
-        </mesh>
-        <mesh material={trunk} position={[2.4, 2.2, 0.6]} rotation-z={-0.5}>
-          <cylinderGeometry args={[0.1, 0.2, 3]} />
-        </mesh>
-        {[
-          [-2.5, 1.6, 0.3],
-          [0.5, 2.0, -0.5],
-          [3.0, 3.4, 0.8],
-        ].map(([x, y, z], i) => (
-          <mesh key={i} material={blossom} position={[x, y, z]}>
-            <sphereGeometry args={[0.9, 10, 8]} />
-          </mesh>
-        ))}
-      </group>
-      {/* Bamboo fence behind the old plum, with the blossom-viewers beyond it. */}
-      <mesh material={darkWood} position={[-3, 0.6, -43]}>
-        <boxGeometry args={[10, 1.2, 0.08]} />
-      </mesh>
-      {[-6, -3.5, -1].map((x) => (
-        <mesh key={x} position={[x, 0.85, -44]}>
-          <capsuleGeometry args={[0.22, 1.1, 4, 8]} />
-          <primitive object={printMaterial({ color: '#6b6f8a' })} attach="material" />
-        </mesh>
-      ))}
-      <group position={[5.75, 0, -44]}>
-        <mesh material={darkWood} position-y={1.2}>
-          <boxGeometry args={[3.5, 2.4, 3]} />
-        </mesh>
-        <mesh material={roof} position-y={2.9} rotation-y={Math.PI / 4}>
-          <coneGeometry args={[2.9, 1.2, 4]} />
-        </mesh>
-      </group>
     </group>
   );
 }
@@ -259,9 +141,10 @@ function GreatBridge() {
       <mesh material={shore} position={[30, SEA + 0.6, -24]}>
         <boxGeometry args={[6, 1.2, 44]} />
       </mesh>
+      {/* Its trees, low and wide in the distance (the shore itself comes with the bridge's station). */}
       {[-40, -32, -24, -16, -8].map((z) => (
-        <mesh key={z} material={shore} position={[29.5, 2.2, z]}>
-          <sphereGeometry args={[1.6, 10, 8]} />
+        <mesh key={z} material={shore} position={[29.5, 1.0, z]} scale={[1.4, 0.42, 2.6]}>
+          <sphereGeometry args={[1.6, 14, 8]} />
         </mesh>
       ))}
     </group>

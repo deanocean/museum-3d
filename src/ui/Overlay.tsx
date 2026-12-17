@@ -243,7 +243,7 @@ function RoomToast() {
 
 /** The current room's name, small and steady in the bottom-left corner. */
 function RoomCorner() {
-  const roomId = useMuseum((s) => s.currentRoomId);
+  const roomId = useMuseum((s) => s.placeRoomId ?? s.currentRoomId);
   if (!roomId) return null;
   const room = getRoom(roomId);
   return (

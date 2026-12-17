@@ -7,6 +7,22 @@ import { useMuseum } from '../state/store';
 import { SPAWN } from '../world/layout';
 import { levelHeight, toLocal, toWorld } from '../lib/geometry';
 import { roomAt, WORLD, type PlacedPainting } from '../world/world';
+
+/** In a gallery's own entrance hall (a passage it draws), past halfway in: that gallery. */
+function entranceAhead(p: [number, number]): string | null {
+  for (const g of WORLD.passages) {
+    if (!g.leadsTo.def.approach) continue;
+    const dx = g.b[0] - g.a[0];
+    const dz = g.b[1] - g.a[1];
+    const len2 = dx * dx + dz * dz;
+    const t = ((p[0] - g.a[0]) * dx + (p[1] - g.a[1]) * dz) / len2;
+    const side = Math.abs((p[0] - g.a[0]) * dz - (p[1] - g.a[1]) * dx) / Math.sqrt(len2);
+    if (t < 0 || t > 1 || side > g.width / 2 + 0.3) continue;
+    // b is always the gallery's end (world.ts buildPassage).
+    if (t > 0.5) return g.leadsTo.def.id;
+  }
+  return null;
+}
 import { carrier } from './carrier';
 import { resolveCollisions } from './collision';
 import { focusView } from './focusPose';
@@ -526,6 +542,8 @@ export function PlayerController() {
 
     if (room) s.setRoom(room.def.id);
     if (s.insideRoom !== !!room) useMuseum.setState({ insideRoom: !!room });
+    const place = room ? room.def.id : (entranceAhead(pos.current) ?? s.currentRoomId);
+    if (s.placeRoomId !== place) useMuseum.setState({ placeRoomId: place });
 
     // Walking camera pose.
     const walkPos = camPos.current.set(pos.current[0], EYE_HEIGHT + ground.current + bobY + debugLift.y, pos.current[1]);

@@ -106,7 +106,7 @@ export const STATIONS: readonly Station[] = [
   {
     id: 'P',
     name: '站 P　梅之島・龜戶梅屋舖（早春黃昏）',
-    at: [-4, -40],
+    at: [-10.2, -35.6],
     look: { sky: ['#b8452f', '#eab69c', '#f3ead4'], clouds: 0, fuji: { scale: 0.55, red: 0.15 } },
     paintingId: 'plum-kameido',
   },
@@ -137,8 +137,8 @@ export const ukiyo: RoomDef = {
     '浮世繪是江戶時代的木版畫，畫的是當下的世界：名勝、四季、天氣與旅途。穿過布簾就是畫裡的海，沿著木棧道走一圈，每一幅版畫都掛在它畫的那個地方。',
   paintings: [
     { paintingId: 'red-fuji', wall: 0, offset: 0, scale: PRINT_SCALE, easel: { at: [-3.9, -5.2], yaw: 0.9, tilt: 0 } },
-    { paintingId: 'great-wave', wall: 0, offset: 0, scale: PRINT_SCALE, featured: true, easel: { at: [-13.4, -24.4], yaw: 0, tilt: 0 } },
-    { paintingId: 'plum-kameido', wall: 0, offset: 0, scale: PRINT_SCALE, centerHeight: 1.7, easel: { at: [-6, -45.4], yaw: 0, tilt: 0 } },
+    { paintingId: 'great-wave', wall: 0, offset: 0, scale: PRINT_SCALE, featured: true, easel: { at: [-12.7, -23.3], yaw: -Math.PI / 2 + 0.5, tilt: 0 } },
+    { paintingId: 'plum-kameido', wall: 0, offset: 0, scale: PRINT_SCALE, centerHeight: 1.7, easel: { at: [-11.0, -40.3], yaw: 0.17, tilt: 0 } },
     { paintingId: 'sudden-shower', wall: 0, offset: 0, scale: PRINT_SCALE, centerHeight: 1.65, easel: { at: [7.1, -20], yaw: -Math.PI / 2, tilt: 0 } },
   ],
   blocked: [
@@ -151,8 +151,29 @@ export const ukiyo: RoomDef = {
         [LAGOON[2], LAGOON[3]],
       ],
     },
-    // The teahouse on the plum island.
-    { kind: 'furniture', outline: [[4, -45.5], [4, -42.5], [7.5, -42.5], [7.5, -45.5]] },
+    // The plum island (scripts/blender/ukiyo.py places these; keep the two in step).
+    // The teahouse and its bench.
+    { kind: 'furniture', outline: [[3.9, -45.6], [3.9, -41.4], [7.6, -41.4], [7.6, -45.6]] },
+    // The old plum crawling along the ground on its props, from its root to the arch's north flank.
+    { kind: 'furniture', outline: [[-0.4, -44.3], [-0.4, -42.9], [-2.8, -41.9], [-5.4, -41.0], [-6.8, -39.8], [-7.7, -40.2], [-6.5, -41.9], [-3.0, -43.3], [-1.2, -44.4]] },
+    // Where it sets down again south of the path, and the props there.
+    { kind: 'furniture', outline: [[-7.3, -37.3], [-6.2, -37.3], [-5.7, -35.0], [-6.8, -35.0]] },
+    // Behind the bamboo fences: the blossom-viewers' side.
+    { kind: 'furniture', outline: [[-1.9, -46], [-1.9, -43.25], [3.95, -43.25], [3.95, -46]] },
+    { kind: 'furniture', outline: [[-14, -46], [-14, -41.05], [-9.6, -41.05], [-9.6, -46]] },
+    // The rows of blossoming trees closing the island's west, north and east edges.
+    { kind: 'furniture', outline: [[-14.2, -46.2], [-14.2, -36.6], [-12.8, -36.6], [-12.8, -46.2]] },
+    { kind: 'furniture', outline: [[-14.2, -46.2], [-14.2, -44.8], [9.2, -44.8], [9.2, -46.2]] },
+    { kind: 'furniture', outline: [[7.8, -46.2], [7.8, -35.6], [9.2, -35.6], [9.2, -46.2]] },
+    // The grove's trunks.
+    ...([
+      [-3.6, -35.6],
+      [0.2, -36.1],
+      [7.3, -37.2],
+      [-6.8, -44.6],
+      [-3.2, -45.0],
+      [6.4, -41.0],
+    ] as const).map(([x, z]) => ({ kind: 'furniture' as const, outline: [[x - 0.3, z - 0.3], [x - 0.3, z + 0.3], [x + 0.3, z + 0.3], [x + 0.3, z - 0.3]] as Vec2[] })),
   ],
   frame: 'blackLacquer',
 };
