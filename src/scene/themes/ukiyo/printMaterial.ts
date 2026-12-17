@@ -182,7 +182,8 @@ export function printMaterial(opts: PrintOpts): THREE.ShaderMaterial {
         uGrain: { value: opts.grain ?? 0 },
         uGrainAxis: { value: axis },
         uGrainScale: { value: opts.grainScale ?? 9 },
-        uPlank: { value: opts.planks ? new THREE.Vector4(opts.planks.axis === 'x' ? 0 : 1, opts.planks.width, opts.planks.length, 1) : new THREE.Vector4() },
+        // (Vector4() is (0, 0, 0, 1): its w would switch the boards on.)
+        uPlank: { value: opts.planks ? new THREE.Vector4(opts.planks.axis === 'x' ? 0 : 1, opts.planks.width, opts.planks.length, 1) : new THREE.Vector4(0, 0, 0, 0) },
         uFadeColor: { value: new THREE.Color(opts.fade?.color ?? '#000000') },
         uTiles: { value: opts.tiles ?? 0 },
         uFade: { value: new THREE.Vector3(opts.fade?.y0 ?? 0, opts.fade?.y1 ?? 1, opts.fade ? 1 : 0) },

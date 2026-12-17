@@ -174,10 +174,8 @@ function StoneBasin({ at }: { at: [number, number] }) {
       <mesh material={M.water} position-y={0.607} rotation-x={-Math.PI / 2} scale={[1, 0.85, 1]}>
         <circleGeometry args={[0.32, 20]} />
       </mesh>
-      {/* Stepping stones before it. */}
-      <mesh material={M.stoneDark} position={[-0.75, 0.03, 0.1]} scale={[1, 1, 0.7]}>
-        <cylinderGeometry args={[0.3, 0.32, 0.06, 8]} />
-      </mesh>
+      {/* A stepping stone before it. */}
+      <FlatStone at={[-0.75, 0.1]} size={0.32} turn={0.4} dark />
       {/* Bamboo: a post, then a pipe out over the basin, cut on the slant. */}
       <mesh material={M.bamboo} position={[0.62, 0.55, 0]}>
         <cylinderGeometry args={[0.028, 0.03, 1.1, 10]} />
@@ -194,6 +192,18 @@ function StoneBasin({ at }: { at: [number, number] }) {
       </mesh>
     </group>
     </Inked>
+  );
+}
+
+/**
+ * A flat natural stone set in the boards or the ground, its top a little domed and its edge
+ * broken: a station's stepping stone (stand here and the view is the print's), or the basin's.
+ */
+export function FlatStone({ at, size = 0.38, turn = 0, dark = false }: { at: readonly [number, number]; size?: number; turn?: number; dark?: boolean }) {
+  return (
+    <mesh material={dark ? M.stoneDark : M.stone} position={[at[0], 0.025, at[1]]} rotation={[0.08, turn, 0.05]} scale={[1.15, 0.13, 0.9]}>
+      <dodecahedronGeometry args={[size, 0]} />
+    </mesh>
   );
 }
 
@@ -364,10 +374,6 @@ export function Landing() {
       <BlackPine at={[-5.05, -1.2]} />
       <Ferry at={[7.15, -2.6]} heading={0.06} />
       <Mooring post={[5.35, -4.6]} bow={[7.0, SEA + 0.25, -5.8]} />
-      {/* The station's stepping stone: stand here and the view is the print's. */}
-      <mesh material={M.stone} position={[0, 0.02, -2.5]} scale={[1, 1, 0.82]}>
-        <cylinderGeometry args={[0.36, 0.38, 0.05, 10]} />
-      </mesh>
     </group>
   );
 }
