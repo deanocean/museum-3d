@@ -84,20 +84,21 @@ export function Kitchen({ room, materials: m }: { room: PlacedRoom; materials: D
         <circleGeometry args={[0.006, 10]} />
         <meshBasicMaterial color="#3a3026" />
       </mesh>
-      {/* On the window wall, beside the window: the wicker basket high on one nail, the brass pail below on another. */}
-      {[
-        [-5.05, 2.62],
-        [-5.12, 2.0],
-      ].map(([x, y]) => (
-        <mesh key={y} position={[x, y, 6.385]} rotation-x={Math.PI / 2} castShadow>
-          <cylinderGeometry args={[0.004, 0.003, 0.05, 6]} />
-          <meshStandardMaterial color="#2a2622" metalness={0.6} roughness={0.5} />
-        </mesh>
-      ))}
-      <Prop id="wicker_basket_02" position={[-5.05, 2.25, 6.24]} rotation={[0.1, 0.2, 0]} scale={1.4} />
-      <Prop id="brass_pot_01" position={[-5.12, 1.68, 6.27]} rotation={[0.08, 0, 0]} />
-      {/* On the north wall a brass pan hung by its handle, and an earthenware pot on the floor by the broom. */}
-      <Prop id="brass_pan_01" position={[-6.3, 1.45, 3.03]} rotation-x={-Math.PI / 2} />
+      {/* On the window wall, beside the window: the wicker basket hung by a cord from one hook, the brass pail by its
+          iron bail from another, and on the north wall a brass pan by the hole in its handle. */}
+      <WallHook at={[-5.05, 2.62, 6.4]} facing={-1} axis="z" />
+      <WallHook at={[-5.12, 2.02, 6.4]} facing={-1} axis="z" />
+      <group position={[-5.05, 2.2, 6.25]}>
+        <Prop id="wicker_basket_02" only="_base" scale={1.35} />
+        <Cord from={[-0.13, 0.27, 0]} to={[0, 0.44, 0.1]} />
+        <Cord from={[0.13, 0.27, 0]} to={[0, 0.44, 0.1]} />
+      </group>
+      <group position={[-5.12, 1.6, 6.24]}>
+        <Prop id="brass_pot_01" />
+        <Bail radius={0.155} rise={0.265} y={0.2} tilt={0.39} />
+      </group>
+      <WallHook at={[-6.3, 1.79, 3.0]} facing={1} axis="z" />
+      <Prop id="brass_pan_01" position={[-6.3, 1.45, 3.01]} rotation-x={Math.PI / 2} />
       <Prop id="ceramic_pot" position={[-6.42, 0, 3.7]} rotation-y={1.2} scale={0.5} />
       {/* Her stool, pushed back from the table as she stood up, and the broom in the corner. */}
       <Prop id="wooden_stool_02" position={[-5.85, 0, 6.05]} rotation-y={0.5} />
@@ -353,6 +354,60 @@ function RhenishJug(props: { position: [number, number, number] }) {
     <group position={props.position} rotation-y={0.8}>
       <mesh geometry={body} material={mat} castShadow receiveShadow />
       <mesh geometry={handle} material={mat} castShadow />
+    </group>
+  );
+}
+
+const IRON = new THREE.MeshStandardMaterial({ color: '#2a2622', metalness: 0.6, roughness: 0.5 });
+const CORD = new THREE.MeshStandardMaterial({ color: '#6b5a44', roughness: 0.95 });
+
+/** A forged hook driven into the wall: a square shank out of the plaster, turned up at its end. */
+function WallHook({ at, facing }: { at: [number, number, number]; facing: 1 | -1; axis: 'z' }) {
+  return (
+    <group position={at} scale={[1, 1, facing]}>
+      <mesh position={[0, 0, 0.025]} rotation-x={Math.PI / 2} material={IRON} castShadow>
+        <boxGeometry args={[0.009, 0.05, 0.009]} />
+      </mesh>
+      <mesh position={[0, 0.014, 0.048]} material={IRON} castShadow>
+        <boxGeometry args={[0.008, 0.03, 0.008]} />
+      </mesh>
+    </group>
+  );
+}
+
+/** A thin cord from one point to another (local to its group). */
+function Cord({ from, to }: { from: [number, number, number]; to: [number, number, number] }) {
+  const { pos, quat, len } = useMemo(() => {
+    const a = new THREE.Vector3(...from);
+    const b = new THREE.Vector3(...to);
+    const d = b.clone().sub(a);
+    return { pos: a.clone().add(b).multiplyScalar(0.5), quat: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()), len: d.length() };
+  }, [from, to]);
+  return (
+    <mesh position={pos} quaternion={quat} material={CORD} castShadow>
+      <cylinderGeometry args={[0.0035, 0.0035, len, 6]} />
+    </mesh>
+  );
+}
+
+/** A pail's iron bail: an arch from lug to lug over the rim, lifted to its hook. */
+function Bail({ radius, rise, y, tilt = 0 }: { radius: number; rise: number; y: number; tilt?: number }) {
+  const geo = useMemo(() => {
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 24; i++) {
+      const t = (i / 24) * Math.PI;
+      pts.push(new THREE.Vector3(Math.cos(t) * radius, Math.sin(t) * rise, 0));
+    }
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 32, 0.004, 6, false);
+  }, [radius, rise]);
+  return (
+    <group position-y={y} rotation-x={tilt}>
+      <mesh geometry={geo} material={IRON} castShadow />
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * (radius + 0.004), 0, 0]} rotation-z={Math.PI / 2} material={IRON}>
+          <cylinderGeometry args={[0.012, 0.012, 0.012, 10]} />
+        </mesh>
+      ))}
     </group>
   );
 }

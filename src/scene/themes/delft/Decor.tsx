@@ -6,38 +6,46 @@ import { delftPlate, wallMap } from './textures';
 
 /**
  * The things that make the house lived in: a great oak cupboard, a wall map
- * over a bench, a small mirror, a pair of slippers kicked off by the kitchen
- * door (as in Hoogstraten's *The Slippers*); in the kitchen a rack of Delft
+ * over a bench, a hat and a cloak on the peg rail; in the kitchen a rack of Delft
  * plates and a wooden pail. Positions come from DECOR in the room plan.
  */
 export function Decor({ oak, ebony, brass }: { oak: THREE.Material; ebony: THREE.Material; brass: THREE.Material }) {
   const mats = useMemo(() => {
     const map = new THREE.MeshStandardMaterial({ map: wallMap(), roughness: 0.85 });
-    const mirror = new THREE.MeshStandardMaterial({ color: '#77736a', metalness: 0.35, roughness: 0.3 });
-    const slipper = new THREE.MeshStandardMaterial({ color: '#7a2a20', roughness: 0.55 });
-    const sole = new THREE.MeshStandardMaterial({ color: '#2a2018', roughness: 0.8 });
     const plate = new THREE.MeshStandardMaterial({ map: delftPlate(), roughness: 0.2 });
     const cloth = new THREE.MeshStandardMaterial({ color: '#4d4540', roughness: 0.95, side: THREE.DoubleSide });
-    const felt = new THREE.MeshStandardMaterial({ color: '#2e2926', roughness: 0.85 });
-    return { map, mirror, slipper, sole, plate, cloth, felt };
+    const felt = new THREE.MeshStandardMaterial({ color: '#2e2926', roughness: 0.9, side: THREE.DoubleSide });
+    return { map, plate, cloth, felt };
   }, []);
-  const slipperGeo = useMemo(() => {
-    const g = new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2);
-    g.scale(0.045, 0.045, 0.12);
-    return g;
-  }, []);
-  const { kast, map, bench, mirror, slippers, plates, pail, pegs } = DECOR;
+  const { kast, map, bench, plates, pail, pegs } = DECOR;
+  // A wool cloak hung by its collar: gathered tight at the peg, falling open into deep vertical folds, the hem uneven.
   const cloak = useMemo(() => {
-    const g = new THREE.PlaneGeometry(0.55, 1.1, 30, 20);
+    const W = 36;
+    const H = 28;
+    const g = new THREE.PlaneGeometry(1, 1, W, H);
     const p = g.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i);
-      const y = p.getY(i);
-      const t = (0.55 - y) / 1.1; // 0 at the peg, 1 at the hem
-      // Gathered at the peg, falling open in folds below.
-      p.setX(i, x * (0.35 + 0.65 * Math.min(1, t * 1.6)));
-      p.setZ(i, 0.06 + Math.sin(x * 30) * 0.02 * t + t * 0.05);
+      const u = p.getX(i) + 0.5; // across, 0…1
+      const v = 0.5 - p.getY(i); // down, 0 at the collar, 1 at the hem
+      const spread = 0.38 + 0.62 * Math.min(1, v * 1.4); // how far round the cloak has opened
+      const phi = (u - 0.5) * Math.PI * spread;
+      const r = 0.05 + 0.17 * Math.pow(v, 0.7);
+      const fold = (0.022 * Math.sin(u * Math.PI * 9 + 0.6) + 0.01 * Math.sin(u * Math.PI * 23)) * Math.min(1, v * 2.2);
+      const R = r + fold;
+      const x = Math.sin(phi) * R;
+      const z = Math.max(0.012, 0.03 + Math.cos(phi) * R - Math.cos((Math.PI * spread) / 2) * r);
+      const hem = v > 0.9 ? (v - 0.9) * 10 * 0.03 * Math.sin(u * 17) : 0;
+      p.setXYZ(i, x, -v * 1.08 + hem, z);
     }
+    g.computeVertexNormals();
+    return g;
+  }, []);
+  // A 1660s felt hat: a low crown narrowing a little to its top, a wide brim turned up at the edge.
+  const hat = useMemo(() => {
+    const prof = [
+      [0.205, 0.028], [0.2, 0.012], [0.17, 0.002], [0.11, 0], [0.104, 0.004], [0.098, 0.07], [0.09, 0.122], [0.07, 0.132], [0.0, 0.134],
+    ].map(([r, y]) => new THREE.Vector2(r, y));
+    const g = new THREE.LatheGeometry(prof, 40);
     g.computeVertexNormals();
     return g;
   }, []);
@@ -70,16 +78,6 @@ export function Decor({ oak, ebony, brass }: { oak: THREE.Material; ebony: THREE
         </mesh>
       </group>
 
-      {/* A small mirror in an ebony frame. */}
-      <group position={[mirror.at[0] + 0.03, mirror.y, mirror.at[1]]} rotation-y={Math.PI / 2}>
-        <mesh material={ebony} castShadow>
-          <boxGeometry args={[0.52, 0.66, 0.05]} />
-        </mesh>
-        <mesh position={[0, 0, 0.026]} material={mats.mirror}>
-          <planeGeometry args={[0.38, 0.52]} />
-        </mesh>
-      </group>
-
       {/* A peg rail: a black hat and a dark cloak hung up on coming in. */}
       <group position={[pegs.at[0] + 0.01, pegs.y, pegs.at[1]]} rotation-y={Math.PI / 2}>
         <mesh material={oak} castShadow receiveShadow>
@@ -90,21 +88,8 @@ export function Decor({ oak, ebony, brass }: { oak: THREE.Material; ebony: THREE
             <cylinderGeometry args={[0.012, 0.015, 0.1, 8]} />
           </mesh>
         ))}
-        <mesh geometry={cloak} material={mats.cloth} position={[-0.2, -0.52, 0]} castShadow receiveShadow />
-        <group position={[0.25, 0.04, 0.12]} rotation={[0.25, 0, 0.1]}>
-          <mesh material={mats.felt} castShadow>
-            <cylinderGeometry args={[0.1, 0.11, 0.17, 24]} />
-          </mesh>
-          <mesh position={[0, -0.08, 0]} material={mats.felt} castShadow receiveShadow>
-            <cylinderGeometry args={[0.24, 0.24, 0.012, 32]} />
-          </mesh>
-        </group>
-      </group>
-
-      {/* Slippers left by the kitchen door, one tipped over. */}
-      <group position={[slippers.at[0], 0, slippers.at[1]]} scale={1.5}>
-        <mesh geometry={slipperGeo} material={mats.slipper} position={[0, 0.005, 0]} rotation-y={0.6} scale={[1, 0.8, 1]} castShadow receiveShadow />
-        <mesh geometry={slipperGeo} material={mats.slipper} position={[0.16, 0.03, 0.12]} rotation={[0, -0.9, 1.3]} scale={[1, 0.8, 1]} castShadow receiveShadow />
+        <mesh geometry={cloak} material={mats.cloth} position={[-0.25, 0.03, 0]} castShadow receiveShadow />
+        <mesh geometry={hat} material={mats.felt} position={[0.25, 0.035, 0.1]} rotation={[0.35, 0, 0.12]} castShadow receiveShadow />
       </group>
 
       {/* Kitchen: a shelf of Delft plates on the north wall, a pail on the floor. */}
