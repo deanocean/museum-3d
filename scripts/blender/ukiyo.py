@@ -8,15 +8,12 @@ Writes public/models/ukiyo/ukiyo.gltf.json (buffers embedded), one mesh per
 print colour, named for the page to give each its block colour
 (src/scene/themes/ukiyo/models.tsx):
 
-  wave            the Great Wave and the smaller waves round it; UV = (metres
-                  round the profile from the back foot, metres along the
-                  crest), COLOR_0.r = metres from the lip's edge (/16, +0.5),
-                  COLOR_0.g = how far the wave has curled (0..1)
-  wave-foam       the claws, the rim of the lip and the spray
-  boat, rowers    three oshiokuri boats in the trough
+  (the Great Wave is not modelled: it is painted cards traced from the print,
+   scripts/ukiyo-art/trace_wave.py and src/scene/themes/ukiyo/GreatWave.tsx)
+  boat            three empty oshiokuri boats in the trough
   plum-*          the plum island (bark, white and red blossom, props)
   island-*        ground, path, stone edge
-  fence, people-*, teahouse-*
+  fence, teahouse-*
 
 Room-local coordinates are three.js's (x right, y up, z toward the viewer;
 north is -z); Blender's are (x, -z, y): everything goes through B() and the
@@ -223,216 +220,6 @@ def catmull(pts, per):
     return out
 
 
-# ---- the Great Wave ---------------------------------------------------------------------------
-#
-# A swell lofted along its crest, rising out of the sea, curling over into the hollow and
-# breaking into claws at the lip, then sinking back. Seen from the wave pier (station W) as
-# Hokusai drew it: the wave on the left, its lip reaching right over the trough and the
-# boardwalk, Fuji small beneath the claws; the boats in the trough.
-#
-# The profile is drawn in (s, h): s metres toward the lip (east, +x), h metres above the
-# water. FULL is the wave about to break; SWELL, with as many points in the same order, the
-# hump it grows from (its lip and hollow folded down the front slope).
-
-FULL = [
-    (-12.0, -1.2), (-8.5, 0.1), (-5.5, 1.5), (-3.2, 3.5), (-1.4, 6.2), (0.2, 9.2), (2.0, 11.7),  # back, hollowed, to the crest
-    (4.4, 13.1), (7.0, 13.0), (9.0, 11.9), (10.2, 10.3), (10.5, 9.0), (10.1, 8.2),  # the crest is the lip, hooking forward and down to its edge (index 12)
-    (9.5, 8.6), (8.7, 9.8), (7.3, 10.9), (5.6, 11.4), (3.7, 11.1), (2.0, 9.9), (0.8, 7.9), (0.2, 5.5),  # under the lip
-    (0.1, 3.1), (0.6, 1.3), (1.7, 0.1), (3.5, -0.7), (5.6, -1.2),  # the hollow down to the foot
-]
-TIP_I = 12
-CREST_I = 6
-PIVOT = (-7.0, -1.2)  # smaller waves are the big one scaled about a point low on its back
-
-
-def swell_profile():
-    pts = FULL[: CREST_I + 1]
-    rest = len(FULL) - CREST_I - 1
-    for i in range(rest):
-        t = (i + 1) / rest
-        pts.append((2.6 + 5.4 * t, 12.6 - 13.8 * (t ** 0.85)))
-    return pts
-
-
-SWELL = swell_profile()
-PER = 5  # samples per profile segment
-
-
-def profile(k, size, wob=0.0):
-    """The profile curled k (0 swell .. 1 breaking), scaled `size` about PIVOT; `wob` (-1..1)
-    pushes the lip out and down or draws it back, so its edge is never a straight line."""
-    e = k * k * (3 - 2 * k)
-    pts = []
-    for i, (a, b) in enumerate(zip(SWELL, FULL)):
-        s, h = lerp(a[0], b[0], e), lerp(a[1], b[1], e)
-        w = math.exp(-(((i - TIP_I) / 2.2) ** 2)) * e
-        s += wob * 1.9 * w
-        h -= wob * 1.3 * w
-        pts.append((PIVOT[0] + (s - PIVOT[0]) * size, PIVOT[1] + (h - PIVOT[1]) * size))
-    return catmull(pts, PER)
-
-
-def wave(m_body, m_foam, m_spray, *, z0, z1, x_at, k_at, size_at, nv=80, seed=0, spray=600, keep_out=None):
-    """One wave along z0 -> z1 (north is more negative). x_at(v, k), k_at(v), size_at(v) for v in 0..1."""
-    r = random.Random(seed)
-    rows = []
-    tips = []  # (point, forward, k, v, size) for every ring
-    uppers = []
-    for j in range(nv + 1):
-        v = j / nv
-        z = lerp(z0, z1, v)
-        k = k_at(v)
-        amp = size_at(v)
-        prof = profile(k, amp, noise.noise(V(z * 0.33, seed * 1.7, 0.5)) * 1.4 + noise.noise(V(z * 1.1, seed, 2.0)) * 0.5)
-        x0 = x_at(v, k)
-        # Arc length round the profile, and where the lip's edge falls on it.
-        arc = [0.0]
-        for i in range(1, len(prof)):
-            arc.append(arc[-1] + math.dist(prof[i], prof[i - 1]))
-        tip_arc = arc[TIP_I * PER]
-        row = []
-        for i, (s, h) in enumerate(prof):
-            d = arc[i] - tip_arc
-            row.append(m_body.vert((x0 + s, SEA + h, z), uv=(arc[i], (z0 - z)), col=(d / 40 + 0.5, k, amp, 1.0)))
-        rows.append(row)
-        ts, th = prof[TIP_I * PER]
-        ps, ph = prof[TIP_I * PER - 1]
-        tips.append((V(x0 + ts, SEA + th, z), V(ts - ps, th - ph, 0).normalized(), k, v, amp))
-        # A second row of claws reaches out from higher on the lip: where, and which way is out.
-        ui = TIP_I * PER - 7
-        us, uh = prof[ui]
-        ta = V(prof[ui + 1][0] - prof[ui - 1][0], prof[ui + 1][1] - prof[ui - 1][1], 0).normalized()
-        uppers.append((V(x0 + us, SEA + uh, z), V(-ta.y, ta.x, 0)))
-    m_body.grid(rows)
-
-    # The claws: from the lip's edge the foam reaches out and down in fingers, each hooking
-    # back under itself and splitting into talons, as Hokusai cut them.
-    drops = []
-    zlen = abs(z1 - z0)
-    n_claw = int(zlen / 0.4)
-    for c in range(n_claw):
-        v = (c + r.uniform(0.2, 0.8)) / n_claw
-        j = min(int(v * nv), nv)
-        p, fwd, k, _, amp = tips[j]
-        g = smooth(0.4, 0.9, k) * amp
-        if g < 0.12:
-            continue
-        # Fewer, smaller claws on the small waves.
-        if amp < 0.5 and r.random() > 0.3 + amp:
-            continue
-        base = p + V(0, r.uniform(-0.15, 0.1), r.uniform(-0.12, 0.12)) * amp
-        length = r.uniform(2.0, 3.2) * g
-        # Start pointing along the lip's way (out and down), curl further down and back under.
-        a0 = math.atan2(fwd.y, fwd.x) + r.uniform(1.3, 2.1)
-        curl = r.uniform(2.6, 3.6)
-        side = V(0, 0, 1)
-        lat = r.uniform(-0.35, 0.35)
-
-        def hook(start, ang0, L, curl, rad, n=13, lat=0.0):
-            pts = [start]
-            q = start.copy()
-            for i in range(1, n):
-                t = i / (n - 1)
-                ang = ang0 - curl * (t ** 1.6)
-                step = L / (n - 1) * (1.15 - 0.5 * t)
-                q = q + V(math.cos(ang), math.sin(ang), 0) * step + side * (lat * step)
-                pts.append(q)
-            radii = [rad * (1 - 0.92 * (i / (n - 1)) ** 0.9) for i in range(n)]
-            return pts, radii
-
-        pts, radii = hook(base, a0, length, curl, 0.3 * g, lat=lat)
-        tube(m_foam, pts, radii, sides=7, flat=0.35, up=V(0, 0, 1))
-        # Talons: from along the claw, shorter hooks fanning to either side.
-        for b in range(r.randint(2, 4)):
-            at = r.uniform(0.25, 0.7)
-            i = int(at * (len(pts) - 1))
-            q = pts[i]
-            tang = pts[min(i + 1, len(pts) - 1)] - pts[i]
-            ang = math.atan2(tang.y, tang.x) + r.uniform(0.2, 0.9) * r.choice((-1, 1))
-            tp, tr = hook(q, ang, length * r.uniform(0.3, 0.5), r.uniform(2.4, 3.8), radii[i] * 0.75, n=9, lat=r.uniform(-0.9, 0.9))
-            tube(m_foam, tp, tr, sides=6, flat=0.4, up=V(0, 0, 1))
-            drops.append((tp[-1], amp))
-        drops.append((pts[-1], amp))
-        drops.append((pts[len(pts) // 2], amp))
-        # The upper row: shorter, reaching out from the lip's face and hooking down over the first.
-        if r.random() < 0.7:
-            up_p, up_n = uppers[j]
-            ua = math.atan2(up_n.y, up_n.x) + r.uniform(-0.5, -0.1)
-            ul = length * r.uniform(0.45, 0.7)
-            tp, tr = hook(up_p + V(0, 0, r.uniform(-0.15, 0.15)), ua, ul, r.uniform(2.6, 3.4), 0.24 * g, n=11, lat=r.uniform(-0.4, 0.4))
-            tube(m_foam, tp, tr, sides=6, flat=0.4, up=V(0, 0, 1))
-            for b in range(r.randint(1, 2)):
-                i = int(r.uniform(0.3, 0.6) * (len(tp) - 1))
-                tang = tp[i + 1] - tp[i]
-                ang = math.atan2(tang.y, tang.x) + r.uniform(0.3, 0.9) * r.choice((-1, 1))
-                bp, br = hook(tp[i], ang, ul * r.uniform(0.35, 0.5), r.uniform(2.4, 3.6), tr[i] * 0.75, n=8, lat=r.uniform(-0.8, 0.8))
-                tube(m_foam, bp, br, sides=6, flat=0.4, up=V(0, 0, 1))
-
-    # Spray: drops flung out from the claws, frozen as they fall (the print's white flecks).
-    if spray and drops:
-        per = max(1, int(spray * 1.6) // len(drops))
-        for d, sz in drops:
-            for _ in range(per):
-                u = r.random()
-                q = d + V(0.5 + 2.6 * u, 0.4 - 3.6 * u * u, r.uniform(-0.8, 0.8)) * sz + V(r.uniform(-0.3, 0.3), r.uniform(-0.3, 0.3), r.uniform(-0.3, 0.3)) * sz
-                if q.y < SEA + 0.3:
-                    continue
-                if keep_out and keep_out(q):
-                    continue
-                rr = r.uniform(0.035, 0.08) * (1.2 - 0.6 * u) * max(sz, 0.5)
-                fleck(m_spray, q, rr, r)
-    return tips
-
-
-def great_wave():
-    body, foam, spray = Mesh(), Mesh(), Mesh()
-
-    # Along the crest, from beside the wave pier (south) to past the plum island (north).
-    Z0, Z1 = -23.0, -51.0
-
-    def zv(v):
-        return lerp(Z0, Z1, v)
-
-    def size_at(v):
-        z = zv(v)
-        return 0.03 + 0.97 * smooth(-31.0, -35.0, z) ** 0.7 * (1 - 0.75 * smooth(-37.0, -49.0, z)) * (1 - smooth(-47.0, -51.0, z))
-
-    def k_at(v):
-        z = zv(v)
-        return 0.6 + 0.4 * smooth(-31.0, -34.5, z) * (1 - smooth(-40.0, -50.0, z))
-
-    def x_at(v, k):
-        z = zv(v)
-        x = -22.2 + 0.6 * math.sin(math.pi * v)
-        # Its foot never reaches the boardwalk (x -12) or the island (x -14 north of z -34).
-        sz = size_at(v)
-        e = k * k * (3 - 2 * k)
-        foot = PIVOT[0] + (lerp(SWELL[-1][0], FULL[-1][0], e) - PIVOT[0]) * sz
-        limit = -13.0 if z > -33.5 else -14.8
-        return min(x, limit - foot)
-
-    # No spray where people walk: on the boardwalk under the lip, keep it above head height.
-    def keep_out(q):
-        on_walk = -12.6 < q.x < -8.8 and q.z > -34.5
-        on_island = q.x > -14.6 and q.z <= -33.5
-        return (on_walk or on_island) and q.y < 2.5
-
-    wave(body, foam, spray, z0=Z0, z1=Z1, x_at=x_at, k_at=k_at, size_at=size_at, nv=120, seed=1831, spray=700, keep_out=keep_out)
-
-    # More of the swell round the pier: smaller waves rising and curling on the open sea to the west.
-    for x, za, zb, sz, sd in [(-27.5, -14.0, -21.5, 0.3, 11), (-33.0, -24.0, -34.0, 0.45, 12), (-26.0, -6.0, -12.0, 0.2, 13)]:
-        wave(
-            body, foam, spray, z0=za, z1=zb,
-            x_at=lambda v, k, x=x: x + 0.4 * math.sin(math.pi * v),
-            k_at=lambda v: 0.6 + 0.4 * math.sin(math.pi * v) ** 2,
-            size_at=lambda v, sz=sz: 0.02 + sz * math.sin(math.pi * v) ** 1.4,
-            nv=36, seed=sd, spray=int(160 * sz),
-        )
-    build("wave", body, colors=True)
-    build("spray", spray)
-    return foam
-
-
 # ---- oshiokuri boats --------------------------------------------------------------------------
 
 
@@ -477,12 +264,11 @@ def boat(hull, men, heads, at, heading, pitch=0.0, roll=0.0, rowers=8):
 def boats():
     hull, men, heads = Mesh(), Mesh(), Mesh()
     # Riding the swell: bows up the slopes, heeled over.
-    boat(hull, men, heads, (-15.3, SEA + 0.15, -36.0), 0.04, pitch=-0.14, roll=0.18)
-    boat(hull, men, heads, (-21.8, SEA + 0.45, -27.2), 0.42, pitch=0.26, roll=-0.16, rowers=6)
-    boat(hull, men, heads, (-18.2, SEA + 0.5, -45.5), -0.1, pitch=0.24, roll=0.22)
+    # Empty: no figures anywhere in the floating world (Dean, 12/18). In the trough between the painted
+    # cards of the wave (GreatWave.tsx): one low on the great wave's face, one by its foot under the lip.
+    boat(hull, men, heads, (-24.0, SEA + 0.3, -31.0), 1.4, pitch=0.22, roll=-0.1, rowers=0)
+    boat(hull, men, heads, (-16.0, SEA + 0.15, -33.6), 1.2, pitch=-0.1, roll=0.12, rowers=0)
     build("boat", hull, smooth_shade=False)
-    build("rowers", men)
-    build("rower-heads", heads)
 
 
 
@@ -744,65 +530,6 @@ def bamboo_fence(m, ax, az, bx, bz):
         u += 0.3
 
 
-def person(parts, at, yaw, robe, height=1.55, hat=False, seed=0, parasol=False):
-    """A blossom-viewer, as Hiroshige draws them far off: a long robe, the head bowed a little."""
-    r = random.Random(seed)
-    prof = [(0.0, 0.0), (0.26, 0.0), (0.24, 0.35), (0.2, 0.75), (0.19, 0.95), (0.22, 1.18), (0.17, 1.3), (0.07, 1.36), (0.0, 1.38)]
-    s = height / 1.55
-    ring = 12
-    rows = []
-    m = parts[robe]
-    for (rad, y) in prof:
-        row = []
-        for k in range(ring):
-            ang = 2 * math.pi * k / ring
-            # Robes are wider side to side than front to back.
-            x, z = math.cos(ang) * rad * 1.15, math.sin(ang) * rad * 0.8
-            cx, cz = x * math.cos(yaw) - z * math.sin(yaw), x * math.sin(yaw) + z * math.cos(yaw)
-            row.append(m.vert(V(at[0] + cx * s, y * s, at[1] + cz * s)))
-        rows.append(row)
-    m.grid(rows, closed_u=True)
-    fwd = V(math.sin(yaw), 0, math.cos(yaw))
-    head = V(at[0], 1.48 * s, at[1]) + fwd * 0.03
-    blob(parts["people-skin"], head, 0.1 * s, sy=1.1, detail=1)
-    if hat:
-        hm = parts["people-hat"]
-        c = head + V(0, 0.09 * s, 0)
-        tip = hm.vert(c + V(0, 0.12 * s, 0))
-        rim = [hm.vert(c + V(math.cos(2 * math.pi * k / 14) * 0.26 * s, -0.02, math.sin(2 * math.pi * k / 14) * 0.26 * s)) for k in range(14)]
-        for k in range(14):
-            hm.face(tip, rim[(k + 1) % 14], rim[k])
-            hm.face(tip, rim[k], rim[(k + 1) % 14])
-    else:
-        blob(parts["people-hair"], head + V(0, 0.07 * s, 0) - fwd * 0.03, 0.1 * s, sx=1.05, sy=0.75, sz=1.05, detail=1)
-        blob(parts["people-hair"], head + V(0, 0.15 * s, 0) - fwd * 0.07, 0.06 * s, detail=1)
-    if parasol:
-        # An oiled-paper parasol held over the shoulder, tipped back.
-        pm = parts["people-parasol"]
-        tilt = V(-math.sin(yaw) * 0.35, 1.0, -math.cos(yaw) * 0.35).normalized()
-        c = V(at[0], 1.25 * s, at[1]) - fwd * 0.08
-        top = c + tilt * 0.55 * s
-        tip = pm.vert(top + tilt * 0.16 * s)
-        a = tilt.cross(V(1, 0, 0)).normalized()
-        b = tilt.cross(a)
-        rim = [pm.vert(top + (a * math.cos(2 * math.pi * k / 16) + b * math.sin(2 * math.pi * k / 16)) * 0.5 * s - tilt * 0.05) for k in range(16)]
-        for k in range(16):
-            pm.face(tip, rim[k], rim[(k + 1) % 16])
-        tube(parts["teahouse-wood"], [c, top], [0.012, 0.012], sides=4)
-    # An obi: a band of another colour at the waist.
-    ob = parts["people-obi"]
-    rows = []
-    for y in (0.78, 0.92):
-        row = []
-        for k in range(ring):
-            ang = 2 * math.pi * k / ring
-            x, z = math.cos(ang) * 0.205 * 1.17, math.sin(ang) * 0.205 * 0.82
-            cx, cz = x * math.cos(yaw) - z * math.sin(yaw), x * math.sin(yaw) + z * math.cos(yaw)
-            row.append(ob.vert(V(at[0] + cx * s, y * s, at[1] + cz * s)))
-        rows.append(row)
-    ob.grid(rows, closed_u=True)
-
-
 def teahouse(parts, cx, cz):
     """A small open teahouse: posts, reed screens at the back and sides, a hipped roof of
     shingles, and a bench in front spread with red felt."""
@@ -892,23 +619,14 @@ def plum_island():
     bamboo_fence(fence, -13.4, -41.2, -9.8, -41.2)
     build("fence", fence)
 
-    parts = {k: Mesh() for k in ["people-indigo", "people-rust", "people-grey", "people-plum", "people-skin", "people-hair", "people-hat", "people-obi", "people-parasol", "teahouse-wood", "teahouse-roof", "teahouse-reed", "teahouse-felt", "teahouse-lantern"]}
-    # Behind the fence, looking at the trees; one by the teahouse; two coming along by the far trees.
-    for at, yaw, robe, hat, sd in [
-        ((-0.6, -44.4), 0.35, "people-indigo", False, 1), ((0.5, -44.7), -0.2, "people-plum", False, 2),
-        ((2.1, -44.5), 0.1, "people-grey", True, 3), ((2.9, -44.9), -0.5, "people-rust", False, 4),
-        ((-11.6, -42.4), 0.6, "people-indigo", True, 5), ((-12.6, -42.7), 0.9, "people-rust", False, 6),
-    ]:
-        person(parts, at, yaw, robe, height=1.3 + 0.06 * ((sd * 7) % 3), hat=hat, seed=sd, parasol=(sd == 2 or sd == 6))
+    # No figures anywhere in the floating world (Dean, 12/18): the garden is left to the trees.
+    parts = {k: Mesh() for k in ["teahouse-wood", "teahouse-roof", "teahouse-reed", "teahouse-felt", "teahouse-lantern"]}
     teahouse(parts, 5.75, -44.0)
     for k, m in parts.items():
         build(k, m, smooth_shade=not k.startswith("teahouse"))
 
 # ---- build and export -------------------------------------------------------------------------
 
-print("ukiyo: the Great Wave")
-foam = great_wave()
-build("wave-foam", foam)
 print("ukiyo: boats")
 boats()
 print("ukiyo: the plum island")

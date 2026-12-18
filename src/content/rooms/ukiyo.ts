@@ -100,27 +100,44 @@ export const STATIONS: readonly Station[] = [
     id: 'W',
     name: '站 W　浪之棧橋・神奈川沖浪裏（陰天的早晨）',
     at: [-15, -20.5],
-    look: { sky: ['#8c9fb2', '#c9cfcc', '#eee4cc'], clouds: 0, fuji: { scale: 0.32, red: 0 } },
+    look: { sky: ['#8c9fb2', '#c9cfcc', '#eee4cc'], clouds: 0, fuji: { scale: 1, red: 0 } },
     paintingId: 'great-wave',
   },
   {
     id: 'P',
     name: '站 P　梅之島・龜戶梅屋舖（早春黃昏）',
     at: [-10.2, -35.6],
-    look: { sky: ['#b8452f', '#eab69c', '#f3ead4'], clouds: 0, fuji: { scale: 0.55, red: 0.15 } },
+    look: { sky: ['#b8452f', '#eab69c', '#f3ead4'], clouds: 0, fuji: { scale: 1, red: 0.15 } },
     paintingId: 'plum-kameido',
   },
   {
     id: 'B',
     name: '站 B　大橋・大橋安宅驟雨（夏日驟雨）',
     at: [4, -20],
-    look: { sky: ['#2b3034', '#5d6567', '#8e9494'], clouds: 0, fuji: { scale: 0.55, red: 0 } },
+    look: { sky: ['#2b3034', '#5d6567', '#8e9494'], clouds: 0, fuji: { scale: 1, red: 0 } },
     paintingId: 'sudden-shower',
   },
 ];
 
 /** Prints are small (about 25 × 37 cm): hung at 3.5× as scrolls on their stands. */
 const PRINT_SCALE = 3.5;
+
+/** Where each scroll stand stands (ScrollMount faces +z local, turned by yaw). */
+const STANDS: Record<'red-fuji' | 'great-wave' | 'plum-kameido' | 'sudden-shower', { at: Vec2; yaw: number; tilt: number }> = {
+  // On the landing's north edge, the sea and the real Fuji behind it; clear of the way west.
+  'red-fuji': { at: [-2.3, -6.45], yaw: 0, tilt: 0 },
+  'great-wave': { at: [-12.7, -23.3], yaw: -Math.PI / 2 + 0.5, tilt: 0 },
+  'plum-kameido': { at: [-11.0, -40.3], yaw: 0.17, tilt: 0 },
+  'sudden-shower': { at: [7.1, -20], yaw: -Math.PI / 2, tilt: 0 },
+};
+
+/** A stand's footprint on the deck (its two posts on their splayed feet), so no one walks through it. */
+function standFootprint({ at, yaw }: { at: Vec2; yaw: number }, halfWidth: number): Vec2[] {
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  const corner = (lx: number, lz: number): Vec2 => [at[0] + lx * c + lz * s, at[1] - lx * s + lz * c];
+  return [corner(-halfWidth, -0.5), corner(-halfWidth, 0.3), corner(halfWidth, 0.3), corner(halfWidth, -0.5)];
+}
 
 export const ukiyo: RoomDef = {
   id: 'ukiyo',
@@ -136,12 +153,17 @@ export const ukiyo: RoomDef = {
   intro:
     '浮世繪是江戶時代的木版畫，畫的是當下的世界：名勝、四季、天氣與旅途。穿過布簾就是畫裡的海，沿著木棧道走一圈，每一幅版畫都掛在它畫的那個地方。',
   paintings: [
-    { paintingId: 'red-fuji', wall: 0, offset: 0, scale: PRINT_SCALE, easel: { at: [-3.9, -5.2], yaw: 0.9, tilt: 0 } },
-    { paintingId: 'great-wave', wall: 0, offset: 0, scale: PRINT_SCALE, featured: true, easel: { at: [-12.7, -23.3], yaw: -Math.PI / 2 + 0.5, tilt: 0 } },
-    { paintingId: 'plum-kameido', wall: 0, offset: 0, scale: PRINT_SCALE, centerHeight: 1.7, easel: { at: [-11.0, -40.3], yaw: 0.17, tilt: 0 } },
-    { paintingId: 'sudden-shower', wall: 0, offset: 0, scale: PRINT_SCALE, centerHeight: 1.65, easel: { at: [7.1, -20], yaw: -Math.PI / 2, tilt: 0 } },
+    { paintingId: 'red-fuji', wall: 0, offset: 0, scale: PRINT_SCALE, easel: STANDS['red-fuji'] },
+    { paintingId: 'great-wave', wall: 0, offset: 0, scale: PRINT_SCALE, featured: true, easel: STANDS['great-wave'] },
+    { paintingId: 'plum-kameido', wall: 0, offset: 0, scale: PRINT_SCALE, centerHeight: 1.7, easel: STANDS['plum-kameido'] },
+    { paintingId: 'sudden-shower', wall: 0, offset: 0, scale: PRINT_SCALE, centerHeight: 1.65, easel: STANDS['sudden-shower'] },
   ],
   blocked: [
+    // The scroll stands (landscape prints are wider).
+    { kind: 'furniture', outline: standFootprint(STANDS['red-fuji'], 1.15) },
+    { kind: 'furniture', outline: standFootprint(STANDS['great-wave'], 1.15) },
+    { kind: 'furniture', outline: standFootprint(STANDS['plum-kameido'], 0.9) },
+    { kind: 'furniture', outline: standFootprint(STANDS['sudden-shower'], 0.9) },
     {
       kind: 'pool',
       outline: [
