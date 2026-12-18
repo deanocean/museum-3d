@@ -637,12 +637,13 @@ def roof(part):
         Lu = (e1 - e0).length
         pantiles(e0, U, V, N, Lu, Lv)
         # Wind boards under the verges, a gutter under the eave.
-        for u in (0.0, Lu):
-            a = e0 + U * u
+        # Each board stands just outside its verge and high enough to hide the tiles' wavy ends.
+        for u, out in ((0.0, -1), (Lu, 1)):
+            a = e0 + U * (u + out * 0.016)
             b = a + V * Lv
-            mid = (a + b) / 2 - N * 0.08
+            mid = (a + b) / 2 - N * 0.03
             T = Matrix.Translation(mid) @ Matrix((tuple(U) + (0,), tuple(V) + (0,), tuple(N) + (0,), (0, 0, 0, 1))).transposed()
-            box("darkWood", T, (0, 0, 0), (0.03, Lv + 0.05, 0.2), jitter(0.06, 0.8), 0.006)
+            box("darkWood", T, (0, 0, 0), (0.03, Lv + 0.05, 0.25), jitter(0.06, 0.8), 0.006)
         g = e0 + U * (Lu / 2) - N * 0.1 - V * 0.04
         T = Matrix.Translation(g) @ Matrix((tuple(U) + (0,), tuple(V) + (0,), tuple(N) + (0,), (0, 0, 0, 1))).transposed()
         box("darkWood", T, (0, 0, 0), (Lu, 0.12, 0.1), jitter(0.06, 0.8), 0.008)

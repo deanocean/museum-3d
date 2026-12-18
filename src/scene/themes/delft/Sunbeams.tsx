@@ -13,10 +13,13 @@ export interface WindowRect {
 
 const beamVertex = /* glsl */ `
   attribute float aT;
+  attribute float aS;
   varying float vT;
+  varying float vS;
   varying vec3 vWorld;
   void main() {
     vT = aT;
+    vS = aS;
     vec4 w = modelMatrix * vec4(position, 1.0);
     vWorld = w.xyz;
     gl_Position = projectionMatrix * viewMatrix * w;
@@ -27,6 +30,7 @@ const beamFragment = /* glsl */ `
   uniform vec3 uColor;
   uniform float uDensity;
   varying float vT;
+  varying float vS;
   varying vec3 vWorld;
   float hash(vec3 p) { return fract(sin(dot(p, vec3(17.1, 31.7, 11.3))) * 43758.5453); }
   float noise(vec3 p) {
@@ -39,7 +43,12 @@ const beamFragment = /* glsl */ `
     float t = clamp(vT, 0.0, 1.0);
     float fade = (1.0 - t) * (1.0 - t) * 0.8 + 0.2 * (1.0 - t);
     float haze = 0.65 + 0.35 * noise(vWorld * 1.7 + vec3(uTime * 0.05, uTime * 0.02, 0.0));
-    gl_FragColor = vec4(uColor * uDensity * fade * haze, 1.0);
+    // Feathered across each face, so the shaft has no ruled edges where its faces meet or pass into a wall,
+    // and thinning out where it meets the floor; gone when one stands in it.
+    float edge = smoothstep(0.0, 0.35, vS) * smoothstep(1.0, 0.65, vS);
+    float tail = 1.0 - smoothstep(0.6, 1.0, t);
+    float near = smoothstep(0.6, 1.8, distance(cameraPosition, vWorld));
+    gl_FragColor = vec4(uColor * uDensity * fade * haze * edge * tail * near, 1.0);
   }
 `;
 
@@ -90,21 +99,24 @@ export function Sunbeams({ windows, sunDir, density = 0.05, motesPerBeam = 260 }
       ];
       // Each corner travels until it meets the floor.
       const far = near.map((p) => p.clone().addScaledVector(d, p.y / -d.y));
+      // Each side its own quad, so it can be feathered across (aS 0…1) and along (aT 0 at the glass, 1 at the floor).
       const pos: number[] = [];
       const t: number[] = [];
+      const sAt: number[] = [];
       const idx: number[] = [];
-      [...near, ...far].forEach((p, i) => {
-        pos.push(p.x, p.y, p.z);
-        t.push(i < 4 ? 0 : 1);
-      });
       for (let k = 0; k < 4; k++) {
         const a = k;
         const b = (k + 1) % 4;
-        idx.push(a, b, b + 4, a, b + 4, a + 4);
+        const base = k * 4;
+        [near[a], near[b], far[b], far[a]].forEach((p) => pos.push(p.x, p.y, p.z));
+        t.push(0, 0, 1, 1);
+        sAt.push(0, 1, 1, 0);
+        idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setAttribute('aT', new THREE.Float32BufferAttribute(t, 1));
+      g.setAttribute('aS', new THREE.Float32BufferAttribute(sAt, 1));
       g.setIndex(idx);
       beams.push(g);
       for (let k = 0; k < motesPerBeam; k++) {

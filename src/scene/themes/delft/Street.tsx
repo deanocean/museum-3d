@@ -13,7 +13,7 @@ import type { BakeSettings } from '../../bake/exportBake';
 import { useGroupBake } from '../../bake/useGroupBake';
 import { weathered } from './weathering';
 import { FacadeMesh, FacadePlane, NO_FACADE } from './facade';
-import { treeCrown, brickWall, cobbles, vermeerSky, glassTint, leadCames, ivyMass, WALL_BRICK_TILE, weatheredPlanks, whiteStone, yellowPavers } from './textures';
+import { treeCrown, brickWall, cobbles, vermeerSky, glassTint, leadCames, WALL_BRICK_TILE, weatheredPlanks, whiteStone, yellowPavers } from './textures';
 
 /** ?nokit: the page's own simple parts only (scripts/export-kit.mjs lays the kit out from them). */
 const NO_KIT = typeof location !== 'undefined' && new URLSearchParams(location.search).has('nokit');
@@ -74,8 +74,6 @@ function materials() {
     roof: std({ map: tiled(brickWall('red'), 0.45, Math.PI / 2), color: '#9a6a58', roughness: 0.85 }),
     tile: std({ color: '#b0533a', roughness: 0.8 }),
     iron: std({ color: '#1e1b18', metalness: 0.6, roughness: 0.55 }),
-    // Vermeer's ivy is blue-green and dark (its yellow glaze has faded): the leaf texture cooled and deepened.
-    ivy: new THREE.MeshStandardMaterial({ map: ivyMass(), color: '#ffffff', alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85 }),
     facade: facadeMaterial(),
     crown: new THREE.MeshStandardMaterial({ map: treeCrown(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1 }),
     interiorLime: std({ color: '#d9d3c4', side: THREE.DoubleSide }),
@@ -551,22 +549,10 @@ function NorthEnd({ mats }: { mats: Mats }) {
       ))}
       <mesh geometry={geo.vault} position={[tunnel / 2, poort.spring, pc]} material={mats.interiorLime} receiveShadow />
       <MPlane w={tunnel + 6} h={poort.z1 - poort.z0 + 6} rotation-x={-Math.PI / 2} position={[(tunnel + 6) / 2, G + 0.002, pc]} material={mats.cobbles} receiveShadow />
-      {/* The court beyond, in sun: a limewashed wall with a green door, a tree leaning over it, a pump. */}
+      {/* The court beyond, in sun: a limewashed wall with a green door, a pail by it. */}
       <FacadePlane tag={{ id: 'street-end-court', tone: 'lime', base: 0, seed: 72 }} fallback={mats.limewash} w={7} h={4.2} position={[tunnel + 3.2, G + 2.1, pc]} rotation-y={-Math.PI / 2} receiveShadow />
       <mesh position={[tunnel + 3.15, G + 1.05, pc + 0.9]} material={mats.green} castShadow>
         <boxGeometry args={[0.05, 2.1, 0.95]} />
-      </mesh>
-      {[
-        [tunnel + 2.6, G + 4.4, pc - 1.3, 3.2],
-        [tunnel + 3.1, G + 5.2, pc + 0.4, 3.6],
-        [tunnel + 2.2, G + 3.7, pc - 0.4, 2.4],
-      ].map(([x, y, z, sz], i) => (
-        <mesh key={i} position={[x, y, z]} rotation-y={-Math.PI / 2 + (i - 1) * 0.4} material={mats.crown}>
-          <planeGeometry args={[sz, sz * 0.85]} />
-        </mesh>
-      ))}
-      <mesh position={[tunnel + 2.6, G + 1.6, pc - 1.1]} material={mats.darkWood} castShadow>
-        <boxGeometry args={[0.12, 3.2, 0.14]} />
       </mesh>
       {/* Its own light: sun on the court, so the far end of the gateway glows. */}
       <Prop id="wooden_bucket_01" position={[tunnel + 1.9, G, pc - 0.4]} rotation-y={0.9} scale={0.85} />
@@ -1049,8 +1035,9 @@ function LeftHouse({ mats }: { mats: Mats }) {
     );
     const roof = new THREE.BufferGeometry();
     const v = [
-      [F - 0.2, eave - 0.1, z0 - 0.25], [F + depth, eave - 0.1, z0 - 0.25], [F + depth, ridge, zc], [F - 0.2, ridge, zc],
-      [F - 0.2, ridge, zc], [F + depth, ridge, zc], [F + depth, eave - 0.1, z1 + 0.25], [F - 0.2, eave - 0.1, z1 + 0.25],
+      // The verge flush with the gable (a wind board covers it), the eaves a hand's width over the sides.
+      [F - 0.04, eave - 0.05, z0 - 0.12], [F + depth, eave - 0.05, z0 - 0.12], [F + depth, ridge, zc], [F - 0.04, ridge, zc],
+      [F - 0.04, ridge, zc], [F + depth, ridge, zc], [F + depth, eave - 0.05, z1 + 0.12], [F - 0.04, eave - 0.05, z1 + 0.12],
     ].flat();
     roof.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
     const sl = Math.hypot(zc - z0, ridge - eave);
@@ -1072,21 +1059,6 @@ function LeftHouse({ mats }: { mats: Mats }) {
     r.side = THREE.DoubleSide;
     return r;
   }, [mats]);
-  // Ivy: a few broad cards of massed leaves over the house's right corner, climbing from the bench to the eave, nearly
-  // flat to the wall and overlapping, so it reads as one dark body as in the painting rather than a scatter.
-  const ivy = useMemo(() => {
-    const out: { p: [number, number, number]; s: number; r: number; ry: number }[] = [];
-    let seed = 7;
-    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 16; i++) {
-      const t = i / 15;
-      const y = G + 1.1 + t * (eave - G - 0.4) + (rnd() - 0.5) * 0.4;
-      // Widest low down, narrowing as it climbs toward the corner.
-      const z = z1 - 0.35 - rnd() * (1.9 - t * 1.2);
-      out.push({ p: [F - 0.04 - i * 0.004, y, z], s: 1.5 - t * 0.5 + rnd() * 0.4, r: (rnd() - 0.5) * 0.5, ry: (rnd() - 0.5) * 0.15 });
-    }
-    return out;
-  }, [z1, eave]);
   return (
     <group>
       <FacadeMesh tag={{ id: 'street-left', tone: 'dark', base: G, socle: win.y0 - G - 0.02, seed: 31 }} geometry={geo.front} fallback={mats.brickDark} position-x={F} rotation-y={-Math.PI / 2} castShadow receiveShadow />
@@ -1111,11 +1083,6 @@ function LeftHouse({ mats }: { mats: Mats }) {
       ))}
       {[5.5, 10.5].map((d) => (
         <MBox key={d} size={[0.5, 1.4, 0.45]} position={[F + d, ridge + 0.4, zc]} material={mats.brickDark} userData={{ kit: { type: 'chimney', w: 0.5, h: 1.4, d: 0.45 } }} castShadow />
-      ))}
-      {ivy.map(({ p, s, r, ry }, i) => (
-        <mesh key={i} position={p} rotation={[0, -Math.PI / 2 + ry, r]} material={mats.ivy}>
-          <planeGeometry args={[s, s]} />
-        </mesh>
       ))}
     </group>
   );
@@ -1173,8 +1140,8 @@ function GabledHouse({
     );
     const roof = new THREE.BufferGeometry();
     const v = [
-      [x - 0.15, eave, z0 - 0.1], [x + depth, eave, z0 - 0.1], [x + depth, ridge, zc], [x - 0.15, ridge, zc],
-      [x - 0.15, ridge, zc], [x + depth, ridge, zc], [x + depth, eave, z1 + 0.1], [x - 0.15, eave, z1 + 0.1],
+      [x - 0.04, eave, z0 - 0.1], [x + depth, eave, z0 - 0.1], [x + depth, ridge, zc], [x - 0.04, ridge, zc],
+      [x - 0.04, ridge, zc], [x + depth, ridge, zc], [x + depth, eave, z1 + 0.1], [x - 0.04, eave, z1 + 0.1],
     ].flat();
     roof.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
     const slope = Math.hypot(zc - z0, ridge - eave);
@@ -1445,18 +1412,6 @@ function HallFrontDetails({ mats }: { mats: Mats }) {
           </mesh>
         ))}
       </group>
-      {/* A lantern on its iron bracket by the left neighbour's door. */}
-      <group position={[X, 2.6, -1.85]}>
-        <mesh position={[0.22, 0, 0]} rotation-z={Math.PI / 2} material={mats.iron}>
-          <cylinderGeometry args={[0.015, 0.015, 0.44, 6]} />
-        </mesh>
-        <mesh position={[0.42, -0.2, 0]} material={mats.iron} castShadow>
-          <boxGeometry args={[0.16, 0.26, 0.16]} />
-        </mesh>
-        <mesh position={[0.42, -0.04, 0]} material={mats.iron}>
-          <coneGeometry args={[0.13, 0.1, 4]} />
-        </mesh>
-      </group>
     </group>
   );
 }
@@ -1478,11 +1433,11 @@ function HallFront({ mats, m }: { mats: Mats; m: DelftMaterials }) {
       { z0: 7.0, z1: 8.1, y0: 4.9, y1: 6.1 },
       { z0: 4.55, z1: 5.45, y0: 7.2, y1: 8.3 },
       { z0: 4.5, z1: 5.5, y0: 4.9, y1: 6.1 },
-      // The neighbour on the left: two windows down, two up.
+      // The neighbour on the left (its far end runs into the south end's front at z −4.2): a window down by the door,
+      // one over the door and one over that window.
       { z0: -1.6, z1: -0.6, y0: 0.9, y1: 2.3 },
-      { z0: -4.5, z1: -3.5, y0: 0.9, y1: 2.3 },
+      { z0: -3.1, z1: -2.05, y0: 3.2, y1: 4.5 },
       { z0: -1.6, z1: -0.6, y0: 3.2, y1: 4.5 },
-      { z0: -4.5, z1: -3.5, y0: 3.2, y1: 4.5 },
       // On the right.
       { z0: 10.2, z1: 11.2, y0: 0.9, y1: 2.3 },
       { z0: 13.4, z1: 14.6, y0: 0.9, y1: 2.3 },
@@ -1522,8 +1477,8 @@ function HallFront({ mats, m }: { mats: Mats; m: DelftMaterials }) {
     const of = (list: Opening[]) => list.map((o) => rectPath(s(o.z1), s(o.z0), o.y0, o.y1));
     return {
       hall: shapeGeo(hall, holes),
-      left: shapeGeo(left, of([...wins.slice(4, 8), doors[0]])),
-      right: shapeGeo(right, of([...wins.slice(8), doors[1]])),
+      left: shapeGeo(left, of([...wins.slice(4, 7), doors[0]])),
+      right: shapeGeo(right, of([...wins.slice(7), doors[1]])),
     };
   }, [fz0, fz1, wins, hallWins, doors]);
   // It casts no shadow in the street's sun (as Vermeer has the cobbles lit to his feet); the hall's own walls and

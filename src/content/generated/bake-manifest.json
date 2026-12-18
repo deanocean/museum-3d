@@ -10,19 +10,19 @@
       "gltf": "bake/figurative-house.gltf.json",
       "lightMap": "bake/figurative-house.lightmap.png",
       "scale": 35.34291735288517,
-      "input": "d780aed23c96aebb"
+      "input": "234e30a68f199fae"
     },
     "figurative-courtyard": {
       "gltf": "bake/figurative-courtyard.gltf.json",
       "lightMap": "bake/figurative-courtyard.lightmap.png",
-      "scale": 9.47386534598172,
-      "input": "001a5a20d9daaeae"
+      "scale": 9.52295273119406,
+      "input": "d38a75cfd0ea2383"
     },
     "figurative-street": {
       "gltf": "bake/figurative-street.gltf.json",
       "lightMap": "bake/figurative-street.lightmap.png",
-      "scale": 9.52295273119406,
-      "input": "fd0a20d4442c36aa"
+      "scale": 10.013826583317465,
+      "input": "c63c88e657140e97"
     }
   }
 }

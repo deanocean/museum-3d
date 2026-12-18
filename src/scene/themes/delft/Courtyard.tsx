@@ -496,16 +496,6 @@ function ArchHouse({ geo, mats, passageLen }: { geo: { front: THREE.ShapeGeometr
         <boxGeometry args={[f.x1 - f.x0, 1.6, f.z - C.passageEnd]} />
         <meshStandardMaterial color="#5b3a2e" roughness={0.9} />
       </mesh>
-      {/* Vine creeping over the front's top left. */}
-      {[
-        [-3.4, 5.4, 1.4],
-        [-2.6, 5.9, 1.1],
-        [-3.5, 4.4, 0.9],
-      ].map(([x, y, s], i) => (
-        <mesh key={i} position={[x, y, f.z + 0.08 + i * 0.01]} material={mats.leaves}>
-          <planeGeometry args={[s, s * 0.9]} />
-        </mesh>
-      ))}
     </group>
   );
 }
@@ -615,27 +605,6 @@ function Pergola({ mats }: { mats: Mats }) {
       <Pole from={[x0, 3.75, -2.0]} to={[x1, 3.95, -2.1]} r={0.035} material={mats.pole} />
       <Pole from={[0.6, 3.75, -0.7]} to={[0.75, 3.95, -2.9]} r={0.03} material={mats.pole} />
       <Pole from={[1.7, 3.85, -0.8]} to={[1.75, 4.0, -2.9]} r={0.03} material={mats.pole} />
-      {Array.from({ length: 9 }, (_, i) => {
-        const x = -0.2 + ((i * 0.618) % 1) * 2.5;
-        const z = -0.9 - ((i * 0.381) % 1) * 1.9;
-        const y = 3.7 + ((i * 0.27) % 1) * 0.35;
-        const s = 0.6 + ((i * 0.73) % 1) * 0.6;
-        return (
-          <mesh key={i} position={[x, y, z]} rotation={[-Math.PI / 2 + (((i * 0.41) % 1) - 0.5) * 1.2, (((i * 0.29) % 1) - 0.5) * 0.8, i * 1.3]} material={mats.leaves} castShadow>
-            <planeGeometry args={[s, s * 0.8]} />
-          </mesh>
-        );
-      })}
-      {/* Strands hanging down at the front. */}
-      {[
-        [0.0, 3.1, -0.9, 0.7],
-        [0.7, 3.2, -0.92, 0.8],
-        [1.5, 3.3, -0.98, 0.7],
-      ].map(([x, y, z, s], i) => (
-        <mesh key={i} position={[x, y, z]} material={mats.leaves}>
-          <planeGeometry args={[s * 0.6, s]} />
-        </mesh>
-      ))}
     </group>
   );
 }
@@ -694,27 +663,14 @@ function GardenWalls({ mats }: { mats: Mats }) {
 
 /** A pear tree trained flat on the right-hand wall: a trunk, three tiers of arms either side, leaves along them. */
 function Espalier({ mats, x, z }: { mats: Mats; x: number; z: number }) {
+  // The trained pear's frame of poles, its leaves gone over for the year.
   const arms = [0.55, 1.05, 1.55];
-  const leaves = useMemo(() => {
-    const out: [number, number, number, number][] = [];
-    let seed = 17;
-    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (const y of arms)
-      for (const s of [-1, 1])
-        for (let k = 0; k < 6; k++) out.push([y + (rnd() - 0.3) * 0.18, z + s * (0.2 + k * 0.24 + rnd() * 0.08), 0.28 + rnd() * 0.14, rnd() * 3]);
-    return out;
-  }, [z]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <group>
       <Pole from={[x, 0, z]} to={[x, 1.75, z + 0.05]} r={0.045} material={mats.pole} />
       {arms.map((y) =>
         [-1, 1].map((s) => <Pole key={`${y}${s}`} from={[x, y - 0.12, z]} to={[x, y, z + s * 1.55]} r={0.022} material={mats.pole} />),
       )}
-      {leaves.map(([y, zz, sz, r], i) => (
-        <mesh key={i} position={[x - 0.06, y, zz]} rotation={[r, -Math.PI / 2, 0]} material={mats.wallLeaf}>
-          <planeGeometry args={[sz, sz * 0.8]} />
-        </mesh>
-      ))}
     </group>
   );
 }
@@ -727,32 +683,24 @@ function Espalier({ mats, x, z }: { mats: Mats; x: number; z: number }) {
  */
 function KitchenGarden({ mats }: { mats: Mats }) {
   const g = C.garden;
-  const cabbageGeo = useMemo(() => {
-    // A cabbage: a lumpy ball of overlapping leaves (a jittered icosphere, faceted).
-    const geo = new THREE.IcosahedronGeometry(0.16, 1);
-    const pos = geo.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) {
-      const k = 1 + 0.18 * Math.sin(pos.getX(i) * 40 + pos.getZ(i) * 31) + 0.1 * Math.cos(pos.getY(i) * 47);
-      pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) * k, pos.getZ(i) * k);
-    }
-    return geo.toNonIndexed();
-  }, []);
-  cabbageGeo.computeVertexNormals();
   const p0 = -1.65;
   const p1 = -0.6;
   const zc = (C.passageEnd + g.z) / 2;
   const len = C.passageEnd - g.z;
-  const linen = useMemo(() => new THREE.MeshStandardMaterial({ color: '#d9d1bf', roughness: 0.95, side: THREE.DoubleSide }), []);
+  const linen = useMemo(() => new THREE.MeshStandardMaterial({ color: '#c8bda6', roughness: 0.95, side: THREE.DoubleSide }), []);
   const lineGeo = useMemo(() => {
-    // A sheet hanging from the line, sagging a little between pegs and stirred out of flat.
-    const geo = new THREE.PlaneGeometry(1.1, 0.8, 12, 8);
+    // A sheet thrown over the line: pegged at the top, sagging between pegs, falling in soft folds that open toward
+    // the hem, which the wind lifts a little.
+    const geo = new THREE.PlaneGeometry(1.1, 0.8, 28, 18);
     const pos = geo.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const y = pos.getY(i);
-      const t = (0.4 - y) / 0.8;
-      pos.setZ(i, Math.sin(x * 5.5) * 0.04 * t + t * t * 0.08);
-      pos.setY(i, y - Math.cos((x / 1.1) * Math.PI) * 0.03);
+      const t = (0.4 - y) / 0.8; // 0 at the line, 1 at the hem
+      const folds = Math.sin(x * 11 + 0.4) * 0.035 + Math.sin(x * 23 + 1.3) * 0.012;
+      pos.setZ(i, folds * (0.35 + 0.65 * t) + t * t * 0.035);
+      const sag = Math.cos((x / 1.1) * Math.PI) * 0.045 * (1 - t * 0.3);
+      pos.setY(i, y - (0.045 - sag) - Math.sin(x * 7) * 0.015 * t * t);
     }
     geo.computeVertexNormals();
     return geo;
@@ -830,10 +778,7 @@ function KitchenGarden({ mats }: { mats: Mats }) {
       <Pole from={[-3.35, 0, -9.6]} to={[-3.35, 1.98, -9.6]} r={0.035} material={mats.pole} />
       <mesh geometry={lineGeo} position={[-3.37, 1.52, -6.6]} rotation-y={Math.PI / 2} scale={[0.85, 0.9, 1]} material={linen} castShadow receiveShadow />
       <mesh geometry={lineGeo} position={[-3.37, 1.6, -7.7]} rotation-y={Math.PI / 2 + 0.06} scale={[0.5, 0.6, 1]} material={linen} castShadow receiveShadow />
-      {/* Rows of cabbages in the left bed's sunny end; a cold frame, its glass propped open, in the right. */}
-      {Array.from({ length: 10 }, (_, i) => (
-        <mesh key={i} position={[-3.45 + (i % 2) * 0.55, 0.17, -9.2 - Math.floor(i / 2) * 0.38]} rotation-y={i * 1.3} scale={[1, 0.62, 1]} geometry={cabbageGeo} material={mats.cabbage} castShadow receiveShadow />
-      ))}
+      {/* A cold frame, its glass propped open, in the right bed. */}
       <group position={[0.85, 0.08, -10.35]}>
         {[
           [0, 0.12, 0.5, 1.3, 0.04, 0.24],
@@ -961,12 +906,6 @@ function GardenBeyond({ mats }: { mats: Mats }) {
         <mesh key={i} position={[x, y, zz]} rotation-y={0.9 + i * 0.6} material={mats.crown}>
           <planeGeometry args={[sz, sz * 0.85]} />
         </mesh>
-      ))}
-      {[
-        [g.x0 - 1.6, g.z + 3.2],
-        [g.x1 + 1.8, g.z + 1.2],
-      ].map(([x, zz]) => (
-        <Pole key={x} from={[x, 0, zz]} to={[x + 0.1, 3.2, zz]} r={0.11} material={mats.pole} />
       ))}
       {/* A house end to the right, its gable over the neighbours' gardens. */}
       <mesh position={[g.x1 + 4.5, 3.2, g.z + 1.5]} rotation-y={-Math.PI / 2} material={mats.red} receiveShadow>
