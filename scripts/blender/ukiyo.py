@@ -8,8 +8,7 @@ Writes public/models/ukiyo/ukiyo.gltf.json (buffers embedded), one mesh per
 print colour, named for the page to give each its block colour
 (src/scene/themes/ukiyo/models.tsx):
 
-  (the Great Wave is not modelled: it is painted cards traced from the print,
-   scripts/ukiyo-art/trace_wave.py and src/scene/themes/ukiyo/GreatWave.tsx)
+  (no Great Wave here: the open sea's rollers are the sea shader's, FarWorld.tsx)
   boat            three empty oshiokuri boats in the trough
   plum-*          the plum island (bark, white and red blossom, props)
   island-*        ground, path, stone edge
@@ -262,14 +261,13 @@ def boat(hull, men, heads, at, heading, pitch=0.0, roll=0.0, rowers=8):
 
 
 def boats():
-    hull, men, heads = Mesh(), Mesh(), Mesh()
-    # Riding the swell: bows up the slopes, heeled over.
-    # Empty: no figures anywhere in the floating world (Dean, 12/18). In the trough between the painted
-    # cards of the wave (GreatWave.tsx): one low on the great wave's face, one by its foot under the lip.
-    boat(hull, men, heads, (-24.0, SEA + 0.3, -31.0), 1.4, pitch=0.22, roll=-0.1, rowers=0)
-    boat(hull, men, heads, (-16.0, SEA + 0.15, -33.6), 1.2, pitch=-0.1, roll=0.12, rowers=0)
-    build("boat", hull, smooth_shade=False)
-
+    # Empty: no figures anywhere in the floating world (Dean, 12/18). Each boat is built level at the
+    # origin, bow to -z; the page (themes/ukiyo/models.tsx, BOATS) sets it on the water west of the
+    # pier and lets it ride the open sea's rollers.
+    for name in ("boat-a", "boat-b"):
+        hull, men, heads = Mesh(), Mesh(), Mesh()
+        boat(hull, men, heads, (0.0, 0.0, 0.0), 0.0, rowers=0)
+        build(name, hull, smooth_shade=False)
 
 
 # ---- the plum island --------------------------------------------------------------------------
@@ -589,9 +587,9 @@ def plum_island():
     t.blossom(density=20)
     # The grove (x, z, height, spread, red share): south of the path, then behind the fence.
     grove = [
-        (-3.6, -35.6, 3.6, 0.9, 0.0), (0.2, -36.1, 3.3, 1.0, 0.85), (7.3, -37.2, 3.9, 0.8, 0.0),
-        (-10.0, -43.6, 3.4, 0.9, 0.0), (-6.8, -44.6, 3.0, 1.0, 0.7), (-3.2, -45.0, 3.5, 0.8, 0.0),
-        (1.0, -45.3, 3.2, 0.9, 0.0), (6.4, -41.0, 3.0, 0.8, 0.6),
+        (-3.6, -35.6, 3.6, 0.9, 0.1), (0.2, -36.1, 3.3, 1.0, 0.1), (7.3, -37.2, 3.9, 0.8, 0.1),
+        (-10.0, -43.6, 3.4, 0.9, 0.1), (-6.8, -44.6, 3.0, 1.0, 0.1), (-3.2, -45.0, 3.5, 0.8, 0.1),
+        (1.0, -45.3, 3.2, 0.9, 0.1), (6.4, -41.0, 3.0, 0.8, 0.1),
     ]
     for k, (x, z, hgt, spr, rs) in enumerate(grove):
         tt = Tree(bark, white, red, rng, red_share=rs)

@@ -9,7 +9,6 @@ import { blendLook } from './look';
 import { PRINT_LIGHT, printMaterial } from './printMaterial';
 import { ScrollMount } from './ScrollMount';
 import { FallingPetals, UkiyoModels } from './models';
-import { GreatWave } from './GreatWave';
 import { PlumHaze } from './PlumHaze';
 import type { Vec2 } from '../../../content/types';
 import { toLocal } from '../../../lib/geometry';
@@ -57,7 +56,6 @@ export function UkiyoTheme({ room }: ThemeProps) {
       <Gatehouse />
       <Landing />
       <UkiyoModels />
-      <GreatWave />
       <FallingPetals />
       <PlumHaze />
       <GreatBridge />

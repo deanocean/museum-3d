@@ -1,8 +1,8 @@
-import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
-import * as THREE from 'three';
-import type { Vec2 } from '../../../content/types';
-import { LOOK } from './look';
+import { useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
+import * as THREE from "three";
+import type { Vec2 } from "../../../content/types";
+import { LOOK } from "./look";
 
 /**
  * The far world: sky, open sea and Mount Fuji travel with the visitor (all
@@ -116,10 +116,104 @@ const skyFragment = /* glsl */ `
 // ---------------------------------------------------------------------------
 // Sea: Prussian blue, darkest at the horizon, drawn with rows of small scalloped wave lines.
 
+/**
+ * Swells (the open sea only, uSwell = 1): long rollers coming in from the west-north-west, beyond
+ * the wave pier, big out on the open water and dying down as they near the boardwalk, so
+ * the sea round the walk stays as still as a print and the far sea heaves. Room-local metres:
+ * uToLocal takes world xz into the room's plan; the rollers' size is set by the distance from the
+ * loop's middle.
+ */
+/** The sea's clock (seconds), shared by the rollers and the boats riding them. */
+export const SEA_CLOCK = { t: 0 };
+
+const fr = (x: number) => x - Math.floor(x);
+function hash12(x: number, y: number): number {
+  let a = fr(x * 0.1031),
+    b = fr(y * 0.1031),
+    c = fr(x * 0.1031);
+  const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33);
+  a += d;
+  b += d;
+  c += d;
+  return fr((a + b) * c);
+}
+function vnoise(x: number, y: number): number {
+  const ix = Math.floor(x),
+    iy = Math.floor(y);
+  const fx = x - ix,
+    fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx),
+    uy = fy * fy * (3 - 2 * fy);
+  const l = (a: number, b: number, t: number) => a + (b - a) * t;
+  return l(
+    l(hash12(ix, iy), hash12(ix + 1, iy), ux),
+    l(hash12(ix, iy + 1), hash12(ix + 1, iy + 1), ux),
+    uy,
+  );
+}
+const smooth = (e0: number, e1: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+};
+const DIR = (() => {
+  const l = Math.hypot(0.93, 0.36);
+  return [0.93 / l, 0.36 / l];
+})();
+const DIR2 = [Math.SQRT1_2, -Math.SQRT1_2];
+
+/** The rollers' height (metres above the still sea) at room-local (x, z): seaVertex's swell(), in JS. */
+export function swellAt(x: number, z: number, t = SEA_CLOCK.t): number {
+  const d = Math.hypot(x + 3, (z + 23) * 0.8);
+  let a = Math.pow(smooth(12, 45, d), 1.2) * 7;
+  const along = x * -DIR[1] + z * DIR[0];
+  const ax = x * DIR[0] + z * DIR[1];
+  const ph = (ax / 26) * 6.2832 - t * 0.95 + 0.8 * vnoise(along * 0.04, 0);
+  a *= 0.45 + 0.55 * vnoise(along * 0.06 + t * 0.05, ax * 0.02);
+  const c = Math.pow(0.5 + 0.5 * Math.cos(ph), 2.2);
+  const ph2 = ((x * DIR2[0] + z * DIR2[1]) / 9) * 6.2832 - t * 1.5;
+  return a * (c + 0.12 * Math.sin(ph2));
+}
+
 export const seaVertex = /* glsl */ `
+  uniform float uTime;
+  uniform float uSwell;
+  uniform mat4 uToLocal;
+  uniform vec3 uEye;
   varying vec3 vW;
+  varying float vCrest;
+  ${noise}
+
+  // Height (metres) of the rollers at room-local p, and how near a crest (0 trough .. 1 crest).
+  float swell(vec2 p, out float crest) {
+    // Out from the loop's middle: still within ~12 m, rising to full size (7 m) 45 m out.
+    float d = length((p - vec2(-3.0, -23.0)) * vec2(1.0, 0.8));
+    float a = pow(smoothstep(12.0, 45.0, d), 1.2) * 7.0;
+    vec2 dir = normalize(vec2(0.93, 0.36));      // travelling east-south-east, toward the walk
+    float along = dot(p, vec2(-dir.y, dir.x));
+    float ph = dot(p, dir) / 26.0 * 6.2832 - uTime * 0.95 + 0.8 * vnoise(vec2(along * 0.04, 0.0));
+    // Crests break up along their length: a roller rises and falls as it runs.
+    a *= 0.45 + 0.55 * vnoise(vec2(along * 0.06 + uTime * 0.05, dot(p, dir) * 0.02));
+    // A steep front and a long back, as rollers have before they break.
+    float c = 0.5 + 0.5 * cos(ph);
+    c = pow(c, 2.2);
+    float ph2 = dot(p, normalize(vec2(0.7, -0.7))) / 9.0 * 6.2832 - uTime * 1.5;
+    float h = a * (c + 0.12 * sin(ph2));
+    crest = c * smoothstep(0.3, 1.2, a);
+    return h;
+  }
+
   void main() {
     vec4 w = modelMatrix * vec4(position, 1.0);
+    vCrest = 0.0;
+    if (uSwell > 0.5) {
+      vec2 p = (uToLocal * vec4(w.x, 0.0, w.z, 1.0)).xz;
+      float crest;
+      float h = swell(p, crest);
+      // Flat again at the rim, so the horizon line stays clean.
+      float rim = 1.0 - smoothstep(58.0, 72.0, length(w.xz - uEye.xz));
+      w.y += h * rim;
+      vCrest = crest * rim;
+    }
     vW = w.xyz;
     gl_Position = projectionMatrix * viewMatrix * w;
   }
@@ -135,6 +229,7 @@ export const seaFragment = /* glsl */ `
   uniform float uRow;      // metres between rows of waves
   uniform float uFarDist;  // where the blue is deepest
   varying vec3 vW;
+  varying float vCrest;
   ${noise}
 
   // Distance (in rows) to the nearest scalloped line: rows along x, each a chain of shallow arcs.
@@ -178,6 +273,15 @@ export const seaFragment = /* glsl */ `
     // The face: a band on the near side of each cut line (toward the viewer's south), its far edge hard.
     float band = (1.0 - smoothstep(0.3 - w, 0.3 + w, side)) * step(0.0, side) * fade;
     vec3 col = mix(deep, face, band);
+    // The rollers: their backs in the deep blue, their upper faces the lighter, their crests capped
+    // white with a ragged lower edge and an ink line under it.
+    float rise = smoothstep(0.3, 0.7, vCrest);
+    col = mix(col, mix(face, uNear * 1.35, 0.5), rise * 0.85);
+    float capEdge = 0.74 + 0.08 * vnoise(q * 0.9);
+    float cap = smoothstep(capEdge, capEdge + 0.02, vCrest);
+    float capLine = smoothstep(capEdge - 0.035, capEdge - 0.01, vCrest) * (1.0 - cap);
+    col = mix(col, uInk, capLine * 0.8);
+    col = mix(col, uFoam, cap);
     // The key block: an ink line along each wave.
     float ink = (1.0 - smoothstep(w * 0.7, w * 1.7 + 0.015, dRow)) * fade;
     col = mix(col, uInk, ink * mix(0.9, 0.5, far));
@@ -187,7 +291,14 @@ export const seaFragment = /* glsl */ `
   }
 `;
 
-export function seaMaterial(opts: { near: string; far: string; line: string; row: number; farDist: number }) {
+export function seaMaterial(opts: {
+  near: string;
+  far: string;
+  line: string;
+  row: number;
+  farDist: number;
+  swell?: boolean;
+}) {
   return new THREE.ShaderMaterial({
     vertexShader: seaVertex,
     fragmentShader: seaFragment,
@@ -195,12 +306,14 @@ export function seaMaterial(opts: { near: string; far: string; line: string; row
       uNear: { value: new THREE.Color(opts.near) },
       uFar: { value: new THREE.Color(opts.far) },
       uLine: { value: new THREE.Color(opts.line) },
-      uFoam: { value: new THREE.Color('#f1ecdf') },
-      uInk: { value: new THREE.Color('#12254a') },
+      uFoam: { value: new THREE.Color("#f1ecdf") },
+      uInk: { value: new THREE.Color("#12254a") },
       uEye: { value: new THREE.Vector3() },
       uTime: { value: 0 },
       uRow: { value: opts.row },
       uFarDist: { value: opts.farDist },
+      uSwell: { value: opts.swell ? 1 : 0 },
+      uToLocal: { value: new THREE.Matrix4() },
     },
   });
 }
@@ -295,7 +408,13 @@ function fujiGeometry() {
 
 /** Mount Fuji at full scale (the Red Fuji view): peak height and base radius, metres, at this distance. */
 /** `foot`: its base sits exactly on the sea's horizon line as seen from eye height (the sea ends 76 m out). */
-const FUJI = { distance: 50, height: 23.5, radius: 50, bearing: 0.3, foot: 1.6 - (1.6 - SEA) * (50 / 76) };
+const FUJI = {
+  distance: 50,
+  height: 23.5,
+  radius: 50,
+  bearing: 0.3,
+  foot: 1.6 - (1.6 - SEA) * (50 / 76),
+};
 
 export function FarWorld({ eye }: { eye: React.RefObject<Vec2> }) {
   const dome = useRef<THREE.Group>(null);
@@ -310,7 +429,7 @@ export function FarWorld({ eye }: { eye: React.RefObject<Vec2> }) {
           uMid: { value: LOOK.mid },
           uHorizon: { value: LOOK.horizon },
           uClouds: LOOK.clouds,
-          uCloud: { value: new THREE.Color('#f2ecd8') },
+          uCloud: { value: new THREE.Color("#f2ecd8") },
           uDrift: { value: new THREE.Vector2() },
         },
         side: THREE.BackSide,
@@ -319,25 +438,49 @@ export function FarWorld({ eye }: { eye: React.RefObject<Vec2> }) {
       }),
     [],
   );
-  const sea = useMemo(() => seaMaterial({ near: '#2c62a0', far: '#0f2f63', line: '#6b9cc9', row: 1.05, farDist: 60 }), []);
+  const sea = useMemo(
+    () =>
+      seaMaterial({
+        near: "#2c62a0",
+        far: "#0f2f63",
+        line: "#6b9cc9",
+        row: 1.05,
+        farDist: 60,
+        swell: true,
+      }),
+    [],
+  );
   const fujiMat = useMemo(
     () =>
       new THREE.ShaderMaterial({
         vertexShader: fujiVertex,
         fragmentShader: fujiFragment,
-        uniforms: { uRed: LOOK.fujiRed, uSize: { value: new THREE.Vector2(FUJI.radius, FUJI.height) }, uMist: { value: LOOK.horizon } },
+        uniforms: {
+          uRed: LOOK.fujiRed,
+          uSize: { value: new THREE.Vector2(FUJI.radius, FUJI.height) },
+          uMist: { value: LOOK.horizon },
+        },
         fog: false,
       }),
     [],
   );
   const fujiGeo = useMemo(fujiGeometry, []);
-  useEffect(() => () => [sky, sea, fujiMat, fujiGeo].forEach((m) => m.dispose()), [sky, sea, fujiMat, fujiGeo]);
+  useEffect(
+    () => () => [sky, sea, fujiMat, fujiGeo].forEach((m) => m.dispose()),
+    [sky, sea, fujiMat, fujiGeo],
+  );
 
   useFrame(({ camera }, dt) => {
     const g = dome.current;
     if (g) g.position.set(eye.current[0], 0, eye.current[1]);
+    // World to the room's plan, for the rollers (the room group is the dome's parent).
+    if (g?.parent)
+      (sea.uniforms.uToLocal.value as THREE.Matrix4)
+        .copy(g.parent.matrixWorld)
+        .invert();
     sea.uniforms.uEye.value.copy(camera.position);
-    sea.uniforms.uTime.value += dt;
+    SEA_CLOCK.t += dt;
+    sea.uniforms.uTime.value = SEA_CLOCK.t;
     const drift = sky.uniforms.uDrift.value as THREE.Vector2;
     drift.x = (drift.x + dt * 0.02) % 56;
     const f = fuji.current;
@@ -351,21 +494,30 @@ export function FarWorld({ eye }: { eye: React.RefObject<Vec2> }) {
   });
 
   return (
-    <group ref={dome} userData={{ bake: 'skip' }}>
+    <group ref={dome} userData={{ bake: "skip" }}>
       <mesh material={sky} renderOrder={-10} frustumCulled={false}>
         <sphereGeometry args={[74, 48, 24]} />
       </mesh>
       {/* Inside the far plane (80 m) and finely divided: sea reaching past the far plane, or one huge fan of
           triangles under the camera, drew over the decks or blacked out the frame. */}
-      <mesh material={sea} rotation-x={-Math.PI / 2} position-y={SEA} frustumCulled={false}>
-        <ringGeometry args={[0.01, 76, 96, 24]} />
+      <mesh
+        material={sea}
+        rotation-x={-Math.PI / 2}
+        position-y={SEA}
+        frustumCulled={false}
+      >
+        <ringGeometry args={[0.01, 76, 192, 72]} />
       </mesh>
       {/* Mount Fuji: north, a little east, always on the horizon. */}
       <mesh
         ref={fuji}
         geometry={fujiGeo}
         material={fujiMat}
-        position={[Math.sin(FUJI.bearing) * FUJI.distance, FUJI.foot, -Math.cos(FUJI.bearing) * FUJI.distance]}
+        position={[
+          Math.sin(FUJI.bearing) * FUJI.distance,
+          FUJI.foot,
+          -Math.cos(FUJI.bearing) * FUJI.distance,
+        ]}
         rotation-y={-FUJI.bearing}
         frustumCulled={false}
       />

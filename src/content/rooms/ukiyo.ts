@@ -107,7 +107,7 @@ export const STATIONS: readonly Station[] = [
     id: 'P',
     name: '站 P　梅之島・龜戶梅屋舖（早春黃昏）',
     at: [-10.2, -35.6],
-    look: { sky: ['#b8452f', '#eab69c', '#f3ead4'], clouds: 0, fuji: { scale: 1, red: 0.15 } },
+    look: { sky: ['#3f5873', '#e9a98b', '#f3ead4'], clouds: 0, fuji: { scale: 1, red: 0.15 } },
     paintingId: 'plum-kameido',
   },
   {
