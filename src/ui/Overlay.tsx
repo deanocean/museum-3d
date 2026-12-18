@@ -24,7 +24,7 @@ export function Overlay() {
     <div className={touch ? 'overlay touch' : 'overlay'}>
       <div
         className={veil ? 'world-veil on' : 'world-veil'}
-        style={veilTint ? { background: `radial-gradient(ellipse at center, color-mix(in srgb, ${veilTint} 72%, #dcdcd0), color-mix(in srgb, ${veilTint} 85%, #c8c8bc))` } : undefined}
+        style={veilTint ? { background: veilBackground(veilTint) } : undefined}
       />
       <div id="screen-dim" className="screen-dim" />
       {!started && <StartScreen />}
@@ -41,6 +41,18 @@ export function Overlay() {
       {focused && <InfoCard paintingId={focused} />}
     </div>
   );
+}
+
+/**
+ * The fade's colour when a gallery's threshold veil is not the starry dark. A pale veil (cloud,
+ * mist) fades to its own haze, lifted toward white; a dark one (the theatre's warm black) fades
+ * to its own colour as it is: lifted toward white it read as a grey ring around a black hole.
+ */
+function veilBackground(tint: string) {
+  const n = parseInt(tint.slice(1), 16);
+  const luma = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+  if (luma < 0.25) return tint;
+  return `radial-gradient(ellipse at center, color-mix(in srgb, ${tint} 72%, #dcdcd0), color-mix(in srgb, ${tint} 85%, #c8c8bc))`;
 }
 
 /** Over everything after Start, until the galleries are built and drawn once; then it fades away. */
