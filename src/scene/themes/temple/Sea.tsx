@@ -13,8 +13,8 @@ import { NOISE } from './materials';
 const EDGE = -ARM.floor;
 const FAR = 66;
 const LEVEL = -0.24;
-/** Height of the water `d` metres out: it climbs to eye level at the horizon. */
-const seaY = (d: number) => LEVEL + 1.92 * Math.pow(THREE.MathUtils.clamp(d / FAR, 0, 1), 1.7);
+/** Height of the water `d` metres out and `z` along the shore: it climbs to eye level at the horizon all round. */
+const seaY = (d: number, z: number) => LEVEL + 1.92 * Math.pow(THREE.MathUtils.clamp(Math.hypot(d, Math.max(0, Math.abs(z - CROSSING.cz) - 5)) / FAR, 0, 1), 1.7);
 
 export const SEA_FAR = 'vec3( 0.60, 0.70, 0.62 )';
 
@@ -57,7 +57,7 @@ float scallops( float d, float z, float scale, float seed ) {
 }
 void main() {
   float d = ${EDGE.toFixed(2)} - vRoom.x;
-  float t = clamp( d / ${FAR.toFixed(1)}, 0.0, 1.0 );
+  float t = clamp( length( vec2( d, max( abs( vRoom.z + 26.0 ) - 5.0, 0.0 ) ) ) / ${FAR.toFixed(1)}, 0.0, 1.0 );
   vec3 near = vec3( 0.135, 0.275, 0.215 );
   vec3 mid = vec3( 0.30, 0.44, 0.35 );
   vec3 c = mix( near, mid, smoothstep( 0.0, 0.2, t ) );
@@ -84,13 +84,17 @@ void main() {
   useFrame((_, dt) => void (mat.uniforms.uTime.value += dt));
   const geo = useMemo(() => {
     const nx = 60;
-    const nz = 24;
+    const nz = 72;
     const pos: number[] = [];
     const idx: number[] = [];
     for (let i = 0; i <= nx; i++) {
       const d = Math.pow(i / nx, 1.6) * FAR;
-      const half = 4.6 + d * 1.3;
-      for (let j = 0; j <= nz; j++) pos.push(EDGE - d, seaY(d), CROSSING.cz + ((j / nz) * 2 - 1) * half);
+      const half = d < 1.72 ? 4.6 : FAR + 5;
+      for (let j = 0; j <= nz; j++) {
+        const s = (j / nz) * 2 - 1;
+        const z = CROSSING.cz + Math.sign(s) * Math.pow(Math.abs(s), 1.5) * half;
+        pos.push(EDGE - d, seaY(d, z), z);
+      }
     }
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const a = i * (nz + 1) + j;
@@ -135,7 +139,8 @@ function Capes() {
           const v = (j / nv) * 2 - 1;
           const dd = d + v * w * 0.5 + 0.7 * Math.sin(u * 5 + k);
           const top = h * Math.pow(Math.max(0, 1 - v * v), 0.6) * Math.min(1, u * 5) * (1 + 0.25 * Math.sin(u * 11 + k * 2));
-          pos.push(EDGE - dd, seaY(dd) - 0.05 + top, CROSSING.cz - tip - u * len);
+          const z = CROSSING.cz - tip - u * len;
+          pos.push(EDGE - dd, seaY(dd, z) - 0.05 + top, z);
           shade.push(top / h, k / (list.length - 1), v);
         }
       }

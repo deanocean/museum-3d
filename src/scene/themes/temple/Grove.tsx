@@ -249,7 +249,7 @@ export function Grove() {
       add([[0.1, 0.74, 0.1], [-1, 0.86, 3], [-1.8, 0.97, 5.5]], 0.42, 0.18);
       return mergeGeometries(parts)!;
     })();
-    const bark = solid('#6b5a44', '#0e0b08', 'c *= 0.55 + 0.9 * fbm( vec2( atan( n.z, n.x ) * 5.0, vP.y * 2.2 + vP.z * 3.0 ) );');
+    const bark = solid('#6b5a44', '#0e0b08', 'c *= 0.55 + 0.9 * fbm( vec2( ( vP.x + vP.z ) * 34.0, vP.y * 2.2 ) );');
     g.add(
       instanced(
         trunkGeo,
@@ -270,12 +270,12 @@ export function Grove() {
     const crown = (x: number, y: number, z: number, rx: number, ry: number, n: number) => {
       o.position.set(x, y, z);
       o.rotation.set(0, rnd() * 6, 0);
-      o.scale.set(rx * 0.82, ry * 0.8, rx * 0.82);
+      o.scale.set(rx * 0.7, ry * 0.66, rx * 0.7);
       hearts.push(M());
       for (let i = 0; i < n; i++) {
         // Over the lower and hall-facing half of the crown.
         const a = Math.PI + (rnd() - 0.5) * Math.PI * 1.5;
-        const el = -1.2 + rnd() * 1.9;
+        const el = i % 3 === 0 ? 0.5 + rnd() * 1.07 : -1.2 + rnd() * 1.9;
         const d = new THREE.Vector3(Math.cos(el) * Math.cos(a), Math.sin(el), Math.cos(el) * Math.sin(a));
         const k = 0.88 + rnd() * 0.2;
         const px = x + d.x * rx * k;
@@ -304,9 +304,9 @@ export function Grove() {
     };
     for (const t of trees) {
       const row = (t.x - 11.6) / 2;
-      const n = Math.round(34 * Math.exp(-row * 0.42)) + 5;
+      const n = Math.round(34 * Math.exp(-row * 0.42)) + 8;
       crown(t.x + (rnd() - 0.5) * 0.4, GROUND + t.h * 0.8 + rnd() * 0.5, t.z, 1.15 + rnd() * 0.25, 0.95 + rnd() * 0.25, n);
-      if (row < 1.5) crown(t.x + rnd() * 0.5, GROUND + t.h + 1.5, t.z + 0.6, 1.5, 1.4, 22);
+      if (row < 1.5) crown(t.x + rnd() * 0.5, GROUND + t.h + 1.5, t.z + 0.6, 1.5, 1.4, 34);
     }
     // Thicket along the meadow's far edge, so it never ends in a line.
     for (let i = 0; i < 46; i++) {

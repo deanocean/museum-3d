@@ -280,7 +280,7 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     label: 'light',
     labels: false,
     environment: { zenith: '#a9c4e6', horizon: '#f3e6cc', ground: '#8a7a62', intensity: 0.5 },
-    ambience: 'quiet',
+    ambience: 'temple',
     footsteps: 'stone',
     isolated: true,
     veil: TEMPLE_VEIL,
@@ -290,7 +290,7 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
       [0, -25, -Math.PI / 2, 0],
       [0, -26, 0, 0.1],
     ],
-    passage: { wall: '#cbbd9f', floor: '#6e6252', light: '#fff0d2' },
+    passage: { wall: '#7d6b4c', floor: '#4a3f30', light: '#ffe6bb' },
   },
   ukiyo: {
     Component: UkiyoTheme,

@@ -239,7 +239,7 @@ def pilaster(pl, u, w=0.8, y0=0.0, y1=ENT0, d0=0.0, proj=PIL):
     path = [(p.x, p.z) for p in P]
     side = outside(P, pl.n)
     run(mv, path, BASE, side, y0)
-    capital = [(0.0, 0.0), (0.02, 0.005), (0.025, 0.03), (0.0, 0.05), (0.0, 0.2), (0.02, 0.21), (0.03, 0.235), (0.05, 0.26), (0.085, 0.31), (0.095, 0.35), (0.11, 0.355), (0.11, 0.44), (0.125, 0.45), (0.13, 0.48), (0.13, 0.5)]
+    capital = [(0.0, 0.0), (0.02, 0.005), (0.025, 0.03), (0.0, 0.05), (0.0, 0.2), (0.02, 0.21), (0.03, 0.235), (0.05, 0.26), (0.085, 0.31), (0.095, 0.35), (0.11, 0.355), (0.11, 0.44), (0.125, 0.45), (0.13, 0.48), (0.13, 0.5), (0.0, 0.501)]
     run(mv, path, capital, side, hi)
     run(M_("gilt", "vc"), path, [(0.0, 0.205), (0.03, 0.21), (0.042, 0.232), (0.03, 0.25)], side, hi)
     # Three rosettes on the necking.
@@ -578,7 +578,7 @@ def pier(pl, a, b, proj=RIB, y1=ENT0, y0=0.0):
     path = [(p.x, p.z) for p in P]
     side = outside(P, pl.n)
     run(M_("marble", "vc"), path, BASE, side, y0)
-    run(M_("marble", "vc"), path, [(0.0, 0.0), (0.02, 0.01), (0.02, 0.05), (0.0, 0.06), (0.0, 0.2), (0.03, 0.22), (0.07, 0.28), (0.08, 0.3), (0.1, 0.31), (0.1, 0.4)], side, y1 - 0.4)
+    run(M_("marble", "vc"), path, [(0.0, 0.0), (0.02, 0.01), (0.02, 0.05), (0.0, 0.06), (0.0, 0.2), (0.03, 0.22), (0.07, 0.28), (0.08, 0.3), (0.1, 0.31), (0.1, 0.4), (0.0, 0.401)], side, y1 - 0.4)
     if b - a > 0.45:
         rect_run(M_("marble", "vc"), pl, a + 0.16, y0 + 0.7, b - 0.16, y1 - 0.75, [(0.0, 0.0), (0.015, 0.01), (0.015, 0.03), (0.0, 0.04)], d=proj)
 
@@ -1180,6 +1180,33 @@ def light():
     slab("grass", (AX - 1.0, -0.4, CZ - 12), (AX + 14, -0.16, CZ + 12), (0.04, 0.07, 0.03))
 
 
+def smooth_light(o, rgb):
+    """
+    Takes the sampling noise out of light baked to vertices: brightness averaged over the nearest
+    vertices that face the same way, colour over a wider patch (colour noise shows as rust and moss).
+    """
+    from scipy.spatial import cKDTree
+
+    me = o.data
+    n = len(me.vertices)
+    P, N = np.zeros(n * 3, np.float32), np.zeros(n * 3, np.float32)
+    me.vertices.foreach_get("co", P)
+    me.vertices.foreach_get("normal", N)
+    P, N = P.reshape(-1, 3), N.reshape(-1, 3)
+    statue = "statue" in o.name
+    k = min(n, 48)
+    dist, idx = cKDTree(P).query(P, k=k, workers=-1)
+    agree = np.clip(np.einsum("ijk,ik->ij", N[idx], N), 0, 1)
+    lum = rgb.max(axis=1)
+    chroma = rgb / np.maximum(lum, 1e-5)[:, None]
+    wl = np.exp(-((dist / (0.012 if statue else 0.16)) ** 2)) * agree ** 12 + 1e-6 * (dist < 1e-6)
+    wc = np.exp(-((dist / 0.7) ** 2)) * (0.05 + agree ** 2) * lum[idx]
+    lum = (wl * lum[idx]).sum(1) / wl.sum(1)
+    chroma = (wc[..., None] * chroma[idx]).sum(1) / np.maximum(wc.sum(1), 1e-9)[:, None]
+    chroma /= np.maximum(chroma.max(axis=1), 1e-5)[:, None]
+    return lum[:, None] * chroma
+
+
 def bake():
     sc = bpy.context.scene
     TB.LAYERS = ("r", "g", "b")
@@ -1212,15 +1239,16 @@ def bake():
     px = np.array(image.pixels[:], dtype=np.float32).reshape(RES, RES, 4)
     px = TB.denoise(px, RES, OUT)[..., :3]
     print("baking vertices", flush=True)
-    sc.cycles.samples = SAMPLES * 10
+    sc.cycles.samples = SAMPLES * 6
     TB.bake(vc, "VERTEX_COLORS", "all")
     vcd = {}
     for o in vc:
         a = o.data.color_attributes["bake-all"]
         arr = np.zeros(len(a.data) * 4, np.float32)
         a.data.foreach_get("color", arr)
+        rgb = smooth_light(o, arr.reshape(-1, 4)[:, :3])
         for i, ch in enumerate(TB.LAYERS):
-            vcd[(o.name, ch)] = arr.reshape(-1, 4)[:, i]
+            vcd[(o.name, ch)] = rgb[:, i]
     lum = px.max(axis=2)
     rng = float(np.percentile(lum[lum > 1e-4], 99.3))
     print(f"range {rng:.3f}, median {float(np.median(lum[lum > 1e-4])):.3f}", flush=True)

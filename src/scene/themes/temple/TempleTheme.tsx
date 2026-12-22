@@ -1,7 +1,11 @@
+import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { CROSSING } from '../../../content/rooms/temple';
+import { ambience } from '../../../audio/ambience';
+import { CHAPEL, CROSSING, NAVE } from '../../../content/rooms/temple';
+import { toLocal } from '../../../lib/geometry';
 import { textTexture } from '../../../lib/proceduralTextures';
+import { useMuseum } from '../../../state/store';
 import { canvasLevel } from '../../PaintingLights';
 import type { VeilLook } from '../../ThresholdVeil';
 import { LightDoor } from '../NightTheme';
@@ -13,7 +17,7 @@ import { Sea } from './Sea';
 import { LoggiaView, MadonnaGlow, Sky, Sunbeam } from './Sky';
 
 /** Daylight haze at the threshold: the hall is all light from outside. */
-export const TEMPLE_VEIL: VeilLook = { base: '#e9dcbf', mist: '#2a2417', stars: false };
+export const TEMPLE_VEIL: VeilLook = { base: '#c9ad78', mist: '#33280f', stars: false };
 
 /**
  * Gallery IV, the sanctuary: the hall of Raphael's School of Athens, built
@@ -34,6 +38,23 @@ export function TempleTheme({ room }: ThemeProps) {
       alive.current = false;
     };
   }, [def]);
+  // The sea, the grove and the voices, each louder toward its own side of the hall.
+  const facing = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera }) => {
+    const s = useMuseum.getState();
+    if (!s.insideRoom || s.currentRoomId !== def.id) return;
+    const [x, z] = toLocal([camera.position.x, camera.position.z], placement);
+    camera.getWorldDirection(facing);
+    const yaw = Math.atan2(facing.x, facing.z) - placement.rotation;
+    // West on the visitor's right hand (1) or left (−1): −1 when they face north.
+    const seaPan = Math.cos(yaw);
+    const near = (d: number, k: number) => 1 / (1 + (d / k) ** 2);
+    const across = z > NAVE.z1 ? NAVE.z1 - z : 0;
+    const sea = near(Math.hypot(x + 9, across * 0.8), 6);
+    const birds = near(Math.hypot(x - 9, across * 0.8), 6);
+    const choir = 0.25 + 0.75 * near(z - CHAPEL.z1, 12);
+    ambience.setTemple(sea, birds, choir, seaPan);
+  });
   return (
     <group position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
       <Sky />

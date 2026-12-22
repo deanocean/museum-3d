@@ -12,7 +12,7 @@ import { fresh } from '../lib/fresh';
  */
 
 /** A room theme picks its bed and floor sound in scene/themes/index.ts. */
-export type AmbienceBed = 'lobby' | 'night' | 'quiet' | 'delft' | 'sublime' | 'theater';
+export type AmbienceBed = 'lobby' | 'night' | 'quiet' | 'delft' | 'sublime' | 'theater' | 'temple';
 /** 'boardwalk': out in the open on the floating world's decks, or its garden's earth (setFloatingWorld). */
 export type FootstepSurface = 'stone' | 'water' | 'wood' | 'boardwalk';
 type BedId = AmbienceBed;
@@ -20,6 +20,18 @@ type BedId = AmbienceBed;
 interface Bed {
   gain: GainNode;
   stop: () => void;
+}
+
+interface TempleSound {
+  sea: GainNode;
+  birds: GainNode;
+  choir: GainNode;
+  /** Where the sea and the grove lie, for the way the visitor faces. */
+  seaPan: StereoPannerNode;
+  birdsPan: StereoPannerNode;
+  /** The recordings' inputs, before any filtering. */
+  inputs: { sea: AudioNode; birds: AudioNode; choir: AudioNode };
+  loading: boolean;
 }
 
 /** The floating world: everything goes through `gain` and `muffle` (the cloth one hears it through). */
@@ -72,6 +84,8 @@ class Ambience {
   private shore: FloatingSound | null = null;
   /** The theatre: its own long, dark reverb, recorded steps and creaks, and the far harpsichord (see theaterBed). */
   private theater: TheaterSound | null = null;
+  /** The sanctuary: the sea to the west, the orchard's birds to the east, voices far off in the chapel (see templeBed). */
+  private temple: TempleSound | null = null;
 
   /** Must run inside a user gesture (the Start button). */
   start() {
@@ -95,6 +109,7 @@ class Ambience {
     this.beds.set('delft', this.delftBed());
     this.beds.set('sublime', this.sublimeBed());
     this.beds.set('theater', this.theaterBed());
+    this.beds.set('temple', this.templeBed());
     this.shore = this.shoreLayer();
     this.loadWading();
   }
@@ -395,6 +410,89 @@ class Ambience {
     env.connect(this.master);
     env.connect(this.reverb);
     src.start(t, Math.random() * 2, 5.6);
+  }
+
+  /**
+   * The sanctuary's sound, all CC0 field recordings (src/content/sounds.json, scripts/cut-temple.py): a calm
+   * shore through the west arm, the birds of an orchard through the east, and now and then, from the chapel,
+   * a choir singing in a church in Rome, heard mostly as the great hall's own echo. Loaded on first entry
+   * (setTemple), which also balances them by where the visitor stands.
+   */
+  private templeBed(): Bed {
+    const ctx = this.ctx!;
+    const gain = this.bedGain();
+    const hall = ctx.createConvolver();
+    hall.buffer = this.impulse(5.5, 2.6, 4200);
+    const hallOut = ctx.createGain();
+    hallOut.gain.value = 0.7;
+    hall.connect(hallOut).connect(gain);
+    const branch = (dry: number, wet: number, cut: number) => {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = cut;
+      const level = ctx.createGain();
+      level.gain.value = 0;
+      const pan = ctx.createStereoPanner();
+      const d = ctx.createGain();
+      d.gain.value = dry;
+      const w = ctx.createGain();
+      w.gain.value = wet;
+      lp.connect(level).connect(pan);
+      pan.connect(d).connect(gain);
+      pan.connect(w).connect(hall);
+      return { lp, level, pan };
+    };
+    const sea = branch(1, 0.25, 6000);
+    const birds = branch(0.9, 0.3, 9000);
+    const choir = branch(0.12, 0.9, 2600);
+    this.temple = {
+      sea: sea.level, birds: birds.level, choir: choir.level, seaPan: sea.pan, birdsPan: birds.pan,
+      inputs: { sea: sea.lp, birds: birds.lp, choir: choir.lp }, loading: false,
+    };
+    return { gain, stop: () => {} };
+  }
+
+  /** Levels in the sanctuary (each 0 … 1) by where the visitor stands, and where sea and grove lie to them (−1 left … 1 right). */
+  setTemple(sea: number, birds: number, choir: number, seaPan: number) {
+    const ctx = this.ctx;
+    const t = this.temple;
+    if (!ctx || !t) return;
+    if (!t.loading) {
+      t.loading = true;
+      const get = (f: string) =>
+        fetch(fresh(`sounds/${f}.mp3`))
+          .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(f))))
+          .then((b) => ctx.decodeAudioData(b))
+          .catch(() => null);
+      const play = (b: AudioBuffer | null, to: AudioNode, at = Math.random()) => {
+        if (!b) return null;
+        const src = ctx.createBufferSource();
+        src.buffer = b;
+        src.connect(to);
+        src.start(0, at * b.duration);
+        return src;
+      };
+      for (const id of ['sea', 'birds'] as const)
+        get(`temple-${id}`).then((b) => {
+          const src = play(b, t.inputs[id]);
+          if (src) src.loop = true;
+        });
+      // The choir sings its piece, then leaves the hall to the sea and the birds for a while.
+      get('temple-choir').then((b) => {
+        if (!b) return;
+        const sing = () => {
+          if (!this.audible('temple')) return void setTimeout(sing, 3000);
+          play(b, t.inputs.choir, 0)!.onended = () => setTimeout(sing, 22000 + Math.random() * 20000);
+        };
+        setTimeout(sing, 5000);
+      });
+    }
+    const now = ctx.currentTime;
+    t.sea.gain.setTargetAtTime(0.75 * sea, now, 0.4);
+    t.birds.gain.setTargetAtTime(0.6 * birds, now, 0.4);
+    t.choir.gain.setTargetAtTime(0.7 * choir, now, 0.6);
+    t.seaPan.pan.setTargetAtTime(0.75 * seaPan, now, 0.2);
+    t.birdsPan.pan.setTargetAtTime(-0.75 * seaPan, now, 0.2);
   }
 
   /**
