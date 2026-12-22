@@ -3,13 +3,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { loadGltf } from "../../../lib/loadGltf";
 import { useMuseum } from "../../../state/store";
-import { SEA, swellAt } from "./FarWorld";
+import { SEA } from "./FarWorld";
+import { swellAt } from "./swell";
 import { printMaterial } from "./printMaterial";
 
 /**
  * The floating world's sculpted things, modelled in Blender
- * (scripts/blender/ukiyo.py): the empty boats out on the swell and the
- * plum island. (The waves are the open sea's own rollers: FarWorld.tsx.) One glTF, one mesh per block colour;
+ * (scripts/blender/ukiyo.py): the empty boats out on the swell, the great
+ * bridge and the plum island. (The waves are the open sea's own rollers: FarWorld.tsx.) One glTF, one mesh per block colour;
  * each mesh's name says which block prints it.
  */
 
@@ -56,8 +57,21 @@ function flat(color: string): THREE.ShaderMaterial {
 }
 
 const BLOCKS: Record<string, () => THREE.Material> = {
-  "boat-a": () => BOAT(),
-  "boat-b": () => BOAT(),
+  "boat-hull": () =>
+    printMaterial({ color: "#d9bf8c", shade: "#a98f63", grain: 0.5, grainAxis: "z", grainScale: 9, side: THREE.DoubleSide }),
+  "boat-inside": () =>
+    printMaterial({ color: "#9a7c55", shade: "#7a6143", grain: 0.5, grainAxis: "z", grainScale: 9, side: THREE.DoubleSide }),
+  "boat-trim": () => printMaterial({ color: "#e6cf9f", shade: "#b39a6d" }),
+  // The great bridge: pale boards, rails of fresh-cut wood, grey timbers under them, as in the print.
+  "bridge-deck": () =>
+    printMaterial({ color: "#e3c488", shade: "#b5976a", grain: 0.08, planks: { axis: "x", width: 0.3, length: 3 } }),
+  "bridge-rail": () => printMaterial({ color: "#dba27c", shade: "#b87d5f" }),
+  "bridge-cap": () => printMaterial({ color: "#5a4a44", shade: "#463a38" }),
+  "bridge-timber": () =>
+    printMaterial({ color: "#8b8175", shade: "#655d58", grain: 0.7, grainAxis: "y", grainScale: 16 }),
+  "umbrella-paper": () => printMaterial({ color: "#3d4a55", shade: "#2c3640", side: THREE.DoubleSide }),
+  "umbrella-ribs": () => printMaterial({ color: "#1f2126", shade: "#17181c" }),
+  raft: () => printMaterial({ color: "#c08a5e", shade: "#8f6547" }),
   // The plum island at dusk.
   // Hiroshige's ground: a cool green, as in the print.
   "island-grass": () => printMaterial({ color: "#62a083", shade: "#4c8269" }),
@@ -92,45 +106,28 @@ const BLOCKS: Record<string, () => THREE.Material> = {
     printMaterial({ color: "#d3502f", shade: "#a33d25" }),
 };
 
-function BOAT() {
-  return printMaterial({
-    color: "#d9c595",
-    shade: "#9b8a69",
-    grain: 0.5,
-    grainAxis: "z",
-    grainScale: 6,
-  });
-}
-
 /**
  * The empty boats west of the wave pier (room-local plan, heading about +y, bow first), riding the
  * open sea's rollers: set on the water's height under them, bow and side tilted with its slope.
  */
-const BOATS: Record<string, { at: [number, number]; heading: number }> = {
-  "boat-a": { at: [-24.0, -31.0], heading: 1.4 },
-  "boat-b": { at: [-16.0, -33.6], heading: 1.2 },
-};
+const BOATS: readonly { at: [number, number]; heading: number }[] = [
+  { at: [-25.5, -27.0], heading: 1.15 },
+  { at: [-19.5, -34.5], heading: 0.75 },
+];
 
-function rideSwell(
-  o: THREE.Object3D,
-  b: { at: [number, number]; heading: number },
-) {
+function rideSwell(o: THREE.Object3D, b: { at: [number, number]; heading: number }) {
   const [x, z] = b.at;
   // Water under the bow and stern, port and starboard (bow at -z local, turned by heading about +y).
-  const fx = -Math.sin(b.heading),
-    fz = -Math.cos(b.heading);
-  const L = 3.2,
-    W = 0.8;
-  const h = swellAt(x, z);
-  const pitch = Math.atan2(
-    swellAt(x + fx * L, z + fz * L) - swellAt(x - fx * L, z - fz * L),
-    2 * L,
-  );
-  const roll = Math.atan2(
-    swellAt(x - fz * W, z + fx * W) - swellAt(x + fz * W, z - fx * W),
-    2 * W,
-  );
-  o.position.set(x, SEA + 0.15 + h, z);
+  const fx = -Math.sin(b.heading);
+  const fz = -Math.cos(b.heading);
+  const L = 3.2;
+  const W = 0.8;
+  const bow = swellAt(x + fx * L, z + fz * L);
+  const stern = swellAt(x - fx * L, z - fz * L);
+  // A boat this long rides over the steepness: it takes only part of the slope.
+  const pitch = Math.atan2(bow - stern, 2 * L) * 0.6;
+  const roll = Math.atan2(swellAt(x - fz * W, z + fx * W) - swellAt(x + fz * W, z - fx * W), 2 * W) * 0.5;
+  o.position.set(x, SEA - 0.05 + (bow + stern + swellAt(x, z)) / 3, z);
   o.rotation.set(pitch, b.heading, roll, "YXZ");
 }
 
@@ -169,18 +166,31 @@ export function UkiyoModels() {
       alive = false;
     };
   }, []);
-  const boats = useMemo(
-    () =>
-      scene
-        ? Object.entries(BOATS).flatMap(([name, b]) => {
-            const o = scene.getObjectByName(name);
-            return o ? [{ o, b }] : [];
-          })
-        : [],
-    [scene],
-  );
+  // The boat is modelled once, at the origin; each on the water is a copy of its three blocks.
+  const boats = useMemo(() => {
+    if (!scene) return [];
+    const parts = ["boat-hull", "boat-inside", "boat-trim"].flatMap((n) => scene.getObjectByName(n) ?? []);
+    return BOATS.map((b) => {
+      const o = new THREE.Group();
+      parts.forEach((p) => o.add(Object.assign(p.clone(), { visible: true })));
+      return { o, b };
+    });
+  }, [scene]);
+  useEffect(() => {
+    ["boat-hull", "boat-inside", "boat-trim"].forEach((n) => {
+      const o = scene?.getObjectByName(n);
+      if (o) o.visible = false;
+    });
+  }, [scene]);
   useFrame(() => boats.forEach(({ o, b }) => rideSwell(o, b)));
-  return scene ? <primitive object={scene} /> : null;
+  return scene ? (
+    <>
+      <primitive object={scene} />
+      {boats.map(({ o }, i) => (
+        <primitive key={i} object={o} />
+      ))}
+    </>
+  ) : null;
 }
 
 // ---------------------------------------------------------------------------

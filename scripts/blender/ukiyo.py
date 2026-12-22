@@ -9,7 +9,8 @@ print colour, named for the page to give each its block colour
 (src/scene/themes/ukiyo/models.tsx):
 
   (no Great Wave here: the open sea's rollers are the sea shader's, FarWorld.tsx)
-  boat            three empty oshiokuri boats in the trough
+  boat-*          an empty oshiokuri boat (the page sets out copies)
+  bridge-*        the great bridge, with raft and umbrella-*
   plum-*          the plum island (bark, white and red blossom, props)
   island-*        ground, path, stone edge
   fence, teahouse-*
@@ -222,52 +223,235 @@ def catmull(pts, per):
 # ---- oshiokuri boats --------------------------------------------------------------------------
 
 
-def boat(hull, men, heads, at, heading, pitch=0.0, roll=0.0, rowers=8):
-    """A long, low fast boat (oshiokuri-bune): bow up at -z (local), the crew crouched in two rows."""
-    L, W, H = 7.6, 1.15, 0.42
-    from mathutils import Matrix
+def strip(m, a, b, flip=False):
+    """Faces between two rows of equal length."""
+    for i in range(len(a) - 1):
+        if flip:
+            m.face(b[i], b[i + 1], a[i + 1], a[i])
+        else:
+            m.face(a[i], a[i + 1], b[i + 1], b[i])
 
-    M = Matrix.Translation(Vector(at)) @ Matrix.Rotation(heading, 4, "Y") @ Matrix.Rotation(pitch, 4, "X") @ Matrix.Rotation(roll, 4, "Z")
-    n = 16
-    rows = []
-    for i in range(n + 1):
-        t = i / n  # 0 stern .. 1 bow
-        zl = L / 2 - L * t
-        half = W / 2 * (1 - (max(0, t - 0.55) / 0.45) ** 1.6) * (1 - 0.3 * (1 - t) ** 6)
-        half = max(half, 0.02)
-        sheer = H + 0.55 * max(0, t - 0.7) ** 2 / 0.09 * 0.25
-        keel = -0.05 + 0.25 * max(0, t - 0.75) / 0.25
-        sec = [(-half, sheer), (-half * 0.92, keel + 0.12), (0, keel), (half * 0.92, keel + 0.12), (half, sheer)]
-        row = [hull.vert(M @ Vector((x, y, zl))) for x, y in sec]
-        rows.append(row)
-    hull.grid(rows)
-    # Gunwale planks and thwarts: a deck a little below the sheer, so the boat reads hollow.
-    deck = []
+
+def boat(hull, inside, trim):
+    """
+    A long, low fast boat (oshiokuri-bune), empty: bow to -z, its stem raked up to a point, the
+    gunwale sweeping up to it; planks inside, thwarts across, the oars shipped along the thwarts.
+    """
+    L, W = 8.6, 1.9
+    n = 28
+
+    def station(t):
+        """t 0 stern .. 1 stem: half-beam, gunwale height, keel height."""
+        half = W / 2 * (1 - max(0.0, (t - 0.45) / 0.55) ** 2.1) * (0.72 + 0.28 * smooth(0, 0.3, t))
+        sheer = 0.52 + 0.95 * max(0.0, (t - 0.45) / 0.55) ** 2.4 + 0.14 * (1 - t) ** 3
+        keel = -0.12 + 0.95 * max(0.0, (t - 0.62) / 0.38) ** 2.2
+        return max(half, 0.035), sheer, keel
+
+    out, inn, gun_o, gun_i = [], [], [], []
     for i in range(n + 1):
         t = i / n
-        zl = L / 2 - L * t
-        half = W / 2 * (1 - (max(0, t - 0.55) / 0.45) ** 1.6) * 0.9
-        deck.append([hull.vert(M @ Vector((x, H * 0.55, zl))) for x in (-max(half, 0.02), max(half, 0.02))])
-    hull.grid(deck)
-    # The crew: hunched backs in two rows, heads bowed toward the bow.
-    for c in range(rowers):
-        side = -1 if c % 2 == 0 else 1
-        zl = L / 2 - 1.3 - (c // 2) * 1.15
-        # Bent low over the oars: a long, low back, the head tucked forward.
-        p = M @ Vector((side * 0.22, H * 0.55 + 0.17, zl))
-        blob(men, p, 0.3, sx=0.62, sy=0.45, sz=1.05, rot=heading, detail=1)
-        h = M @ Vector((side * 0.22, H * 0.55 + 0.27, zl - 0.36))
-        blob(heads, h, 0.1, sy=0.9, rot=heading, detail=1)
+        # The stem rakes forward as it rises.
+        half, sheer, keel = station(t)
+        z = L / 2 - L * t
+        rake = 0.55 * smooth(0.6, 1.0, t)
+        sec = [(-half, sheer, -rake), (-half * 0.8, lerp(keel, sheer, 0.42), -rake * 0.4), (-half * 0.3, keel, 0), (half * 0.3, keel, 0), (half * 0.8, lerp(keel, sheer, 0.42), -rake * 0.4), (half, sheer, -rake)]
+        out.append([hull.vert((x, y, z + dz)) for x, y, dz in sec])
+        k = max(0.0, 1 - 0.06 / half)
+        floor = max(keel + 0.1, 0.02)
+        ins = [(-half * k, sheer - 0.02, -rake), (-half * 0.78 * k, lerp(floor, sheer, 0.4), -rake * 0.4), (-half * 0.3 * k, floor, 0), (half * 0.3 * k, floor, 0), (half * 0.78 * k, lerp(floor, sheer, 0.4), -rake * 0.4), (half * k, sheer - 0.02, -rake)]
+        inn.append([inside.vert((x, y, z + dz)) for x, y, dz in ins])
+        for side, rows in ((-1, gun_o), (1, gun_i)):
+            x0, x1 = side * (half + 0.035), side * max(half - 0.07, 0.0)
+            rows.append([trim.vert(p) for p in ((x0, sheer - 0.1, z - rake), (x0, sheer + 0.035, z - rake), (x1, sheer + 0.035, z - rake), (x1, sheer - 0.06, z - rake))])
+    for a_, b_ in zip(out, out[1:]):
+        strip(hull, a_, b_, flip=True)
+    for a_, b_ in zip(inn, inn[1:]):
+        strip(inside, a_, b_)
+    for rows in (gun_o, gun_i):
+        for a_, b_ in zip(rows, rows[1:]):
+            strip(trim, a_, b_)
+            strip(trim, a_, b_, flip=True)
+    hull.face(*out[0])
+    hull.face(*reversed(out[0]))
+    X, Z = V(1, 0, 0), V(0, 0, 1)
+    for t in (0.12, 0.3, 0.46, 0.62, 0.76):
+        half, sheer, _ = station(t)
+        box(trim, V(0, sheer - 0.14, L / 2 - L * t), X, Z, 2 * half - 0.1, 0.05, 0.24)
+    # Four oars shipped, blades aft.
+    for x, dz in ((-0.42, 0.0), (-0.3, 0.35), (0.3, 0.1), (0.42, -0.25)):
+        tube(trim, [V(x, 0.5, -1.9 + dz), V(x * 1.04, 0.53, 2.6 + dz)], [0.03, 0.03], sides=6, cap_start=True)
+        box(trim, V(x * 1.05, 0.54, 3.1 + dz), X, Z, 0.16, 0.03, 1.1)
 
 
 def boats():
-    # Empty: no figures anywhere in the floating world (Dean, 12/18). Each boat is built level at the
-    # origin, bow to -z; the page (themes/ukiyo/models.tsx, BOATS) sets it on the water west of the
-    # pier and lets it ride the open sea's rollers.
-    for name in ("boat-a", "boat-b"):
-        hull, men, heads = Mesh(), Mesh(), Mesh()
-        boat(hull, men, heads, (0.0, 0.0, 0.0), 0.0, rowers=0)
-        build(name, hull, smooth_shade=False)
+    # Empty: no figures anywhere in the floating world (Dean, 12/18). Built level at the origin, bow
+    # to -z; the page (themes/ukiyo/models.tsx, BOATS) sets copies on the water west of the pier and
+    # lets them ride the open sea's rollers.
+    hull, inside, trim = Mesh(), Mesh(), Mesh()
+    boat(hull, inside, trim)
+    build("boat-hull", hull)
+    build("boat-inside", inside)
+    build("boat-trim", trim, smooth_shade=False)
+
+
+# ---- the great bridge --------------------------------------------------------------------------
+#
+# Shin-Ohashi as Hiroshige draws it in the shower: a long arch of pale boards between low
+# railings the colour of fresh-cut wood, standing on tall grey trestles braced with crosses.
+# The arch's height is bridgeY() in src/content/rooms/ukiyo.ts; the walk follows it.
+
+BRIDGE = (2.5, -34.0, 5.5, -7.0)
+BAY = (5.5, -23.0, 7.5, -17.0)
+RISE = 1.7
+
+
+def bridge_y(z):
+    u = (2 * z - BRIDGE[1] - BRIDGE[3]) / (BRIDGE[3] - BRIDGE[1])
+    return 0.0 if abs(u) >= 1 else RISE * (1 + math.cos(math.pi * u)) / 2
+
+
+def bridge():
+    deck, rail, timber, cap = Mesh(), Mesh(), Mesh(), Mesh()
+    X, Z, UP = V(1, 0, 0), V(0, 0, 1), V(0, 1, 0)
+
+    def slab(m, x0, x1, z0, z1, top, thick, n):
+        rows = []
+        for i in range(n + 1):
+            z = lerp(z0, z1, i / n)
+            y = bridge_y(z) + top
+            rows.append([m.vert((x0, y - thick, z)), m.vert((x0, y, z)), m.vert((x1, y, z)), m.vert((x1, y - thick, z))])
+        for a_, b_ in zip(rows, rows[1:]):
+            for k in range(4):
+                k1 = (k + 1) % 4
+                m.face(a_[k], b_[k], b_[k1], a_[k1])
+        m.face(rows[0][0], rows[0][1], rows[0][2], rows[0][3])
+        m.face(rows[-1][3], rows[-1][2], rows[-1][1], rows[-1][0])
+
+    slab(deck, BRIDGE[0], BRIDGE[2], BRIDGE[1], BRIDGE[3], 0.0, 0.07, 54)
+    slab(deck, BAY[0] - 0.02, BAY[2], BAY[1], BAY[3], 0.0, 0.07, 14)
+    # The great beams under the boards, their ends standing out a little; a pale edge board over them.
+    for x in (BRIDGE[0] + 0.12, 4.0, BRIDGE[2] - 0.12):
+        slab(timber, x - 0.11, x + 0.11, BRIDGE[1] + 0.05, BRIDGE[3] - 0.05, -0.07, 0.3, 54)
+    slab(timber, BAY[2] - 0.32, BAY[2] - 0.1, BAY[1] + 0.05, BAY[3] - 0.05, -0.07, 0.3, 14)
+    for x in (BRIDGE[0], BRIDGE[2]):
+        slab(rail, x - 0.03, x + 0.03, BRIDGE[1], BRIDGE[3], 0.09, 0.2, 54)
+    slab(rail, BAY[2] - 0.03, BAY[2] + 0.03, BAY[1], BAY[3], 0.09, 0.2, 14)
+    # Railings: a post every 1.8 m, two rails and a broad hand rail; open where the bay joins.
+    runs = [
+        ((BRIDGE[0] + 0.08, BRIDGE[1]), (BRIDGE[0] + 0.08, BRIDGE[3])),
+        ((BRIDGE[2] - 0.08, BRIDGE[1]), (BRIDGE[2] - 0.08, BAY[1])),
+        ((BRIDGE[2] - 0.08, BAY[3]), (BRIDGE[2] - 0.08, BRIDGE[3])),
+        ((BAY[2] - 0.08, BAY[1]), (BAY[2] - 0.08, BAY[3])),
+        ((BRIDGE[2] - 0.08, BAY[1] + 0.08), (BAY[2] - 0.08, BAY[1] + 0.08)),
+        ((BRIDGE[2] - 0.08, BAY[3] - 0.08), (BAY[2] - 0.08, BAY[3] - 0.08)),
+    ]
+    for (ax, az), (bx, bz) in runs:
+        L = math.hypot(bx - ax, bz - az)
+        n = max(1, round(L / 1.8))
+        along_z = abs(bz - az) > abs(bx - ax)
+        for i in range(n + 1):
+            x, z = lerp(ax, bx, i / n), lerp(az, bz, i / n)
+            y = bridge_y(z)
+            box(rail, V(x, y + 0.48, z), X, Z, 0.11, 0.98, 0.11)
+            box(cap, V(x, y + 0.995, z), X, Z, 0.15, 0.06, 0.15)
+        for y0, hh, ww in ((0.3, 0.05, 0.05), (0.56, 0.05, 0.05), (0.86, 0.075, 0.1)):
+            if along_z:
+                slab(rail, ax - ww / 2, ax + ww / 2, az, bz, y0 + hh / 2, hh, max(1, round(L / 0.5)))
+            else:
+                box(rail, V((ax + bx) / 2, bridge_y(az) + y0, az), X, Z, L, hh, ww)
+    # Trestles: three legs under each cross-beam, two girts and a cross between them, the feet
+    # sleeved where they stand in the water; braces from bent to bent along the outside.
+    FOOT = SEA - 0.6
+    zs = [lerp(BRIDGE[1] + 1.5, BRIDGE[3] - 1.5, i / 7) for i in range(8)]
+
+    def stick(a, b, w, d=None):
+        """A squared timber from a to b."""
+        t = (b - a).normalized()
+        o = V(0, 0, 1) if abs(t.z) < 0.7 else V(1, 0, 0)
+        o = (o - t * o.dot(t)).normalized()
+        u = o.cross(t).normalized()
+        d = d or w
+        vs = [timber.vert(p + u * (sx * w / 2) + o * (sz * d / 2)) for p in (a, b) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        for k in range(4):
+            timber.face(vs[k], vs[(k + 1) % 4], vs[4 + (k + 1) % 4], vs[4 + k])
+        timber.face(vs[3], vs[2], vs[1], vs[0])
+        timber.face(vs[4], vs[5], vs[6], vs[7])
+
+    for i, z in enumerate(zs):
+        x0, x1 = BRIDGE[0] + 0.12, BRIDGE[2] - 0.12
+        if BAY[1] - 0.2 < z < BAY[3] + 0.2:
+            x1 = BAY[2] - 0.21
+        top = bridge_y(z) - 0.37
+        box(timber, V((x0 + x1) / 2, top - 0.11, z), X, Z, x1 - x0 + 0.7, 0.22, 0.26)
+        legs = [x0, (x0 + x1) / 2, x1]
+        for x in legs:
+            lean = 0.16 * (x - (x0 + x1) / 2) / ((x1 - x0) / 2)
+            tube(timber, [V(x + lean, FOOT, z), V(x, top - 0.2, z)], [0.15, 0.13], sides=8)
+            tube(timber, [V(x + lean, FOOT, z), V(x + lean * 0.9, SEA + 0.28, z)], [0.19, 0.19], sides=8)
+        h = top - 0.22 - (SEA + 0.25)
+        if h > 0.75:
+            stick(V(x0 - 0.05, SEA + 0.42, z + 0.17), V(x1 + 0.05, SEA + 0.42, z + 0.17), 0.13, 0.08)
+            stick(V(x0, SEA + 0.5, z - 0.17), V(x1, top - 0.3, z - 0.17), 0.13, 0.07)
+            stick(V(x1, SEA + 0.5, z + 0.24), V(x0, top - 0.3, z + 0.24), 0.13, 0.07)
+        if i + 1 < len(zs):
+            z2 = zs[i + 1]
+            t2 = bridge_y(z2) - 0.37
+            for x in (x0 - 0.12, (BRIDGE[2] - 0.12) + 0.12):
+                stick(V(x, SEA + 0.45, z), V(x, SEA + 0.45, z2), 0.08, 0.13)
+                if min(top, t2) - SEA > 0.8:
+                    stick(V(x, SEA + 0.5, z), V(x, t2 - 0.3, z2), 0.07, 0.13)
+                    stick(V(x, SEA + 0.5, z2), V(x, top - 0.3, z), 0.07, 0.13)
+    build("bridge-deck", deck, smooth_shade=False)
+    build("bridge-rail", rail, smooth_shade=False)
+    build("bridge-cap", cap, smooth_shade=False)
+    build("bridge-timber", timber, smooth_shade=False)
+
+
+def umbrella(at, turn):
+    """An oiled-paper umbrella (bangasa) set down open on the bay, its handle toward the rail:
+    someone was here a moment ago."""
+    paper, ribs = Mesh(), Mesh()
+    R, H, n = 0.62, 0.3, 24
+    base = bridge_y(at[1])
+    # Its axis lies low, the rim resting on the boards.
+    tilt = math.radians(62)
+    axis = V(math.sin(turn) * math.sin(tilt), math.cos(tilt), math.cos(turn) * math.sin(tilt))
+    u = axis.cross(V(0, 1, 0)).normalized()
+    v = u.cross(axis).normalized()
+    c = V(at[0], base + R * math.sin(tilt) + 0.01, at[1])
+    apex = c + axis * H
+    tip = paper.vert(apex)
+    ring = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        rr = R * (0.965 if i % 2 else 1.0)
+        ring.append(paper.vert(c + (u * math.cos(a) + v * math.sin(a)) * rr))
+    for i in range(n):
+        paper.face(tip, ring[i], ring[(i + 1) % n])
+        paper.face(tip, ring[(i + 1) % n], ring[i])
+    for i in range(0, n, 2):
+        a = 2 * math.pi * i / n
+        p = c + (u * math.cos(a) + v * math.sin(a)) * R
+        tube(ribs, [apex + axis * 0.008, p + axis * 0.008], [0.007, 0.007], sides=4)
+    tube(ribs, [apex + axis * 0.07, c - axis * 0.62], [0.016, 0.016], sides=6, cap_start=True)
+    build("umbrella-paper", paper, smooth_shade=False)
+    build("umbrella-ribs", ribs)
+
+
+def raft():
+    """The raft of logs in midstream, drifting with no one on it."""
+    logs = Mesh()
+    r = random.Random(12)
+    c = V(19.0, SEA + 0.05, -29.0)
+    t = V(0.35, 0, 1).normalized()
+    o = V(t.z, 0, -t.x)
+    for k in range(7):
+        a = c + o * ((k - 3) * 0.3) + t * r.uniform(-1.2, 0.6)
+        L = r.uniform(5.5, 8.0)
+        tube(logs, [a - t * L / 2, a + V(0, 0.03, 0), a + t * L / 2], [0.15, 0.14, 0.1], sides=7, cap_start=True)
+    for d in (-2.0, 1.6):
+        tube(logs, [c + t * d - o * 1.15 + V(0, 0.17, 0), c + t * d + o * 1.15 + V(0, 0.17, 0)], [0.05, 0.05], sides=5, cap_start=True)
+    build("raft", logs)
 
 
 # ---- the plum island --------------------------------------------------------------------------
@@ -627,6 +811,10 @@ def plum_island():
 
 print("ukiyo: boats")
 boats()
+print("ukiyo: the great bridge")
+bridge()
+umbrella((6.95, -17.75), math.radians(-125))
+raft()
 print("ukiyo: the plum island")
 plum_island()
 

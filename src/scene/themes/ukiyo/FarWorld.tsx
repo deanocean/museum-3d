@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { Vec2 } from "../../../content/types";
 import { LOOK } from "./look";
+import { SEA_CLOCK, swellGlsl } from "./swell";
 
 /**
  * The far world: sky, open sea and Mount Fuji travel with the visitor (all
@@ -39,6 +40,7 @@ const skyFragment = /* glsl */ `
   uniform vec3 uHorizon;
   uniform float uClouds;
   uniform vec3 uCloud;
+  uniform float uStorm;
   uniform vec2 uDrift;
   varying vec3 vDir;
   ${noise}
@@ -95,6 +97,18 @@ const skyFragment = /* glsl */ `
     // Overhead the block is dark and flat; it lightens into the middle band, and is wiped pale just above the horizon.
     vec3 col = mix(uMid, uTop, smoothstep(0.16, 0.62, y));
     col = mix(uHorizon, col, smoothstep(0.0, 0.2, y));
+    // The shower's cloud: the black block across the top of the sheet, wiped down in soft uneven tongues.
+    if (uStorm > 0.001) {
+      float azs = atan(d.z, d.x);
+      vec2 ringS = vec2(cos(azs), sin(azs));
+      float lobes = vnoise(ringS * 2.6 + 3.0) * 0.6 + vnoise(ringS * 6.5 + 11.0) * 0.3 + vnoise(ringS * 15.0) * 0.1;
+      float low = mix(0.5, 0.24, smoothstep(0.25, 0.75, lobes));
+      float black = smoothstep(low - 0.05, low + 0.16, y);
+      col = mix(col, vec3(0.012, 0.012, 0.017), black * uStorm * 0.96);
+      // The block's grain, level streaks in the wiped grey.
+      float g = vnoise(vec2(azs * 9.0, y * 160.0));
+      col *= 1.0 - uStorm * 0.1 * smoothstep(0.55, 0.8, g);
+    }
     // Flakes laid on the dome: always level on screen, whichever way one looks; rows close up toward the
     // horizon. The seam of the azimuth lies due south, behind the gatehouse.
     if (uClouds > 0.001 && y > 0.01) {
@@ -116,103 +130,25 @@ const skyFragment = /* glsl */ `
 // ---------------------------------------------------------------------------
 // Sea: Prussian blue, darkest at the horizon, drawn with rows of small scalloped wave lines.
 
-/**
- * Swells (the open sea only, uSwell = 1): long rollers coming in from the west-north-west, beyond
- * the wave pier, big out on the open water and dying down as they near the boardwalk, so
- * the sea round the walk stays as still as a print and the far sea heaves. Room-local metres:
- * uToLocal takes world xz into the room's plan; the rollers' size is set by the distance from the
- * loop's middle.
- */
-/** The sea's clock (seconds), shared by the rollers and the boats riding them. */
-export const SEA_CLOCK = { t: 0 };
-
-const fr = (x: number) => x - Math.floor(x);
-function hash12(x: number, y: number): number {
-  let a = fr(x * 0.1031),
-    b = fr(y * 0.1031),
-    c = fr(x * 0.1031);
-  const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33);
-  a += d;
-  b += d;
-  c += d;
-  return fr((a + b) * c);
-}
-function vnoise(x: number, y: number): number {
-  const ix = Math.floor(x),
-    iy = Math.floor(y);
-  const fx = x - ix,
-    fy = y - iy;
-  const ux = fx * fx * (3 - 2 * fx),
-    uy = fy * fy * (3 - 2 * fy);
-  const l = (a: number, b: number, t: number) => a + (b - a) * t;
-  return l(
-    l(hash12(ix, iy), hash12(ix + 1, iy), ux),
-    l(hash12(ix, iy + 1), hash12(ix + 1, iy + 1), ux),
-    uy,
-  );
-}
-const smooth = (e0: number, e1: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
-  return t * t * (3 - 2 * t);
-};
-const DIR = (() => {
-  const l = Math.hypot(0.93, 0.36);
-  return [0.93 / l, 0.36 / l];
-})();
-const DIR2 = [Math.SQRT1_2, -Math.SQRT1_2];
-
-/** The rollers' height (metres above the still sea) at room-local (x, z): seaVertex's swell(), in JS. */
-export function swellAt(x: number, z: number, t = SEA_CLOCK.t): number {
-  const d = Math.hypot(x + 3, (z + 23) * 0.8);
-  let a = Math.pow(smooth(12, 45, d), 1.2) * 7;
-  const along = x * -DIR[1] + z * DIR[0];
-  const ax = x * DIR[0] + z * DIR[1];
-  const ph = (ax / 26) * 6.2832 - t * 0.95 + 0.8 * vnoise(along * 0.04, 0);
-  a *= 0.45 + 0.55 * vnoise(along * 0.06 + t * 0.05, ax * 0.02);
-  const c = Math.pow(0.5 + 0.5 * Math.cos(ph), 2.2);
-  const ph2 = ((x * DIR2[0] + z * DIR2[1]) / 9) * 6.2832 - t * 1.5;
-  return a * (c + 0.12 * Math.sin(ph2));
-}
-
 export const seaVertex = /* glsl */ `
   uniform float uTime;
   uniform float uSwell;
   uniform mat4 uToLocal;
+  uniform mat4 uFromLocal;
   uniform vec3 uEye;
   varying vec3 vW;
-  varying float vCrest;
-  ${noise}
-
-  // Height (metres) of the rollers at room-local p, and how near a crest (0 trough .. 1 crest).
-  float swell(vec2 p, out float crest) {
-    // Out from the loop's middle: still within ~12 m, rising to full size (7 m) 45 m out.
-    float d = length((p - vec2(-3.0, -23.0)) * vec2(1.0, 0.8));
-    float a = pow(smoothstep(12.0, 45.0, d), 1.2) * 7.0;
-    vec2 dir = normalize(vec2(0.93, 0.36));      // travelling east-south-east, toward the walk
-    float along = dot(p, vec2(-dir.y, dir.x));
-    float ph = dot(p, dir) / 26.0 * 6.2832 - uTime * 0.95 + 0.8 * vnoise(vec2(along * 0.04, 0.0));
-    // Crests break up along their length: a roller rises and falls as it runs.
-    a *= 0.45 + 0.55 * vnoise(vec2(along * 0.06 + uTime * 0.05, dot(p, dir) * 0.02));
-    // A steep front and a long back, as rollers have before they break.
-    float c = 0.5 + 0.5 * cos(ph);
-    c = pow(c, 2.2);
-    float ph2 = dot(p, normalize(vec2(0.7, -0.7))) / 9.0 * 6.2832 - uTime * 1.5;
-    float h = a * (c + 0.12 * sin(ph2));
-    crest = c * smoothstep(0.3, 1.2, a);
-    return h;
-  }
+  varying vec2 vP;      // room-local plan of the still sea under this point
+  varying float vRim;
+  ${swellGlsl}
 
   void main() {
     vec4 w = modelMatrix * vec4(position, 1.0);
-    vCrest = 0.0;
+    vP = (uToLocal * vec4(w.x, 0.0, w.z, 1.0)).xz;
+    vRim = 0.0;
     if (uSwell > 0.5) {
-      vec2 p = (uToLocal * vec4(w.x, 0.0, w.z, 1.0)).xz;
-      float crest;
-      float h = swell(p, crest);
       // Flat again at the rim, so the horizon line stays clean.
-      float rim = 1.0 - smoothstep(58.0, 72.0, length(w.xz - uEye.xz));
-      w.y += h * rim;
-      vCrest = crest * rim;
+      vRim = 1.0 - smoothstep(60.0, 73.0, length(w.xz - uEye.xz));
+      w.xyz += mat3(uFromLocal) * swell(vP, uTime) * vRim;
     }
     vW = w.xyz;
     gl_Position = projectionMatrix * viewMatrix * w;
@@ -221,16 +157,19 @@ export const seaVertex = /* glsl */ `
 export const seaFragment = /* glsl */ `
   uniform vec3 uNear;
   uniform vec3 uFar;
-  uniform vec3 uLine;
   uniform vec3 uFoam;
   uniform vec3 uInk;
   uniform vec3 uEye;
   uniform float uTime;
+  uniform float uSwell;
+  uniform float uStorm;
   uniform float uRow;      // metres between rows of waves
   uniform float uFarDist;  // where the blue is deepest
   varying vec3 vW;
-  varying float vCrest;
+  varying vec2 vP;
+  varying float vRim;
   ${noise}
+  ${swellGlsl}
 
   // Distance (in rows) to the nearest scalloped line: rows along x, each a chain of shallow arcs.
   float waves(vec2 p, float t, out float crest, out float side) {
@@ -257,14 +196,43 @@ export const seaFragment = /* glsl */ `
     return best;
   }
 
+  // Claws of foam along a crest: how far (metres) the white reaches at a (metres along the crest).
+  // Each claw hooks to one side and comes to a point; small ones grow between the big.
+  float claws(float a, float size, float seed) {
+    float x = a / size + 0.35 * vnoise(vec2(a * 0.6 / size, seed));
+    float i = floor(x), f = fract(x);
+    float L = 0.45 + 0.55 * hash12(vec2(i, seed));
+    float tip = 0.3 + 0.4 * hash12(vec2(i + 0.5, seed));
+    float s = f < tip ? f / tip : (1.0 - f) / (1.0 - tip);
+    return L * s * s;
+  }
+
+  // Raindrops on the water: a small ring in each cell, opening and gone.
+  float rainRings(vec2 q, float t) {
+    float k = 0.0;
+    for (int o = 0; o < 2; o++) {
+      vec2 c = q / 0.62 + float(o) * vec2(3.7, 8.1);
+      vec2 i = floor(c), f = fract(c) - 0.5;
+      float r1 = hash12(i + float(o) * 11.0);
+      float life = fract(t * 1.3 + r1 * 7.0);
+      float seed = hash12(i + floor(t * 1.3 + r1 * 7.0) * 1.7);
+      vec2 at = (vec2(seed, fract(seed * 7.3)) - 0.5) * 0.4;
+      float R = 0.03 + 0.26 * life;
+      float d = abs(length(f - at) - R);
+      float w = fwidth(c.y) + 0.012;
+      k = max(k, (1.0 - smoothstep(w * 0.6, w * 1.4, d)) * (1.0 - life) * step(0.35, seed) * (1.0 - smoothstep(0.1, 0.3, w)));
+    }
+    return k;
+  }
+
   void main() {
-    vec2 q = vW.xz;
-    float dist = length(q - uEye.xz);
+    vec2 q = vP;
+    float dist = length(vW.xz - uEye.xz);
     // Two blocks of blue, wiped deeper toward the horizon: the darker for the troughs, the lighter for each wave's face.
     float far = smoothstep(4.0, uFarDist, dist);
     vec3 deep = mix(uNear * 0.78, uFar, far);
     vec3 face = mix(uNear * 1.1, mix(uFar, uNear, 0.35), far);
-    vec2 p = vec2(q.x, q.y / uRow);
+    vec2 p = vec2(vW.x, vW.z / uRow);
     // Waves turn the same way everywhere: rows run east-west.
     float crest, side;
     float dRow = waves(vec2(p.x, p.y), uTime, crest, side);
@@ -273,20 +241,72 @@ export const seaFragment = /* glsl */ `
     // The face: a band on the near side of each cut line (toward the viewer's south), its far edge hard.
     float band = (1.0 - smoothstep(0.3 - w, 0.3 + w, side)) * step(0.0, side) * fade;
     vec3 col = mix(deep, face, band);
-    // The rollers: their backs in the deep blue, their upper faces the lighter, their crests capped
-    // white with a ragged lower edge and an ink line under it.
-    float rise = smoothstep(0.3, 0.7, vCrest);
-    col = mix(col, mix(face, uNear * 1.35, 0.5), rise * 0.85);
-    float capEdge = 0.74 + 0.08 * vnoise(q * 0.9);
-    float cap = smoothstep(capEdge, capEdge + 0.02, vCrest);
-    float capLine = smoothstep(capEdge - 0.035, capEdge - 0.01, vCrest) * (1.0 - cap);
-    col = mix(col, uInk, capLine * 0.8);
-    col = mix(col, uFoam, cap);
-    // The key block: an ink line along each wave.
     float ink = (1.0 - smoothstep(w * 0.7, w * 1.7 + 0.015, dRow)) * fade;
     col = mix(col, uInk, ink * mix(0.9, 0.5, far));
     // Only now and then a crest is cut white.
     col = mix(col, uFoam, crest * ink);
+
+    if (uSwell > 0.5) {
+      vec4 sw = swWave(q, uTime);
+      float a = sw.z * vRim;
+      float big = smoothstep(0.7, 2.0, a);
+      if (big > 0.0) {
+        float u = sw.y;
+        float h = swProfile(u);
+        bool front = u > 0.6;
+        float along = sw.w;
+        float seed = sw.x * 3.7;
+        // Metres down the slope from the crest.
+        float down = front ? (u - 0.6) * 27.0 : (0.6 - u) * 27.0;
+        float aw = fwidth(along);
+
+        // The body: deep blue, ribbed with paler stripes that sweep up the hollow and bend over with the crest.
+        vec3 body = mix(uNear * 0.62, uNear * 0.9, smoothstep(0.0, 0.8, h));
+        float bend = along + (front ? 1.0 : 0.6) * 2.6 * h * h + 0.6 * vnoise(vec2(along * 0.25, seed));
+        float per = 1.5;
+        float sx = bend / per + 0.25 * sin(bend * 0.7 + seed);
+        float sf = fract(sx);
+        float swd = fwidth(sx);
+        float si = floor(sx);
+        // Each stripe swells in the hollow and is wiped out at its ends.
+        float wide = (0.16 + 0.26 * hash12(vec2(si, seed))) * smoothstep(0.02, 0.3, h) * (1.0 - 0.45 * smoothstep(0.55, 1.0, h)) * smoothstep(1.0, 2.6, a);
+        float stripe = 1.0 - smoothstep(wide - swd, wide + swd, abs(sf - 0.5) * 1.0);
+        float sLine = 1.0 - smoothstep(swd * 0.8, swd * 1.8, abs(abs(sf - 0.5) - wide));
+        float sFade = 1.0 - smoothstep(0.25, 0.6, swd);
+        vec3 pale = mix(uNear * 1.55, vec3(0.62, 0.74, 0.8), 0.45);
+        body = mix(body, pale, stripe * sFade * (front ? 0.95 : 0.55));
+        body = mix(body, uInk, sLine * sFade * smoothstep(0.02, 0.06, wide) * 0.55);
+        body = mix(body, mix(uNear * 0.62, pale, 0.4), (1.0 - sFade) * 0.6);
+        col = mix(col, body, big * smoothstep(0.03, 0.12, h));
+
+        // Foam: the lip's white, clawed down the front, only a narrow scalloped edge behind.
+        float grow = smoothstep(1.2, 4.5, a);
+        float reach = front
+          ? grow * (0.35 + 2.6 * claws(along, 1.9, seed) + 1.0 * claws(along + 5.0, 0.62, seed + 3.0))
+          : grow * (0.25 + 0.55 * claws(along, 1.1, seed + 9.0));
+        float dw = max(fwidth(down), 0.015);
+        float edge = down - reach;
+        float foam = (1.0 - smoothstep(-dw, dw, edge)) * step(0.02, reach);
+        // A pale-blue shadow line inside the white, following its claws; ink round the whole.
+        float inner = (1.0 - smoothstep(dw * 0.7, dw * 1.6, abs(edge + 0.16 + 0.22 * reach))) * step(0.5, reach) * (1.0 - smoothstep(0.05, 0.14, dw));
+        float line = (1.0 - smoothstep(dw * 0.8, dw * 1.8, abs(edge))) * step(0.05, reach) * (1.0 - smoothstep(0.1, 0.4, dw));
+        // Flecks torn off the claws, printed on the hollow below them.
+        vec2 fc = vec2(along, down) / 0.42;
+        vec2 fi = floor(fc), ff = fract(fc) - 0.5;
+        float fr = hash12(fi + seed);
+        vec2 fo = (vec2(hash12(fi + 2.1), hash12(fi + 5.3)) - 0.5) * 0.5;
+        float fleckOn = step(0.62, fr) * step(0.0, edge) * (1.0 - smoothstep(0.2, 1.7 * grow + 0.2, edge)) * (front ? 1.0 : 0.0);
+        float fw = max(length(vec2(aw, dw)) / 0.42, 0.02);
+        float fleck = (1.0 - smoothstep(0.1 + 0.14 * fr - fw, 0.1 + 0.14 * fr + fw, length(ff - fo))) * fleckOn * (1.0 - smoothstep(0.35, 0.9, fw));
+        col = mix(col, uInk, line * big);
+        col = mix(col, uFoam, max(foam, fleck) * big);
+        col = mix(col, vec3(0.52, 0.66, 0.76), inner * foam * big * 0.8);
+      }
+    }
+
+    if (uStorm > 0.01) {
+      col = mix(col, mix(uFoam, uFar, 0.35), rainRings(vP, uTime) * uStorm * 0.75);
+    }
     gl_FragColor = vec4(col, 1.0);
   }
 `;
@@ -294,7 +314,6 @@ export const seaFragment = /* glsl */ `
 export function seaMaterial(opts: {
   near: string;
   far: string;
-  line: string;
   row: number;
   farDist: number;
   swell?: boolean;
@@ -305,7 +324,6 @@ export function seaMaterial(opts: {
     uniforms: {
       uNear: { value: new THREE.Color(opts.near) },
       uFar: { value: new THREE.Color(opts.far) },
-      uLine: { value: new THREE.Color(opts.line) },
       uFoam: { value: new THREE.Color("#f1ecdf") },
       uInk: { value: new THREE.Color("#12254a") },
       uEye: { value: new THREE.Vector3() },
@@ -313,7 +331,9 @@ export function seaMaterial(opts: {
       uRow: { value: opts.row },
       uFarDist: { value: opts.farDist },
       uSwell: { value: opts.swell ? 1 : 0 },
+      uStorm: LOOK.storm,
       uToLocal: { value: new THREE.Matrix4() },
+      uFromLocal: { value: new THREE.Matrix4() },
     },
   });
 }
@@ -330,6 +350,7 @@ const fujiVertex = /* glsl */ `
 `;
 const fujiFragment = /* glsl */ `
   uniform float uRed;
+  uniform float uStorm;
   uniform vec2 uSize; // radius, height in metres
   uniform vec3 uMist;
   varying vec3 vO;
@@ -381,6 +402,9 @@ const fujiFragment = /* glsl */ `
     float snow = max(max(streak, fork), cap);
     col = mix(col, mix(vec3(0.92, 0.9, 0.84), vec3(0.95, 0.95, 0.96), 1.0 - uRed), snow);
 
+    // In the shower only its shadow is left, one flat ink-blue.
+    col = mix(col, mix(uMist, vec3(0.045, 0.085, 0.14), 0.72 + 0.1 * snow * -1.0), uStorm);
+
     // Its foot dissolves into the horizon's haze (the pale bokashi along the print's lower edge).
     col = mix(uMist, col, smoothstep(0.0, 0.09, h + 0.03 * ns));
 
@@ -430,6 +454,7 @@ export function FarWorld({ eye }: { eye: React.RefObject<Vec2> }) {
           uHorizon: { value: LOOK.horizon },
           uClouds: LOOK.clouds,
           uCloud: { value: new THREE.Color("#f2ecd8") },
+          uStorm: LOOK.storm,
           uDrift: { value: new THREE.Vector2() },
         },
         side: THREE.BackSide,
@@ -443,7 +468,6 @@ export function FarWorld({ eye }: { eye: React.RefObject<Vec2> }) {
       seaMaterial({
         near: "#2c62a0",
         far: "#0f2f63",
-        line: "#6b9cc9",
         row: 1.05,
         farDist: 60,
         swell: true,
@@ -457,6 +481,7 @@ export function FarWorld({ eye }: { eye: React.RefObject<Vec2> }) {
         fragmentShader: fujiFragment,
         uniforms: {
           uRed: LOOK.fujiRed,
+          uStorm: LOOK.storm,
           uSize: { value: new THREE.Vector2(FUJI.radius, FUJI.height) },
           uMist: { value: LOOK.horizon },
         },
@@ -474,10 +499,15 @@ export function FarWorld({ eye }: { eye: React.RefObject<Vec2> }) {
     const g = dome.current;
     if (g) g.position.set(eye.current[0], 0, eye.current[1]);
     // World to the room's plan, for the rollers (the room group is the dome's parent).
-    if (g?.parent)
+    if (g?.parent) {
+      (sea.uniforms.uFromLocal.value as THREE.Matrix4).copy(g.parent.matrixWorld);
       (sea.uniforms.uToLocal.value as THREE.Matrix4)
         .copy(g.parent.matrixWorld)
         .invert();
+    }
+    // Each station's own water: Prussian blue, the river's green in the shower.
+    sea.uniforms.uNear.value.copy(LOOK.seaNear);
+    sea.uniforms.uFar.value.copy(LOOK.seaFar);
     sea.uniforms.uEye.value.copy(camera.position);
     SEA_CLOCK.t += dt;
     sea.uniforms.uTime.value = SEA_CLOCK.t;
@@ -506,7 +536,7 @@ export function FarWorld({ eye }: { eye: React.RefObject<Vec2> }) {
         position-y={SEA}
         frustumCulled={false}
       >
-        <ringGeometry args={[0.01, 76, 192, 72]} />
+        <ringGeometry args={[0.01, 76, 320, 150]} />
       </mesh>
       {/* Mount Fuji: north, a little east, always on the horizon. */}
       <mesh
