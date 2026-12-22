@@ -47,6 +47,8 @@ export interface PlacedPainting {
   heightM: number;
   /** Set for a canvas on an easel: how far its top leans back (radians). */
   easelTilt?: number;
+  /** Set for a fresco: the picture's outline, metres from its centre (see PaintingPlacement.fresco). */
+  fresco?: readonly Vec2[];
 }
 
 export interface Passage {
@@ -183,7 +185,8 @@ function placePaintings(room: PlacedRoom): PlacedPainting[] {
         easelTilt: tilt,
       };
     }
-    checkFits(
+    // (A fresco is built into its wall: the room's plan already made room for it.)
+    if (!spot.fresco) checkFits(
       room,
       spot.paintingId,
       wall,
@@ -208,6 +211,7 @@ function placePaintings(room: PlacedRoom): PlacedPainting[] {
       normal: [normalEnd[0] - x, normalEnd[1] - z],
       widthM,
       heightM,
+      fresco: spot.fresco,
     };
   });
 }
@@ -233,11 +237,12 @@ function roomColliders(room: PlacedRoom): Segment[] {
       });
     }
   }
-  for (const { outline } of room.def.blocked ?? []) {
+  for (const { outline, low } of room.def.blocked ?? []) {
     outline.forEach((p, i) => {
       segments.push({
         a: toWorld(p, room.placement),
         b: toWorld(outline[(i + 1) % outline.length], room.placement),
+        low,
       });
     });
   }

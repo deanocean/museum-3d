@@ -33,7 +33,7 @@ const sharp = (await import('sharp')).default;
 /** The painting list, imported straight from TypeScript (Node 22 strips the types). */
 async function readPaintingSources() {
   const { PAINTINGS } = await import(path.join(ROOT, 'src', 'content', 'paintings.ts'));
-  return PAINTINGS.map((p) => ({ id: p.id, source: p.source, trim: Boolean(p.source.trimBorder) }));
+  return PAINTINGS.map((p) => ({ id: p.id, source: p.source, trim: Boolean(p.source.trimBorder), crop: p.source.crop }));
 }
 
 /** fetch with retries: Wikimedia answers 429 when downloads come too fast. */
@@ -114,11 +114,11 @@ async function main() {
   // Forget paintings that were removed from the list.
   for (const id of Object.keys(manifest)) if (!sources.some((s) => s.id === id)) delete manifest[id];
 
-  for (const { id, source, trim } of sources) {
+  for (const { id, source, trim, crop } of sources) {
     const outFile = path.join(OUT_DIR, `${id}.jpg`);
     const fullFile = path.join(OUT_DIR, `${id}@full.jpg`);
     const current = manifest[id];
-    const upToDate = current && Boolean(current.trimmed) === trim && current.fullFile && (await exists(outFile)) && (await exists(fullFile));
+    const upToDate = current && Boolean(current.trimmed) === trim && String(current.crop ?? '') === String(crop ?? '') && current.fullFile && (await exists(outFile)) && (await exists(fullFile));
     if (!force && upToDate) {
       console.log(`skip  ${id} (already downloaded)`);
       continue;
@@ -130,9 +130,15 @@ async function main() {
       const original = Buffer.from(await res.arrayBuffer());
       const meta = await sharp(original, { limitInputPixels: false }).metadata();
       // Some museum photos include a dark margin around the canvas; trim it when asked.
-      const base = trim
+      let base = trim
         ? await sharp(original, { limitInputPixels: false }).rotate().trim({ threshold: 40 }).toBuffer()
         : original;
+      if (crop) {
+        const [l, t, w, h] = crop;
+        base = await sharp(base, { limitInputPixels: false })
+          .extract({ left: Math.round(l * meta.width), top: Math.round(t * meta.height), width: Math.round(w * meta.width), height: Math.round(h * meta.height) })
+          .toBuffer();
+      }
       const image = sharp(base, { limitInputPixels: false }).rotate();
       const encode = (edge) =>
         image
@@ -152,6 +158,7 @@ async function main() {
         originalWidth: meta.width,
         originalHeight: meta.height,
         trimmed: trim,
+        ...(crop ? { crop } : {}),
         sha256: createHash('sha256').update(out.data).digest('hex'),
         sourceUrl: resolved.pageUrl,
         licence: resolved.licence,

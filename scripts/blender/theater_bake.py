@@ -14,6 +14,10 @@ import bpy
 import numpy as np
 
 LAYERS = ("house", "stage", "fill")
+# Set by other rooms built on this module (temple.py): the glTF's name, and vertex-lit materials that keep their UVs.
+GLTF_NAME = "theater.gltf.json"
+GENERATOR = "scripts/blender/theater.py"
+VC_UV = ()
 
 # Albedo for the bounce (sRGB, as picked by eye); the page draws its own materials.
 ALBEDO = {
@@ -317,7 +321,7 @@ def write_gltf(objs, vc, ranges, out_dir):
         # One vertex per distinct (position, normal, uv0, uv1) corner.
         nq = np.round(np.clip(cn, -1, 1) * 127).astype(np.int8)
         keycols = [lv[:, None].astype(np.float64), nq.astype(np.float64)]
-        if mode == "lm":
+        if mode == "lm" or mat in VC_UV:
             keycols.append(np.round(uv0 * 2048))
         if mode == "lm":
             keycols.append(np.round(uv1 * 65535))
@@ -341,7 +345,7 @@ def write_gltf(objs, vc, ranges, out_dir):
         n4 = np.zeros((len(P), 4), np.int8)
         n4[:, :3] = N
         attrs["NORMAL"] = add_acc(add_view(n4, 34962, 4), 5120, len(P), "VEC3", True)
-        if mode == "lm" and mat not in ("velvet",):
+        if (mode == "lm" and mat not in ("velvet",)) or mat in VC_UV:
             t0 = uv0[loops].copy()
             t0[:, 1] = -t0[:, 1] if mat != "scenery" else 1 - t0[:, 1]
             attrs["TEXCOORD_0"] = add_acc(add_view(t0.astype(np.float32), 34962, 8), 5126, len(P), "VEC2")
@@ -367,7 +371,7 @@ def write_gltf(objs, vc, ranges, out_dir):
         print(f"  {key}: {len(P)} verts, {len(idx) // 3} tris")
     binc = b"".join(bin_parts)
     doc = {
-        "asset": {"version": "2.0", "generator": "scripts/blender/theater.py"},
+        "asset": {"version": "2.0", "generator": GENERATOR},
         "extensionsUsed": ["KHR_mesh_quantization"],
         "extensionsRequired": ["KHR_mesh_quantization"],
         "scene": 0,
@@ -379,6 +383,6 @@ def write_gltf(objs, vc, ranges, out_dir):
         "bufferViews": views,
         "buffers": [{"byteLength": len(binc), "uri": "data:application/octet-stream;base64," + base64.b64encode(binc).decode()}],
     }
-    path = os.path.join(out_dir, "theater.gltf.json")
+    path = os.path.join(out_dir, GLTF_NAME)
     json.dump(doc, open(path, "w"), separators=(",", ":"))
     print(f"wrote {path}: {total} verts, {os.path.getsize(path) / 1e6:.1f} MB", flush=True)

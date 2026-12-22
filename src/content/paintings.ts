@@ -387,10 +387,10 @@ export const PAINTINGS = [
     artist: { zh: '拉斐爾', en: 'Raphael' },
     year: '1509–11',
     medium: '濕壁畫',
-    sizeCm: { w: 770, h: 597 },
+    sizeCm: { w: 770, h: 531.2 },
     collection: { zh: '梵蒂岡宮簽字廳', en: 'Stanza della Segnatura, Vatican Palace' },
     license: 'PD-Art',
-    source: { kind: 'commons', file: '"The School of Athens" by Raffaello Sanzio da Urbino.jpg', search: 'School of Athens Raffaello Sanzio da Urbino' },
+    source: { kind: 'commons', file: '"The School of Athens" by Raffaello Sanzio da Urbino.jpg', search: 'School of Athens Raffaello Sanzio da Urbino', crop: [0.06, 0.0116, 0.89, 0.79134] },
     description:
       '古希臘的哲學家跨越時代聚在同一座殿堂裡。正中央，柏拉圖一手指天，亞里斯多德掌心向地；所有的石縫與拱頂都收向他們兩人之間的一點。你走過的這條長廊，就是照著畫裡的建築蓋出來的。',
     palette: ['#c9b48f', '#8f7f66', '#a9bfd0', '#b5653f'],

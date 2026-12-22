@@ -276,11 +276,17 @@
     "file": "paintings/school-of-athens.jpg",
     "fullFile": "paintings/school-of-athens@full.jpg",
     "width": 2048,
-    "height": 1589,
+    "height": 1413,
     "originalWidth": 3820,
     "originalHeight": 2964,
     "trimmed": false,
-    "sha256": "8dae311d42011b95118822e9eefe4beecf7e35a6e098545b021a44505dd0c039",
+    "crop": [
+      0.06,
+      0.0116,
+      0.89,
+      0.79134
+    ],
+    "sha256": "88c88289cb311014eacc01ce3dca6c9441a800088a34c86ff935d99a9099118f",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:%22The_School_of_Athens%22_by_Raffaello_Sanzio_da_Urbino.jpg",
     "licence": "Public domain",
     "fetchedAt": "2026-12-22"

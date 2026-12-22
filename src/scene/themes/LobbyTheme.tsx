@@ -150,6 +150,7 @@ export function LobbyTheme({ room }: ThemeProps) {
           fill="entrance"
         />
       )}
+      {def.entrance && <Stanchions wall={room.walls[def.entrance.wall]} offset={def.entrance.offset} width={def.entrance.width + 0.6} />}
       {pedestal && <PlanLectern outline={pedestal.outline} />}
 
       <Sun height={oculusY + WELL_HEIGHT - 0.2} />
@@ -264,22 +265,16 @@ const canvasTexture = textTexture;
 
 const COMING_SOON: Localized = { zh: '籌備中', en: 'Coming soon' };
 
-/** A gallery still to come: closed doors in a full surround, its name cut over them, a rope before it. */
+/** A gallery still to come: closed doors in a full surround, its name cut over them. */
 function FutureDoorway({ wall, door }: { wall: Wall; door: FutureDoor }) {
-  const brass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b8955a', metalness: 1, roughness: 0.28 }), []);
-  useEffect(() => () => brass.dispose(), [brass]);
   const W = door.width ?? 2.6;
   const Hd = door.height ?? 3.8;
-  return (
-    <group>
-      <Doorway wall={wall} offset={door.offset} width={W} height={Hd} title={door.label} subtitle={COMING_SOON} muted fill="doors" />
-      <Stanchions wall={wall} offset={door.offset} width={W + 0.6} brass={brass} />
-    </group>
-  );
+  return <Doorway wall={wall} offset={door.offset} width={W} height={Hd} title={door.label} subtitle={COMING_SOON} muted fill="doors" />;
 }
 
-/** Turned brass posts with a weighted foot, and a velvet rope hooked between them. */
-function Stanchions({ wall, offset, width, brass }: { wall: Wall; offset: number; width: number; brass: THREE.Material }) {
+/** Turned brass posts with a weighted foot, and a velvet rope hooked between them: the front doors stay shut (Dean, 12/22). */
+function Stanchions({ wall, offset, width }: { wall: Wall; offset: number; width: number }) {
+  const brass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b8955a', metalness: 1, roughness: 0.28 }), []);
   const rope = useMemo(() => new THREE.MeshStandardMaterial({ color: '#5e1a22', roughness: 0.95 }), []);
   const post = useMemo(() => {
     // Profile from the floor up: domed foot, collar, slim shaft, ring, urn finial.
@@ -303,7 +298,7 @@ function Stanchions({ wall, offset, width, brass }: { wall: Wall; offset: number
       ]),
     [ax, az, bx, bz],
   );
-  useEffect(() => () => (rope.dispose(), post.dispose()), [rope, post]);
+  useEffect(() => () => (rope.dispose(), post.dispose(), brass.dispose()), [rope, post, brass]);
   return (
     <group>
       {[

@@ -11,7 +11,8 @@ function freeDistance(p: PlacedPainting): number {
   const oz = p.position[2] + p.normal[1] * 0.1;
   const [dx, dz] = p.normal;
   let best = 50;
-  for (const { a, b } of WORLD.colliders) {
+  for (const { a, b, low } of WORLD.colliders) {
+    if (low) continue;
     // Ray (o + t·d) against segment (a + s·(b − a)).
     const ex = b[0] - a[0];
     const ez = b[1] - a[1];
