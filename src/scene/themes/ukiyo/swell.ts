@@ -25,7 +25,9 @@ export const swellGlsl = /* glsl */ `
   float swOpen(vec2 p) {
     float d = length((p - vec2(-3.0, -23.0)) * vec2(1.0, 0.8));
     float river = 1.0 - 0.97 * smoothstep(-4.0, 13.0, p.x);
-    return smoothstep(13.0, 44.0, d) * river;
+    // Low behind the plum island, so no crest stands over the garden at the mountain's foot.
+    float lee = 1.0 - 0.85 * smoothstep(-24.0, -13.0, p.x) * smoothstep(40.0, 50.0, -p.y);
+    return smoothstep(13.0, 44.0, d) * river * lee;
   }
 
   // Which wave p is on (x), where on it (y: 0..1, crest at CREST), its height here (z), metres along its crest (w).
@@ -35,6 +37,9 @@ export const swellGlsl = /* glsl */ `
     float id = floor(U);
     // Not one long wall: each roller heaps up here and there into a great wave, and sinks between.
     float runs = 0.1 + 0.9 * smoothstep(0.3, 0.78, swNoise1(along * 0.062 + swHash(id) * 57.0));
+    // And every one of them rears up somewhere before the wave pier, so its print is always there to see.
+    float off = (along + 13.0 + 16.0 * (swHash(id + 0.5) - 0.5)) / 12.0;
+    runs = max(runs, exp(-off * off));
     return vec4(id, U - id, ${HEIGHT.toFixed(1)} * swOpen(p) * runs, along);
   }
 
@@ -75,12 +80,14 @@ const smooth = (e0: number, e1: number, x: number) => {
 /** The water's height (metres above the still sea) at room-local (x, z). The crests' lean is left out: boats keep to the small water. */
 export function swellAt(x: number, z: number, t = SEA_CLOCK.t): number {
   const d = Math.hypot(x + 3, (z + 23) * 0.8);
-  const open = smooth(13, 44, d) * (1 - 0.97 * smooth(-4, 13, x));
+  const open = smooth(13, 44, d) * (1 - 0.97 * smooth(-4, 13, x)) * (1 - 0.85 * smooth(-24, -13, x) * smooth(40, 50, -z));
   const along = x * -DIR[1] + z * DIR[0];
   const U = (x * DIR[0] + z * DIR[1]) / LAMBDA - t * RATE + 0.7 * noise1(along * 0.03);
   const id = Math.floor(U);
   const u = U - id;
-  const a = HEIGHT * open * (0.1 + 0.9 * smooth(0.3, 0.78, noise1(along * 0.062 + hash(id) * 57)));
+  const off = (along + 13 + 16 * (hash(id + 0.5) - 0.5)) / 12;
+  const runs = Math.max(0.1 + 0.9 * smooth(0.3, 0.78, noise1(along * 0.062 + hash(id) * 57)), Math.exp(-off * off));
+  const a = HEIGHT * open * runs;
   const h = u < CREST ? Math.pow(u / CREST, 1.9) : Math.pow((1 - u) / (1 - CREST), 2.3);
   return a * h + 0.12 * open * Math.sin((x - z) * 0.707 * 0.7 - t * 1.5);
 }
