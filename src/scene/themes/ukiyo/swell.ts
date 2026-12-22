@@ -5,7 +5,7 @@ import * as THREE from 'three';
  * They come in from the west-north-west, out beyond the wave pier: six metres and more on the open
  * water, dying down as they near the boardwalk; the river side, east of the bridge, stays smooth.
  *
- * The same field twice: in GLSL for the sea (and the spray thrown off its crests), in JS for the boats
+ * The same field twice: in GLSL for the sea, in JS for the boats
  * that ride it. Change both together. Everything is in room-local metres.
  */
 
@@ -33,7 +33,8 @@ export const swellGlsl = /* glsl */ `
   // Room to grow: 0 round the walk, 1 out at sea.
   float swOpen(vec2 p) {
     float d = length((p - vec2(-3.0, -23.0)) * vec2(1.0, 0.8));
-    float river = 1.0 - 0.97 * smoothstep(-4.0, 13.0, p.x);
+    // Quite flat by the time it passes the landing, where the ferry lies moored (its floor is 10 cm above the water).
+    float river = 1.0 - 0.99 * smoothstep(-6.0, 5.5, p.x);
     // Low behind the plum island, so no crest stands over the garden at the mountain's foot.
     float lee = 1.0 - 0.85 * smoothstep(-24.0, -13.0, p.x) * smoothstep(40.0, 50.0, -p.y);
     return smoothstep(13.0, 44.0, d) * river * lee;
@@ -55,7 +56,9 @@ export const swellGlsl = /* glsl */ `
   // The wave's profile at u: 1 at the crest, 0 in the troughs.
   float swProfile(float u) {
     float s = u < ${CREST} ? u / ${CREST} : (1.0 - u) / ${(1 - CREST).toFixed(2)};
-    return u < ${CREST} ? pow(max(s, 0.0), 1.9) : pow(max(s, 0.0), 2.3);
+    // Rounded over at the very top: a knife edge falls between the sea's vertices and comes out as teeth.
+    float d = 1.0 - (u < ${CREST} ? pow(max(s, 0.0), 1.9) : pow(max(s, 0.0), 2.3));
+    return 1.0 - (sqrt(d * d + 0.0064) - 0.08) / 0.9232;
   }
 
   // Displacement (x, height, z) of the still sea at p.
@@ -89,7 +92,7 @@ const smooth = (e0: number, e1: number, x: number) => {
 /** The water's height (metres above the still sea) at room-local (x, z). The crests' lean is left out: boats keep to the small water. */
 export function swellAt(x: number, z: number, t = SEA_CLOCK.t): number {
   const d = Math.hypot(x + 3, (z + 23) * 0.8);
-  const open = smooth(13, 44, d) * (1 - 0.97 * smooth(-4, 13, x)) * (1 - 0.85 * smooth(-24, -13, x) * smooth(40, 50, -z));
+  const open = smooth(13, 44, d) * (1 - 0.99 * smooth(-6, 5.5, x)) * (1 - 0.85 * smooth(-24, -13, x) * smooth(40, 50, -z));
   const along = x * -DIR[1] + z * DIR[0];
   const U = (x * DIR[0] + z * DIR[1]) / LAMBDA - t * RATE + 0.7 * noise1(along * 0.03);
   const id = Math.floor(U);
@@ -97,6 +100,7 @@ export function swellAt(x: number, z: number, t = SEA_CLOCK.t): number {
   const off = (along + 13 + 16 * (hash(id + 0.5) - 0.5)) / 12;
   const runs = Math.max(0.1 + 0.9 * smooth(0.3, 0.78, noise1(along * 0.062 + hash(id) * 57)), Math.exp(-off * off));
   const a = HEIGHT * open * runs;
-  const h = u < CREST ? Math.pow(u / CREST, 1.9) : Math.pow((1 - u) / (1 - CREST), 2.3);
+  const dip = 1 - (u < CREST ? Math.pow(u / CREST, 1.9) : Math.pow((1 - u) / (1 - CREST), 2.3));
+  const h = 1 - (Math.sqrt(dip * dip + 0.0064) - 0.08) / 0.9232;
   return a * h + 0.12 * open * Math.sin((x - z) * 0.707 * 0.7 - t * 1.5);
 }

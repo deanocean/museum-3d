@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { fresh } from '../../../lib/fresh';
 
 /**
  * The dyed cloth of the gatehouse: eight traditional patterns, painted once
@@ -11,7 +10,7 @@ import { fresh } from '../../../lib/fresh';
  *  - a repeat (`tile`, metres per repeat): the all-over textiles (hemp leaf,
  *    seven treasures, arrow feathers, blossom on water, clouds, blue sea waves);
  *  - a picture across a whole layer (`span`, metres it covers): the shop
- *    noren at the lobby door and the great waves hung last, facing the sea.
+ *    noren at the lobby door and the rising vapour hung last, facing the sea.
  */
 
 export interface ClothDesign {
@@ -398,17 +397,63 @@ const norenWaves: Paint = (ctx, W, H) => {
 };
 
 /**
- * Hung last, facing the sea: Hokusai's great wave dyed in three blues on the pale cloth, a small Fuji
- * under its claws (scripts/ukiyo-art/noren_wave.py). One picture over both panels, seen from the sea.
+ * 立涌 Rising vapour, hung last and facing the sea: pairs of indigo lines swelling apart and closing again all the
+ * way up the pale cloth, a small four-petalled flower in each swell, over a hem dyed deep blue. One picture over both panels.
  */
-const greatWaves: Paint = (ctx, W, H) => {
-  ground(ctx, W, H, '#ebe2c9', 91, 0.05);
-  // The sky over the wave: a band of blue wiped down from the top (bokashi).
-  const sky = ctx.createLinearGradient(0, 0, 0, H * 0.16);
-  sky.addColorStop(0, 'rgba(31,62,110,0.85)');
-  sky.addColorStop(1, 'rgba(31,62,110,0)');
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, W, H * 0.16);
+const tatewaku: Paint = (ctx, W, H) => {
+  const pale = '#ebe2c9';
+  ground(ctx, W, H, pale, 91, 0.05);
+  // Eight columns, so the slit between the panels falls where two columns meet.
+  const col = W / 8;
+  const rise = col * 2.5;
+  const swell = (y: number) => Math.cos((y / rise) * Math.PI * 2);
+  const vapour = (stroke: string, petal: string) => {
+    resist(ctx, stroke, col * 0.06);
+    for (let c = 0; c <= 8; c++)
+      for (const [side, width] of [[-1, 0.075], [1, 0.075]] as const) {
+        ctx.lineWidth = col * width;
+        ctx.beginPath();
+        for (let y = -10; y <= H + 10; y += 6) {
+          // Neighbouring columns swell by turns.
+          const x = c * col + (c % 2 ? -1 : 1) * swell(y) * col * 0.24 + side * col * 0.075;
+          y < 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    plain(ctx);
+    ctx.fillStyle = petal;
+    for (let c = 0; c < 8; c++)
+      for (let k = -1; k * rise < H + rise; k++) {
+        const x = (c + 0.5) * col;
+        const y = (k + (c % 2 ? 0 : 0.5)) * rise;
+        for (let p = 0; p < 4; p++) {
+          const a = (p * Math.PI) / 2;
+          const l = p % 2 ? 0.27 : 0.17;
+          ctx.beginPath();
+          ctx.ellipse(x + Math.cos(a) * col * l * 0.62, y + Math.sin(a) * col * l * 0.62, col * l * 0.5, col * 0.075, a, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+  };
+  vapour('#2b558c', '#2b558c');
+  // The hem: indigo wiped upward (bokashi), the pattern left pale in it.
+  const hem = document.createElement('canvas');
+  hem.width = W;
+  hem.height = H;
+  const h = hem.getContext('2d')!;
+  ground(h, W, H, '#1f3f72', 92, 0.06);
+  const under = ctx;
+  ctx = h;
+  vapour('#d9dfe0', '#d9dfe0');
+  ctx = under;
+  h.globalCompositeOperation = 'destination-in';
+  const fade = h.createLinearGradient(0, H, 0, H * 0.6);
+  fade.addColorStop(0, 'rgba(0,0,0,1)');
+  fade.addColorStop(0.45, 'rgba(0,0,0,0.92)');
+  fade.addColorStop(1, 'rgba(0,0,0,0)');
+  h.fillStyle = fade;
+  h.fillRect(0, 0, W, H);
+  ctx.drawImage(hem, 0, 0);
   // The sleeve at the top.
   ctx.fillStyle = 'rgba(21,38,64,0.7)';
   ctx.fillRect(0, 0, W, H * 0.03);
@@ -416,7 +461,7 @@ const greatWaves: Paint = (ctx, W, H) => {
 
 // ---------------------------------------------------------------------------
 
-export type ClothId = 'noren' | 'asanoha' | 'shippo' | 'yagasuri' | 'sakura' | 'kumo' | 'seigaiha' | 'waves';
+export type ClothId = 'noren' | 'asanoha' | 'shippo' | 'yagasuri' | 'sakura' | 'kumo' | 'seigaiha' | 'tatewaku';
 
 /** [painter, canvas px w, h, repeat metres (w) or null for a picture] — a repeat's height follows the canvas's aspect. */
 const DESIGNS: Record<ClothId, [Paint, number, number, number | null]> = {
@@ -427,7 +472,7 @@ const DESIGNS: Record<ClothId, [Paint, number, number, number | null]> = {
   sakura: [sakuraNagashi, 1024, 1024, 0.62],
   kumo: [kumo, 1024, 1024, 0.75],
   seigaiha: [seigaiha, 1024, 1024, 0.24],
-  waves: [greatWaves, 2048, 2512, null],
+  tatewaku: [tatewaku, 2048, 2512, null],
 };
 
 const made = new Map<ClothId, ClothDesign>();
@@ -439,13 +484,5 @@ export function clothDesign(id: ClothId): ClothDesign {
   const [paint, w, h, tileW] = DESIGNS[id];
   const d: ClothDesign = { texture: canvas(w, h, paint, tileW !== null), tile: tileW === null ? null : [tileW, (tileW * h) / w] };
   made.set(id, d);
-  if (id === 'waves') {
-    // The wave itself is a picture: laid on the cloth as soon as it is here.
-    new THREE.ImageLoader().load(fresh('textures/ukiyo/noren-wave.png'), (img) => {
-      const c = d.texture.image as HTMLCanvasElement;
-      c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
-      d.texture.needsUpdate = true;
-    });
-  }
   return d;
 }

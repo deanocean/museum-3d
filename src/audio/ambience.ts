@@ -30,10 +30,9 @@ interface FloatingSound {
   /** The recorded sea and rain, silent until loaded. */
   sea: GainNode;
   rain: GainNode;
-  /** The synthesised swell under them; it carries the room alone until the recording is there. */
-  swell: GainNode;
   phrases: AudioBuffer[];
   steps: AudioBuffer[];
+  creaks: AudioBuffer[];
   storm: number;
   surf: number;
   earth: boolean;
@@ -69,7 +68,7 @@ class Ambience {
   /** Recorded single steps in shallow water; empty until loaded. */
   private wading: AudioBuffer[] = [];
   private lastWade = -1;
-  /** The floating world's sea and wind bell, heard through the cloth (see setShore). */
+  /** The floating world's sea, heard through the cloth (see setShore). */
   private shore: FloatingSound | null = null;
   /** The theatre: its own long, dark reverb, recorded steps and creaks, and the far harpsichord (see theaterBed). */
   private theater: TheaterSound | null = null;
@@ -399,10 +398,8 @@ class Ambience {
   }
 
   /**
-   * The floating world's sound. The sea against a pier and the shower on the
-   * river are CC0 field recordings, looped; over the sea a synthesised swell
-   * breaks on the piles with a wash of foam after each, and a glass wind bell
-   * (fūrin, synthesised) is stirred by the breeze. Now and then, far off, one
+   * The floating world's sound: waves breaking on an open beach, and at the bridge the shower on the
+   * water, both CC0 field recordings, looped, with nothing synthesised over them. Now and then, far off, one
    * low phrase on a shakuhachi, and a long silence (src/content/sounds.json,
    * scripts/cut-ukiyo.py). Not a bed: it rises layer by layer through the hall
    * of cloth, muffled at first as if heard through it, and is fully open on
@@ -424,72 +421,10 @@ class Ambience {
       g.connect(gain);
       return g;
     };
-    const swellOut = out(1);
     const layer: FloatingSound = {
-      gain, muffle, level: 0, sea: out(0.7), rain: out(0), swell: swellOut,
-      phrases: [], steps: [], storm: 0, surf: 0, earth: false, lastStep: -1, loading: false,
+      gain, muffle, level: 0, sea: out(0.7), rain: out(0),
+      phrases: [], steps: [], creaks: [], storm: 0, surf: 0, earth: false, lastStep: -1, loading: false,
     };
-
-    // The swell: two voices of low noise, each breathing in its own long cycle.
-    const swell = (cycle: number, cutoff: number, peak: number, pan: number) => {
-      const src = this.loopNoise();
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = cutoff;
-      const env = ctx.createGain();
-      env.gain.value = 0;
-      const p = ctx.createStereoPanner();
-      p.pan.value = pan;
-      src.connect(lp).connect(env).connect(p).connect(swellOut);
-      const wave = () => {
-        if (!this.ctx) return;
-        const len = cycle * (0.8 + Math.random() * 0.4);
-        if (layer.level > 0.005) {
-          const t = ctx.currentTime;
-          const top = peak * (0.7 + Math.random() * 0.5);
-          // Gathers, breaks, and drains away.
-          env.gain.cancelScheduledValues(t);
-          env.gain.setValueAtTime(env.gain.value, t);
-          env.gain.linearRampToValueAtTime(top * 0.35, t + len * 0.35);
-          env.gain.linearRampToValueAtTime(top, t + len * 0.5);
-          env.gain.exponentialRampToValueAtTime(top * 0.12, t + len * 0.95);
-          lp.frequency.cancelScheduledValues(t);
-          lp.frequency.setValueAtTime(cutoff * 0.6, t);
-          lp.frequency.linearRampToValueAtTime(cutoff * 1.6, t + len * 0.5);
-          lp.frequency.linearRampToValueAtTime(cutoff * 0.7, t + len * 0.95);
-          if (Math.random() < 0.85) this.foam(swellOut, t + len * 0.48, top * 0.5, pan);
-        }
-        setTimeout(wave, len * 1000);
-      };
-      setTimeout(wave, Math.random() * cycle * 500);
-    };
-    swell(8.5, 420, 0.16, -0.35);
-    swell(11, 300, 0.12, 0.4);
-    // A steady low wash under it all.
-    const bed = this.loopNoise();
-    const bedLp = ctx.createBiquadFilter();
-    bedLp.type = 'lowpass';
-    bedLp.frequency.value = 260;
-    const bedGain = ctx.createGain();
-    bedGain.gain.value = 0.05;
-    bed.connect(bedLp).connect(bedGain).connect(swellOut);
-
-    // The wind bell: a glass bell struck two to four times by its clapper when the breeze catches the strip.
-    const bell = () => {
-      if (!this.ctx) return;
-      // The rain holds the paper strip down.
-      if (layer.level > 0.02 && Math.random() > layer.storm * 0.8) {
-        const hits = 1 + Math.floor(Math.random() * 3.5);
-        const base = [2350, 2620, 2480][Math.floor(Math.random() * 3)];
-        let at = ctx.currentTime + 0.02;
-        for (let i = 0; i < hits; i++) {
-          this.chime(gain, at, base * (0.995 + Math.random() * 0.01), 0.022 * (1 - i * 0.18) * (0.6 + Math.random() * 0.4));
-          at += 0.13 + Math.random() * 0.32;
-        }
-      }
-      setTimeout(bell, 2500 + Math.random() * 6500);
-    };
-    setTimeout(bell, 1500);
 
     // The shakuhachi: a phrase, somewhere across the water, then half a minute and more of nothing.
     let last = -1;
@@ -523,47 +458,6 @@ class Ambience {
     return layer;
   }
 
-  /** Foam running up after a wave breaks: a soft, bright hiss that swells and dies. */
-  private foam(out: AudioNode, t: number, level: number, pan: number) {
-    const ctx = this.ctx!;
-    const src = ctx.createBufferSource();
-    src.buffer = this.noise;
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(1400, t);
-    bp.frequency.linearRampToValueAtTime(2600, t + 1.2);
-    bp.Q.value = 0.7;
-    const env = ctx.createGain();
-    env.gain.setValueAtTime(0.0001, t);
-    env.gain.linearRampToValueAtTime(level * 0.35, t + 0.5);
-    env.gain.exponentialRampToValueAtTime(0.0001, t + 3.2);
-    const p = ctx.createStereoPanner();
-    p.pan.value = pan * 0.6;
-    src.connect(bp).connect(env).connect(p).connect(out);
-    src.start(t, Math.random() * 2, 3.3);
-  }
-
-  /** One strike of a glass wind bell: a bright ring with a few inharmonic partials, beating faintly. */
-  private chime(out: AudioNode, t: number, f: number, level: number) {
-    const ctx = this.ctx!;
-    const p = ctx.createStereoPanner();
-    p.pan.value = 0.25;
-    p.connect(out);
-    p.connect(this.reverb!);
-    for (const [ratio, amp, decay] of [[1, 1, 1.8], [1.004, 0.5, 1.8], [2.71, 0.35, 0.9], [5.2, 0.12, 0.35]] as const) {
-      const o = ctx.createOscillator();
-      o.type = 'sine';
-      o.frequency.value = f * ratio;
-      const e = ctx.createGain();
-      e.gain.setValueAtTime(0.0001, t);
-      e.gain.exponentialRampToValueAtTime(level * amp, t + 0.004);
-      e.gain.exponentialRampToValueAtTime(0.0001, t + decay);
-      o.connect(e).connect(p);
-      o.start(t);
-      o.stop(t + decay + 0.05);
-    }
-  }
-
   /** How near the floating world's sea is, 0 (unheard) … 1 (on the boardwalk). Opens up as it grows. */
   setShore(k: number) {
     const sh = this.shore;
@@ -581,7 +475,7 @@ class Ambience {
     const ctx = this.ctx;
     if (!sh || !ctx || sh.loading) return;
     sh.loading = true;
-    const counts = sprites as { theaterSteps?: number; ukiyoShakuhachi?: number };
+    const counts = sprites as { theaterSteps?: number; theaterCreaks?: number; ukiyoShakuhachi?: number };
     const get = (f: string) =>
       fetch(fresh(`sounds/${f}.mp3`))
         .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(f))))
@@ -589,22 +483,19 @@ class Ambience {
         .catch(() => null);
     const all = (prefix: string, n = 0) => Promise.all(Array.from({ length: n }, (_, i) => get(`${prefix}-${i + 1}`))).then((b) => b.filter((x): x is AudioBuffer => !!x));
     const loop = (buffer: AudioBuffer | null, to: AudioNode) => {
-      if (!buffer) return false;
+      if (!buffer) return;
       const src = ctx.createBufferSource();
       src.buffer = buffer;
       src.loop = true;
       src.connect(to);
       src.start(0, Math.random() * buffer.duration);
-      return true;
     };
-    get('ukiyo-sea').then((b) => {
-      // The real sea is there: the synthesised one only adds its slow breaking.
-      if (loop(b, sh.sea)) sh.swell.gain.setTargetAtTime(0.55, ctx.currentTime, 2);
-    });
+    get('ukiyo-sea').then((b) => loop(b, sh.sea));
     get('ukiyo-rain').then((b) => loop(b, sh.rain));
     all('ukiyo-shakuhachi', counts.ukiyoShakuhachi).then((b) => (sh.phrases = b));
-    // The boots on boards are the theatre's; out here nothing answers them.
+    // The boots and creaking boards are the theatre's; out here nothing answers them.
     all('theater-step', counts.theaterSteps).then((b) => (sh.steps = b));
+    all('theater-creak', counts.theaterCreaks).then((b) => (sh.creaks = b));
   }
 
   /**
@@ -623,24 +514,58 @@ class Ambience {
     sh.sea.gain.setTargetAtTime((0.7 + 0.7 * surf) * (1 - 0.55 * storm) * (earth ? 0.6 : 1), t, 0.6);
   }
 
-  /** A step on the open boards (dry, a little hollow), or a soft one on the garden's packed earth. */
+  /**
+   * A step on the open boards: a dull, low knock with the plank's own hollow note under it (there is only
+   * water below), and now and then a board that gives; or a soft one on the garden's packed earth.
+   */
   private boardwalkStep(intensity: number) {
     const sh = this.shore;
     const ctx = this.ctx!;
     if (!sh?.steps.length) return;
+    const t = ctx.currentTime;
     let k = Math.floor(Math.random() * sh.steps.length);
     if (k === sh.lastStep) k = (k + 1) % sh.steps.length;
     sh.lastStep = k;
+    const level = 0.8 + intensity * 0.4;
+    // The recorded boot, slowed and dulled: only its weight is left, not the heel's click.
     const src = ctx.createBufferSource();
     src.buffer = sh.steps[k];
-    src.playbackRate.value = (sh.earth ? 0.8 : 1.06) + Math.random() * 0.1;
+    src.playbackRate.value = (sh.earth ? 0.72 : 0.74) + Math.random() * 0.1;
     const tone = ctx.createBiquadFilter();
     tone.type = 'lowpass';
-    tone.frequency.value = sh.earth ? 480 : 5200;
+    tone.frequency.value = sh.earth ? 420 : 850;
+    tone.Q.value = 0.4;
     const env = ctx.createGain();
-    env.gain.value = (0.22 + intensity * 0.16) * (sh.earth ? 0.9 : 1);
+    env.gain.value = (sh.earth ? 0.26 : 0.34) * level;
     src.connect(tone).connect(env).connect(this.master!);
-    src.start();
+    src.start(t);
+    if (sh.earth) return;
+    // The plank: a short low note, each board a little different, dying at once.
+    const f = 105 + Math.random() * 45;
+    for (const [ratio, amp, decay] of [[1, 0.16, 0.13], [2.3, 0.05, 0.07]] as const) {
+      const o = ctx.createOscillator();
+      o.frequency.setValueAtTime(f * ratio * 1.12, t);
+      o.frequency.exponentialRampToValueAtTime(f * ratio, t + 0.05);
+      const e = ctx.createGain();
+      e.gain.setValueAtTime(0.0001, t);
+      e.gain.exponentialRampToValueAtTime(amp * level, t + 0.012);
+      e.gain.exponentialRampToValueAtTime(0.0001, t + 0.012 + decay);
+      o.connect(e).connect(this.master!);
+      o.start(t);
+      o.stop(t + decay + 0.05);
+    }
+    if (sh.creaks.length && Math.random() < 0.1) {
+      const c = ctx.createBufferSource();
+      c.buffer = sh.creaks[Math.floor(Math.random() * sh.creaks.length)];
+      c.playbackRate.value = 0.8 + Math.random() * 0.2;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1800;
+      const g = ctx.createGain();
+      g.gain.value = 0.07;
+      c.connect(lp).connect(g).connect(this.master!);
+      c.start(t + 0.04);
+    }
   }
 
   /** Cloth brushed aside: a soft swish, `k` 0..1 how squarely, `depth` 0..1 how far into the hall (heavier cloth near the lobby). */

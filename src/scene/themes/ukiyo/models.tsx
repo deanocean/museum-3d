@@ -61,8 +61,8 @@ const BLOCKS: Record<string, () => THREE.Material> = {
   "boat-hull": () =>
     printMaterial({ color: "#d9bf8c", shade: "#a98f63", grain: 0.5, grainAxis: "z", grainScale: 9, side: THREE.DoubleSide }),
   "boat-inside": () =>
-    printMaterial({ color: "#9a7c55", shade: "#7a6143", grain: 0.5, grainAxis: "z", grainScale: 9, side: THREE.DoubleSide }),
-  "boat-trim": () => printMaterial({ color: "#e6cf9f", shade: "#b39a6d" }),
+    printMaterial({ color: "#9a7c55", shade: "#7a6143", grain: 0.5, grainAxis: "z", grainScale: 9, line: 0.1, side: THREE.DoubleSide }),
+  "boat-trim": () => printMaterial({ color: "#e6cf9f", shade: "#b39a6d", line: 0.35 }),
   // The great bridge: pale boards, rails of fresh-cut wood, grey timbers under them, as in the print.
   "bridge-deck": () =>
     printMaterial({ color: "#e3c488", shade: "#b5976a", grain: 0.08, planks: { axis: "x", width: 0.3, length: 3 } }),

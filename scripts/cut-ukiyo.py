@@ -3,7 +3,7 @@
 Cuts the floating world's sounds out of the CC0 recordings in sound-src/ (src/content/sounds.json)
 into public/sounds/. Needs ffmpeg.  Usage: python3 scripts/cut-ukiyo.py
 
-  ukiyo-sea.mp3            the sea against a pier (RobinDavidsen), a loop of 46 s
+  ukiyo-sea.mp3            waves breaking on an open beach, one every ten seconds or so (rucisko), a loop of 70 s
   ukiyo-rain.mp3           rain on water, at its heaviest (TRP), a loop of 40 s
   ukiyo-shakuhachi-<n>.mp3 single low phrases, each breath whole (Todd Barton)
 """
@@ -26,8 +26,8 @@ def loop(src, start, length, fade, dst, tone, lufs):
     subprocess.run([*FF, '-i', src, '-filter_complex', graph, '-map', '[out]', '-ar', '44100', '-b:a', '96k', dst], check=True)
 
 
-# The recording is very soft: its rumble is taken off before it is brought up.
-loop('sound-src/ukiyo-sea.mp3', 9, 46, 4, 'public/sounds/ukiyo-sea.mp3', 'highpass=f=70,afftdn=nr=8:nf=-60', -22)
+# The wind's rumble is held down, the wash of each breaker brought up a little. (There is a dropout at 101 s.)
+loop('sound-src/ukiyo-sea.mp3', 14, 70, 5, 'public/sounds/ukiyo-sea.mp3', 'highpass=f=45,bass=g=-8:f=110,treble=g=4:f=2200', -22)
 loop('sound-src/ukiyo-rain.mp3', 184, 40, 3, 'public/sounds/ukiyo-rain.mp3', 'highpass=f=90', -22)
 
 # Phrases that stay low and clear; the reel's high cries are left out.

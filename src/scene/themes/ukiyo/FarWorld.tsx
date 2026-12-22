@@ -45,52 +45,69 @@ const skyFragment = /* glsl */ `
   varying vec3 vDir;
   ${noise}
 
-  // Mackerel clouds, as in Red Fuji: small flakes laid in loose rows, gathered in drifts with open sky between.
-  // Each flake is a lens of a few puffs (fatter in the middle, tapering, scalloped on top), torn at the ends.
+  // Mackerel clouds, as in Red Fuji: long flakes, flat underneath and bumpy on top, laid bank over bank with
+  // only a crooked line of blue between them; crowded left of the mountain, open here and there elsewhere.
   const float CIRCLE = 92.0;
+  // How closely flakes gather at p (0 none, 1 bank over bank); az, the true azimuth there.
+  float gathering(vec2 p, float az) {
+    // Drifts: a slow noise taken round the sky (seamless).
+    float a = p.x / CIRCLE * 6.28318;
+    vec2 ring = vec2(cos(a), sin(a)) * (CIRCLE / 6.28318);
+    float drift = vnoise(ring * 0.13 + vec2(p.y * 0.09, p.y * 0.05)) * 0.65 + vnoise(ring * 0.33 - p.y * 0.17) * 0.35;
+    az = mod(az + 3.14159, 6.28318) - 3.14159;
+    float left = smoothstep(-1.1, -1.4, az) * smoothstep(-3.0, -2.6, az);
+    return max(smoothstep(0.2, 0.42, drift), left);
+  }
   float flakes(vec2 p, float thin) {
-    // p: east-west, north-south on a plane overhead, in flake rows.
-    float k = 0.0;
+    // p: round the sky and up it, in flake rows.
     float ang0 = p.x / CIRCLE * 6.28318;
     vec2 ring0 = vec2(cos(ang0), sin(ang0)) * (CIRCLE / 6.28318);
-    // Drifts: a slow noise taken round the sky (seamless), sloping a little, decides where flakes gather.
-    float drift = vnoise(ring0 * 0.11 + vec2(p.y * 0.09, p.y * 0.05)) * 0.65 + vnoise(ring0 * 0.31 - p.y * 0.17) * 0.35;
-    // Left of the mountain the drifts close up, bank over bank, as on the sheet.
-    // (By the true bearing, and gone again before due west, where the azimuth jumps.)
-    float bearing = atan(vDir.z, vDir.x);
-    float left = smoothstep(-1.15, -1.45, bearing) * smoothstep(-3.0, -2.5, bearing);
-    float gather = max(smoothstep(0.4, 0.62, drift), left * smoothstep(0.16, 0.42, drift));
+    // The rows themselves wander a little up and down.
+    float y = p.y + 0.55 * (vnoise(ring0 * 0.8 + 7.0) - 0.5) + 0.3 * (vnoise(ring0 * 2.1 + p.y * 0.3) - 0.5);
+    float k = 0.0;
     for (int o = 0; o < 2; o++) {
-      vec2 q = p + vec2(float(o) * 0.37, float(o) * 0.5);
-      float row = floor(q.y);
-      float fy = fract(q.y);
+      // The second set lies half a row off: a few flakes that bridge two rows.
+      float fo = float(o);
+      float qy = y + fo * 0.5;
+      float row = floor(qy);
+      float fy = qy - row;
       // A whole number of flakes round the sky in every row, so the dome has no seam.
-      float n = floor(CIRCLE / (1.8 + 2.6 * hash11(row * 1.9 + float(o) * 5.0)));
+      float n = floor(CIRCLE / (1.9 + 2.3 * hash11(row * 1.9 + fo * 5.0)));
       float per = CIRCLE / n;
-      float x = q.x + hash11(row * 3.7 + float(o)) * CIRCLE;
+      float x = p.x + hash11(row * 3.7 + fo) * CIRCLE;
       float cell = mod(floor(x / per), n);
       float fx = fract(x / per);
-      float r = hash12(vec2(cell, row + float(o) * 17.0));
-      float r2 = hash12(vec2(cell * 1.3 + 4.0, row * 0.7 + float(o)));
-      float len = 0.45 + 0.52 * r;
-      float start = 0.5 * (1.0 - len) + (r2 - 0.5) * (1.0 - len) * 0.8;
+      float r = hash12(vec2(cell, row + fo * 17.0));
+      float r2 = hash12(vec2(cell * 1.3 + 4.0, row * 0.7 + fo));
+      float len = mix(0.72 + 0.26 * r, 0.45 + 0.35 * r, thin);
+      float start = (1.0 - len) * r2;
       // Ragged edges from noise taken round a circle, so it too closes without a seam.
       float ang = x / CIRCLE * 6.28318;
       vec2 ring = vec2(cos(ang), sin(ang)) * (CIRCLE / 6.28318);
-      float rag = vnoise(ring * 5.0 + q.y * vec2(5.0, 3.0)) * 0.45 + vnoise(ring * 23.0 + q.y * vec2(9.0, 7.0)) * 0.3;
-      float u = clamp((fx - start) / len, 0.0, 1.0);
-      float inX = smoothstep(start - 0.008, start + 0.008, fx + (rag - 0.35) * 0.3) * (1.0 - smoothstep(start + len - 0.008, start + len + 0.008, fx - (rag - 0.35) * 0.3));
-      // Lens and puffs: thickest a little off-centre, a scallop of 2 to 4 puffs along the top.
-      float puffs = 3.0 + floor(r2 * 5.0);
-      float lens = pow(sin(3.14159 * pow(u, 0.8 + 0.5 * r2)), 0.6);
-      float scallop = 0.75 + 0.25 * abs(sin(u * puffs * 3.14159));
-      float th = (1.0 + 0.75 * left * (1.0 - thin)) * (0.13 + 0.15 * hash12(vec2(cell * 2.1, row + 0.5))) * lens * scallop;
-      float cy = 0.5 + (hash12(vec2(cell * 0.7, row * 2.3)) - 0.5) * 0.35;
-      float dy = fy - cy;
-      // Flat underneath, rounded above.
-      float inY = 1.0 - smoothstep(th - 0.012, th + 0.012, (dy < 0.0 ? -dy * 1.6 : dy) + (rag - 0.35) * 0.12);
-      float keep = step(0.25 + 0.2 * float(o) + 0.35 * thin + 0.6 * (1.0 - gather), hash12(vec2(cell + 0.37, row * 1.7 + float(o))));
-      k = max(k, inX * inY * keep);
+      float rag = vnoise(ring * 4.5 + row * vec2(5.0, 3.0)) - 0.5;
+      float fine = vnoise(ring * 11.0 + row * vec2(9.0, 7.0)) - 0.5;
+      float u = (fx - start) / len;
+      if (u <= 0.0 || u >= 1.0) continue;
+      // Full through the middle, drawn out to a blunt point at either end.
+      float ends = pow(clamp(min(u, 1.0 - u) * len * per / 0.55, 0.0, 1.0), 0.55);
+      // Puffs along the top, round and uneven.
+      float puff = abs(sin((x * 2.0 + 1.3 * rag) * 3.14159));
+      // Whether this flake is there at all is asked once, at its middle: asked at every point, the answer
+      // changed partway along and cut the flake off. Near the limit it is only smaller.
+      vec2 mid = vec2((floor(x / per) + 0.5) * per - hash11(row * 3.7 + fo) * CIRCLE, row + 0.42 - fo * 0.5);
+      float thinMid = smoothstep(12.0, 34.0, exp(mid.y / 25.0) - 24.8);
+      float gather = gathering(mid, (mid.x - uDrift.x) / CIRCLE * 6.28318);
+      float keep = o == 0 ? 0.02 + 0.4 * thinMid + 0.75 * (1.0 - gather) : 0.86 + 0.1 * thinMid + 0.2 * (1.0 - gather);
+      float size = smoothstep(0.0, 0.05, hash12(vec2(cell + 0.37, row * 1.7 + fo)) - keep);
+      if (size <= 0.0) continue;
+      ends *= size;
+      // (Never past the row's own edges, or it would be cut off level there.)
+      float up = ends * min(0.57, 0.4 + 0.13 * puff + 0.16 * rag + 0.08 * fine) * mix(1.0, 0.6, thin);
+      float below = ends * min(0.41, 0.31 + 0.14 * rag) * mix(1.0, 0.7, thin);
+      float dy = fy - 0.42;
+      float w = fwidth(p.y) * 0.8 + 0.01;
+      float in_ = smoothstep(-w, w, dy + below) * (1.0 - smoothstep(-w, w, dy - up));
+      k = max(k, in_ * smoothstep(0.1, 0.3, size));
     }
     return k;
   }
@@ -118,21 +135,22 @@ const skyFragment = /* glsl */ `
     if (uClouds > 0.001 && y > 0.01) {
       float elev = degrees(asin(clamp(y, 0.0, 1.0)));
       float az = atan(d.z, d.x);
-      vec2 p = vec2(az / 6.28318 * CIRCLE + uDrift.x, 27.0 * log(elev + 24.8));
+      vec2 p = vec2(az / 6.28318 * CIRCLE + uDrift.x, 25.0 * log(elev + 24.8));
       float band = smoothstep(0.6, 3.0, elev) * (1.0 - smoothstep(15.0, 30.0, elev));
       // Thinner overhead: fewer flakes survive as the sky deepens.
       float thin = smoothstep(12.0, 34.0, elev);
       // (Not fwidth(p.x): the azimuth jumps at the seam.)
       float aa = 1.0 - smoothstep(0.3, 0.7, fwidth(p.y));
       float k = flakes(p, thin) * band * aa * uClouds;
-      col = mix(col, uCloud, k);
+      // The highest are printed in the sky's own blue, wiped off toward the dark.
+      col = mix(col, mix(uCloud, mix(uMid, uCloud, 0.25), smoothstep(0.35, 0.95, thin)), k);
     }
     gl_FragColor = vec4(col, 1.0);
   }
 `;
 
 // ---------------------------------------------------------------------------
-// Sea: Prussian blue, darkest at the horizon, drawn with rows of small scalloped wave lines.
+// Sea: Prussian blue, darkest at the horizon, the small water laid in long level patches of two blues.
 
 export const seaVertex = /* glsl */ `
   uniform float uTime;
@@ -170,7 +188,7 @@ export const seaFragment = /* glsl */ `
   uniform mat4 uToLocal;
   uniform vec4 uHulls[2];  // the empty boats: place, heading, floor
   uniform float uHullPitch[2];
-  uniform float uRow;      // metres between rows of waves
+  uniform float uRow;      // size of the small water, metres
   uniform float uFarDist;  // where the blue is deepest
   varying vec3 vW;
   varying vec2 vP;
@@ -178,40 +196,38 @@ export const seaFragment = /* glsl */ `
   ${noise}
   ${swellGlsl}
 
-  // Distance (in rows) to the nearest scalloped line: rows along x, each a chain of shallow arcs.
-  float waves(vec2 p, float t, out float crest, out float side) {
-    float row = floor(p.y);
-    float best = 1.0;
-    crest = 0.0;
-    side = 1.0;
-    for (int k = -1; k <= 1; k++) {
-      float r = row + float(k);
-      float per = 1.6 + 0.6 * hash11(r * 1.7);
-      float x = p.x / per + hash11(r * 9.1) * 7.0 + t * (0.04 + 0.03 * hash11(r));
-      float fx = fract(x);
-      float arc = 0.32 * sqrt(max(fx * (1.0 - fx), 0.0)) * 2.0;
-      float ly = r + 0.5 - arc * (0.7 + 0.3 * hash12(vec2(r, floor(x))));
-      float dy = abs(p.y - ly);
-      // Only part of each arc is cut: lines break off, as on the block.
-      float cut = step(0.32, hash12(vec2(floor(x), r * 3.3)));
-      if (cut > 0.5 && dy < best) {
-        best = dy;
-        side = p.y - ly;
-        crest = smoothstep(0.1, 0.0, abs(fx - 0.5)) * step(0.93, hash12(vec2(floor(x) + 0.5, r))) * 0.6;
-      }
-    }
-    return best;
+  // Smooth noise about zero.
+  float gnoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    #define GRAD(o) dot(vec2(cos(6.28318 * hash12(i + o)), sin(6.28318 * hash12(i + o))), f - o)
+    return mix(mix(GRAD(vec2(0.0, 0.0)), GRAD(vec2(1.0, 0.0)), u.x), mix(GRAD(vec2(0.0, 1.0)), GRAD(vec2(1.0, 1.0)), u.x), u.y);
   }
 
-  // Claws of foam along a crest: how far (metres) the white reaches at a (metres along the crest).
-  // Each claw hooks to one side and comes to a point; small ones grow between the big.
-  float claws(float a, float size, float seed) {
-    float x = a / size + 0.35 * vnoise(vec2(a * 0.6 / size, seed));
+  // Small water: soft-ended patches of the lighter blue on the darker (nearly as long as they are wide in
+  // plan, so that whichever way one looks they lie level, drawn out by the distance), drifting and
+  // closing as the water moves. x: how much of the lighter blue; y: the brushed line under some of them.
+  vec2 ripples(vec2 p, float size, float t) {
+    vec2 q = p / size;
+    q += 0.3 * vec2(gnoise(q * 0.45 + vec2(0.05 * t, 3.0)), gnoise(q * 0.45 + vec2(7.0, -0.06 * t)));
+    q *= vec2(0.62, 1.0);
+    float w = max(fwidth(q.y), 1e-4);
+    float seen = 1.0 - smoothstep(0.3, 0.8, w);
+    float n = gnoise(q + vec2(0.03 * t, 0.05 * t)) + 0.35 * gnoise(q * 2.1 + vec2(-0.05 * t, 0.07 * t));
+    float dn = max(fwidth(n), 1e-4);
+    float patch_ = smoothstep(-dn, dn, n - 0.1);
+    // The line swells and dies along the patch's edge, as a brush lifts.
+    float press = smoothstep(0.0, 0.35, gnoise(q * vec2(1.3, 0.6) + 11.0));
+    float line = (1.0 - smoothstep(0.018 * press, 0.018 * press + 1.4 * dn, abs(n - 0.1))) * press;
+    return vec2(mix(0.4, patch_, seen), line * seen);
+  }
+
+  // Foam sliding down from a crest: long rounded tongues, 0..1 at a (metres along the crest).
+  float tongues(float a, float size, float seed) {
+    float x = a / size + 0.6 * vnoise(vec2(a * 0.35 / size, seed));
     float i = floor(x), f = fract(x);
-    float L = 0.45 + 0.55 * hash12(vec2(i, seed));
-    float tip = 0.3 + 0.4 * hash12(vec2(i + 0.5, seed));
-    float s = f < tip ? f / tip : (1.0 - f) / (1.0 - tip);
-    return L * s * s;
+    float s = sin(3.14159 * f);
+    return (0.3 + 0.7 * hash12(vec2(i, seed))) * s * s;
   }
 
   // Raindrops on the water: a small ring in each cell, opening and gone.
@@ -255,19 +271,13 @@ export const seaFragment = /* glsl */ `
     float far = smoothstep(4.0, uFarDist, dist);
     vec3 deep = mix(uNear * 0.78, uFar, far);
     vec3 face = mix(uNear * 1.1, mix(uFar, uNear, 0.35), far);
-    vec2 p = vec2(vW.x, vW.z / uRow);
-    // Waves turn the same way everywhere: rows run east-west.
-    float crest, side;
-    float dRow = waves(vec2(p.x, p.y), uTime, crest, side);
-    float w = fwidth(p.y);
-    float fade = 1.0 - smoothstep(0.12, 0.35, w);
-    // The face: a band on the near side of each cut line (toward the viewer's south), its far edge hard.
-    float band = (1.0 - smoothstep(0.3 - w, 0.3 + w, side)) * step(0.0, side) * fade;
-    vec3 col = mix(deep, face, band);
-    float ink = (1.0 - smoothstep(w * 0.7, w * 1.7 + 0.015, dRow)) * fade;
-    col = mix(col, uInk, ink * mix(0.9, 0.5, far));
-    // Only now and then a crest is cut white.
-    col = mix(col, uFoam, crest * ink);
+    // Small water near by; farther off, where that would blur, the longer water it lies on.
+    vec2 small = ripples(vP, uRow, uTime);
+    vec2 broad = ripples(vP + 40.0, uRow * 3.4, uTime * 0.6);
+    float nearBy = 1.0 - smoothstep(9.0, 26.0, dist);
+    float light = mix(broad.x, 0.68 * small.x + 0.32 * broad.x, nearBy);
+    vec3 col = mix(deep, face, light);
+    col = mix(col, uInk, max(small.y * nearBy * 0.5, broad.y * (1.0 - nearBy) * 0.22));
 
     if (uSwell > 0.5) {
       vec4 sw = swWave(q, uTime);
@@ -281,7 +291,6 @@ export const seaFragment = /* glsl */ `
         float seed = sw.x * 3.7;
         // Metres down the slope from the crest.
         float down = front ? (u - 0.6) * 27.0 : (0.6 - u) * 27.0;
-        float aw = fwidth(along);
 
         // The body: deep blue, ribbed with paler stripes that sweep up the hollow and bend over with the crest.
         vec3 body = mix(uNear * 0.62, uNear * 0.9, smoothstep(0.0, 0.8, h));
@@ -297,35 +306,28 @@ export const seaFragment = /* glsl */ `
         float sLine = 1.0 - smoothstep(swd * 0.8, swd * 1.8, abs(abs(sf - 0.5) - wide));
         float sFade = 1.0 - smoothstep(0.25, 0.6, swd);
         vec3 pale = mix(uNear * 1.55, vec3(0.62, 0.74, 0.8), 0.45);
-        body = mix(body, pale, stripe * sFade * (front ? 0.95 : 0.55));
+        // Paler as they climb, till they are the foam's own white under the lip.
+        vec3 run = mix(pale, uFoam, front ? smoothstep(0.45, 0.95, h) * smoothstep(1.7, 4.5, a) : 0.0);
+        body = mix(body, run, stripe * sFade * (front ? 0.95 : 0.55));
         body = mix(body, uInk, sLine * sFade * smoothstep(0.02, 0.06, wide) * 0.55);
         body = mix(body, mix(uNear * 0.62, pale, 0.4), (1.0 - sFade) * 0.6);
         col = mix(col, body, big * smoothstep(0.03, 0.12, h));
 
-        // Foam: the lip's white, clawed down the front, only a narrow scalloped edge behind.
+        // Foam: a white cap along the lip, its lower edge frayed only a little; the stripes run up into it.
         float grow = smoothstep(1.7, 4.5, a);
-        // In some places only a scalloped edge, in others a great claw; every finger bends to one side as it falls.
-        float runs = smoothstep(0.3, 0.75, vnoise(vec2(along * 0.17, seed + 1.7)));
-        float hook = along - 0.16 * down * down;
+        float runs = smoothstep(0.25, 0.75, vnoise(vec2(along * 0.13, seed + 1.7)));
+        float fray = vnoise(vec2(bend * 1.1, seed)) * 0.6 + vnoise(vec2(bend * 2.9, seed + 5.0)) * 0.4;
         float reach = front
-          ? grow * (0.3 + (0.5 + 3.4 * runs) * claws(hook, 2.5, seed) + (0.35 + 1.1 * runs) * claws(hook + 5.0, 0.85, seed + 3.0) + 0.4 * claws(hook * 1.0 - 0.3 * down, 0.3, seed + 6.0))
-          : grow * (0.25 + 0.55 * claws(along, 1.1, seed + 9.0));
+          ? grow * (0.3 + 0.45 * runs + (0.35 + 0.9 * runs) * fray * fray + 1.5 * runs * stripe * smoothstep(0.05, 0.3, wide))
+          : grow * (0.3 + 0.35 * fray);
         float dw = max(fwidth(down), 0.015);
         float edge = down - reach;
         float foam = (1.0 - smoothstep(-dw, dw, edge)) * step(0.02, reach);
-        // A pale-blue shadow line inside the white, following its claws; ink round the whole.
-        float inner = (1.0 - smoothstep(dw * 0.7, dw * 1.6, abs(edge + 0.16 + 0.22 * reach))) * step(0.5, reach) * (1.0 - smoothstep(0.05, 0.14, dw));
+        // A pale-blue shadow line inside the white, following its edge; ink round the whole.
+        float inner = (1.0 - smoothstep(dw * 0.7, dw * 1.6, abs(edge + 0.14 + 0.2 * reach))) * step(0.5, reach) * (1.0 - smoothstep(0.05, 0.14, dw));
         float line = (1.0 - smoothstep(dw * 0.8, dw * 1.8, abs(edge))) * step(0.05, reach) * (1.0 - smoothstep(0.1, 0.4, dw));
-        // Flecks torn off the claws, printed on the hollow below them.
-        vec2 fc = vec2(along, down) / 0.42;
-        vec2 fi = floor(fc), ff = fract(fc) - 0.5;
-        float fr = hash12(fi + seed);
-        vec2 fo = (vec2(hash12(fi + 2.1), hash12(fi + 5.3)) - 0.5) * 0.5;
-        float fleckOn = step(0.62, fr) * step(0.0, edge) * (1.0 - smoothstep(0.2, 1.7 * grow + 0.2, edge)) * (front ? 1.0 : 0.0);
-        float fw = max(length(vec2(aw, dw)) / 0.42, 0.02);
-        float fleck = (1.0 - smoothstep(0.1 + 0.14 * fr - fw, 0.1 + 0.14 * fr + fw, length(ff - fo))) * fleckOn * (1.0 - smoothstep(0.35, 0.9, fw));
         col = mix(col, uInk, line * big);
-        col = mix(col, uFoam, max(foam, fleck) * big);
+        col = mix(col, uFoam, foam * big);
         col = mix(col, vec3(0.52, 0.66, 0.76), inner * foam * big * 0.8);
       }
     }
@@ -550,7 +552,7 @@ export function FarWorld({ eye }: { eye: React.RefObject<Vec2> }) {
     SEA_CLOCK.t += dt;
     sea.uniforms.uTime.value = SEA_CLOCK.t;
     const drift = sky.uniforms.uDrift.value as THREE.Vector2;
-    drift.x = (drift.x + dt * 0.02) % 56;
+    drift.x = (drift.x + dt * 0.02) % 92;
     const f = fuji.current;
     if (f) {
       // Scaled about its foot on the horizon, keeping its distance.
@@ -574,7 +576,7 @@ export function FarWorld({ eye }: { eye: React.RefObject<Vec2> }) {
         position-y={SEA}
         frustumCulled={false}
       >
-        <ringGeometry args={[0.01, 76, 320, 150]} />
+        <ringGeometry args={[0.01, 76, 320, 200]} />
       </mesh>
       {/* Mount Fuji: north, a little east, always on the horizon. */}
       <mesh
