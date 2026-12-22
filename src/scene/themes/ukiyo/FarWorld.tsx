@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { Vec2 } from "../../../content/types";
 import { LOOK } from "./look";
-import { SEA_CLOCK, swellGlsl } from "./swell";
+import { HULLS, HULL_PITCH, SEA_CLOCK, swellGlsl } from "./swell";
 
 /**
  * The far world: sky, open sea and Mount Fuji travel with the visitor (all
@@ -82,7 +82,7 @@ const skyFragment = /* glsl */ `
       float puffs = 3.0 + floor(r2 * 5.0);
       float lens = pow(sin(3.14159 * pow(u, 0.8 + 0.5 * r2)), 0.6);
       float scallop = 0.75 + 0.25 * abs(sin(u * puffs * 3.14159));
-      float th = (0.13 + 0.15 * hash12(vec2(cell * 2.1, row + 0.5))) * lens * scallop;
+      float th = (1.0 + 0.75 * left * (1.0 - thin)) * (0.13 + 0.15 * hash12(vec2(cell * 2.1, row + 0.5))) * lens * scallop;
       float cy = 0.5 + (hash12(vec2(cell * 0.7, row * 2.3)) - 0.5) * 0.35;
       float dy = fy - cy;
       // Flat underneath, rounded above.
@@ -165,6 +165,9 @@ export const seaFragment = /* glsl */ `
   uniform float uTime;
   uniform float uSwell;
   uniform float uStorm;
+  uniform mat4 uToLocal;
+  uniform vec4 uHulls[2];  // the empty boats: place, heading, floor
+  uniform float uHullPitch[2];
   uniform float uRow;      // metres between rows of waves
   uniform float uFarDist;  // where the blue is deepest
   varying vec3 vW;
@@ -227,7 +230,23 @@ export const seaFragment = /* glsl */ `
     return k;
   }
 
+  // Inside a boat's planks (its plan: pointed at the bow, -z of its own frame, square at the stern)?
+  bool inHull(vec2 p, float y) {
+    for (int i = 0; i < 2; i++) {
+      vec2 d = p - uHulls[i].xy;
+      float c = cos(uHulls[i].z), s = sin(uHulls[i].z);
+      vec2 b = vec2(d.x * c - d.y * s, d.x * s + d.y * c);
+      if (y < uHulls[i].w - b.y * uHullPitch[i]) continue;
+      float t = (4.3 - b.y) / 8.6;
+      if (t < 0.01 || t > 1.02) continue;
+      float half_ = 0.95 * (1.0 - pow(max(0.0, (t - 0.45) / 0.55), 2.1)) * (0.72 + 0.28 * smoothstep(0.0, 0.3, t));
+      if (abs(b.x) < half_ * 0.85) return true;
+    }
+    return false;
+  }
+
   void main() {
+    if (uSwell > 0.5 && inHull((uToLocal * vec4(vW, 1.0)).xz, vW.y)) discard;
     vec2 q = vP;
     float dist = length(vW.xz - uEye.xz);
     // Two blocks of blue, wiped deeper toward the horizon: the darker for the troughs, the lighter for each wave's face.
@@ -271,7 +290,7 @@ export const seaFragment = /* glsl */ `
         float swd = fwidth(sx);
         float si = floor(sx);
         // Each stripe swells in the hollow and is wiped out at its ends.
-        float wide = (0.05 + 0.4 * hash12(vec2(si, seed))) * smoothstep(0.02, 0.3, h) * (1.0 - 0.45 * smoothstep(0.55, 1.0, h)) * smoothstep(1.0, 2.6, a);
+        float wide = (0.05 + 0.4 * hash12(vec2(si, seed))) * smoothstep(0.02, 0.3, h) * (1.0 - 0.45 * smoothstep(0.55, 1.0, h)) * smoothstep(1.4, 2.8, a) * smoothstep(0.25, 1.1, a * h);
         float stripe = 1.0 - smoothstep(wide - swd, wide + swd, abs(sf - 0.5) * 1.0);
         float sLine = 1.0 - smoothstep(swd * 0.8, swd * 1.8, abs(abs(sf - 0.5) - wide));
         float sFade = 1.0 - smoothstep(0.25, 0.6, swd);
@@ -333,6 +352,8 @@ export function seaMaterial(opts: {
       uInk: { value: new THREE.Color("#12254a") },
       uEye: { value: new THREE.Vector3() },
       uTime: { value: 0 },
+      uHulls: HULLS,
+      uHullPitch: HULL_PITCH,
       uRow: { value: opts.row },
       uFarDist: { value: opts.farDist },
       uSwell: { value: opts.swell ? 1 : 0 },
@@ -394,15 +415,15 @@ const fujiFragment = /* glsl */ `
     vec3 col = mix(blue, red, uRed);
 
     // Snow: the crater rim, and runnels down the gullies, each wandering, pointed at its lower end; a few fork.
-    float N = 30.0;
+    float N = 44.0;
     float a = az / 6.28318 * N + (vnoise(vec2(az * 3.0, h * 7.0)) - 0.5) * 0.5;
     float ci = floor(a);
     float fa = fract(a) - 0.5 - (hash11(ci * 1.3) - 0.5) * 0.6;
-    float len = mix(0.05, 0.46, pow(hash11(ci * 7.1 + 2.0), 1.8)) * mix(1.3, 1.0, uRed);
+    float len = mix(0.05, 0.46, pow(hash11(ci * 7.1 + 2.0), 1.6)) * mix(1.3, 1.0, uRed);
     float t = (h - (0.985 - len)) / len;
     float width = (0.12 + 0.7 * t * t + 0.16 * hash11(ci * 5.3)) * (0.6 + 0.8 * vnoise(vec2(ci * 3.0, h * 24.0)));
     float streak = step(0.0, t) * (1.0 - smoothstep(width * 0.42, width * 0.5, abs(fa)));
-    float fork = step(0.5, hash11(ci + 0.7)) * step(0.25, t) * (1.0 - smoothstep(0.03, 0.045, abs(fa - 0.32 * (1.0 - t) * (hash11(ci + 4.0) - 0.5) * 2.0)));
+    float fork = step(0.35, hash11(ci + 0.7)) * step(0.25, t) * (1.0 - smoothstep(0.03, 0.045, abs(fa - 0.32 * (1.0 - t) * (hash11(ci + 4.0) - 0.5) * 2.0)));
     float cap = step(0.972 - 0.02 * vnoise(vec2(az * 26.0, 1.0)), h);
     float snow = max(max(streak, fork), cap);
     col = mix(col, mix(vec3(0.92, 0.9, 0.84), vec3(0.95, 0.95, 0.96), 1.0 - uRed), snow);
@@ -426,7 +447,7 @@ function fujiGeometry() {
   const n = 48;
   for (let i = 0; i <= n; i++) {
     const y = i / n;
-    const r = 0.034 + 0.966 * Math.pow(1 - y, 1.78);
+    const r = 0.045 + 0.955 * (0.36 * (1 - y) + 0.64 * Math.pow(1 - y, 2.3));
     pts.push(new THREE.Vector2(r, y * 0.985));
   }
   pts.push(new THREE.Vector2(0.018, 0.994), new THREE.Vector2(0, 0.985));
@@ -436,7 +457,7 @@ function fujiGeometry() {
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i);
     if (y < 0.93) continue;
-    const x = p.getX(i) / 0.034;
+    const x = p.getX(i) / 0.05;
     p.setY(i, y + ((y - 0.93) / 0.055) * (0.014 * Math.cos(x * 4.2 + 0.7) - 0.012 * x));
   }
   p.needsUpdate = true;

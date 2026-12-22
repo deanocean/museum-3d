@@ -5,7 +5,7 @@ import { loadGltf } from "../../../lib/loadGltf";
 import { useMuseum } from "../../../state/store";
 import { COVERS_INK } from "../../post/Woodblock";
 import { SEA } from "./FarWorld";
-import { swellAt } from "./swell";
+import { HULLS, HULL_PITCH, swellAt } from "./swell";
 import { printMaterial } from "./printMaterial";
 
 /**
@@ -117,10 +117,11 @@ function rideSwell(o: THREE.Object3D, b: { at: [number, number]; heading: number
   const W = 0.8;
   const bow = swellAt(x + fx * L, z + fz * L);
   const stern = swellAt(x - fx * L, z - fz * L);
+  const mid = swellAt(x, z);
   // A boat this long rides over the steepness: it takes only part of the slope.
   const pitch = Math.atan2(bow - stern, 2 * L) * 0.6;
   const roll = Math.atan2(swellAt(x - fz * W, z + fx * W) - swellAt(x + fz * W, z - fx * W), 2 * W) * 0.5;
-  o.position.set(x, SEA + 0.06 + (bow + stern + swellAt(x, z)) / 3, z);
+  o.position.set(x, SEA + 0.02 + 0.4 * Math.max(bow, stern, mid) + 0.2 * (bow + stern + mid), z);
   o.rotation.set(pitch, b.heading, roll, "YXZ");
 }
 
@@ -175,7 +176,13 @@ export function UkiyoModels() {
       if (o) o.visible = false;
     });
   }, [scene]);
-  useFrame(() => boats.forEach(({ o, b }) => rideSwell(o, b)));
+  useFrame(() =>
+    boats.forEach(({ o, b }, i) => {
+      rideSwell(o, b);
+      HULLS.value[i].set(b.at[0], b.at[1], b.heading, o.position.y + 0.2);
+      HULL_PITCH.value[i] = Math.sin(o.rotation.x);
+    }),
+  );
   return scene ? (
     <>
       <primitive object={scene} />

@@ -585,8 +585,10 @@ class Tree:
             pts.append(p)
             radii.append(radius * (1 - 0.75 * t) + 0.004)
         # Out of the old trunk a limb swells at its foot, as if drawn up out of it.
-        foot = [start.lerp(pts[1], 0.3), start.lerp(pts[1], 0.62)] if flare else []
-        tube(self.bark, [start] + foot + pts[1:], [radius * 1.7, radius * 1.45, radius * 1.1][: len(foot) + 1] + radii[1:] if flare else radii, sides=9 if radius > 0.06 else 5, cap_end=True, cap_start=flare)
+        # Any other starts thin inside the wood it leaves, so no sawn end shows at the joint.
+        foot = [start.lerp(pts[1], 0.3), start.lerp(pts[1], 0.62)] if flare else [start.lerp(pts[1], 0.16)]
+        root = [radius * 1.7, radius * 1.45, radius * 1.1] if flare else [radius * 0.35, radius * 0.97]
+        tube(self.bark, [start] + foot + pts[1:], root[: len(foot) + 1] + radii[1:], sides=9 if radius > 0.06 else 5, cap_end=True, cap_start=flare)
         if depth > 0:
             for i in range(1, len(pts) - 1):
                 if r.random() < 0.55:

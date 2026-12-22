@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+
 /**
  * The open sea's rollers, as Hokusai cuts them: long back, hollow front, the crest thrown forward.
  * They come in from the west-north-west, out beyond the wave pier: six metres and more on the open
@@ -6,6 +8,13 @@
  * The same field twice: in GLSL for the sea (and the spray thrown off its crests), in JS for the boats
  * that ride it. Change both together. Everything is in room-local metres.
  */
+
+/**
+ * The boats' insides, kept dry: for each, room-local x and z, heading, and its floor's height, then its
+ * pitch (models.tsx sets them); no sea is drawn within the planks above the floor.
+ */
+export const HULLS = { value: [new THREE.Vector4(0, 0, 0, 99), new THREE.Vector4(0, 0, 0, 99)] };
+export const HULL_PITCH = { value: [0, 0] };
 
 /** The sea's clock (seconds), shared by the rollers, their spray and the boats riding them. */
 export const SEA_CLOCK = { t: 0 };

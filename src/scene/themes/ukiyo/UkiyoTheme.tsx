@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
+import { Claws } from './Claws';
 import { ambience } from '../../../audio/ambience';
 import { DECKS, LAGOON, STATIONS, bridgeY } from '../../../content/rooms/ukiyo';
 import { Blossom } from './Blossom';
@@ -70,6 +71,7 @@ export function UkiyoTheme({ room }: ThemeProps) {
       <Blossom />
       <PlumHaze />
       <SuddenShower />
+      <Claws />
       <Spray />
       <PrintStands room={room} />
       {STATIONS.map((s, i) => (

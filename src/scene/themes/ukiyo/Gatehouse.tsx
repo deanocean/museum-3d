@@ -160,6 +160,10 @@ export function Gatehouse() {
           <WallBays from={DOOR.half + 0.3} to={W} posts={[W - 0.13]} />
         </group>
       ))}
+      {/* The corner posts, closing the joint of the two walls. */}
+      {[-1, 1].map((s) => (
+        <Box key={s} at={[s * W, WALL_H / 2, -0.04]} size={[0.5, WALL_H, 0.6]} material={mats.timber} />
+      ))}
       {/* Gate posts and the lintel over the door. */}
       {[-1, 1].map((s) => (
         <Box key={s} at={[s * (DOOR.half + 0.17), WALL_H / 2, 0]} size={[0.36, WALL_H, 0.36]} material={mats.timber} />
