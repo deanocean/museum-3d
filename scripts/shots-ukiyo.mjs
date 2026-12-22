@@ -35,12 +35,12 @@ const VIEWS = [
   ['a6-back-to-gate', 'ukiyo', -0.6, -6.2, Math.PI + 0.1, 0.12],
   ['a7-gate-from-boardwalk', 'ukiyo', -10.7, -9, -2.3, 0.08],
   ['a8-basin', 'ukiyo', 2.6, -1.2, -1.9, -0.35],
-  // Station W, the wave pier (the Great Wave), and the walk on under its lip.
+  // Station W, the wave pier (the Great Wave), and the walk on.
   ['w0-boardwalk-to-wave', 'ukiyo', -10.7, -12, 0.15, 0.12],
   ['w1-station', 'ukiyo', -15, -20.5, 0.1, 0.2],
   ['w2-west-swell', 'ukiyo', -16, -19, 0.9, 0.12],
   ['w3-print-and-view', 'ukiyo', -14.6, -21.2, -0.45, 0.12],
-  ['w4-under-the-lip', 'ukiyo', -10.7, -31, 0.25, 0.4],
+  ['w4-walk-on', 'ukiyo', -10.7, -31, 0.25, 0.4],
   ['w5-wave-from-lagoon', 'ukiyo', -4.5, -12, 0.75, 0.15],
   // Station P, the plum island (Plum Park in Kameido), at dusk.
   ['p1-station', 'ukiyo', -10.2, -35.4, -1.35, 0.08],
@@ -50,7 +50,13 @@ const VIEWS = [
   ['p5-teahouse', 'ukiyo', -0.5, -39.5, -1.3, 0.05],
   ['p6-back-to-the-wave', 'ukiyo', -3, -39.4, 1.45, 0.22],
   ['p7-from-the-bridge', 'ukiyo', 4, -31, 0.35, 0.08],
-  ['09-bridge-station', 'ukiyo', 4, -20, -Math.PI / 2 + 0.25, 0.0],
+  // Station B, the great bridge (Sudden Shower over Shin-Ohashi).
+  ['b1-from-landing', 'ukiyo', 3.6, -4.5, 0.0, 0.05],
+  ['b2-station', 'ukiyo', 4, -20, -Math.PI / 2, 0.02],
+  ['b3-crest-to-fuji', 'ukiyo', 4, -23.5, 0.05, 0.08],
+  ['b4-umbrella', 'ukiyo', 5.2, -17, -1.2, 0.0],
+  ['b5-crest-to-gate', 'ukiyo', 4.6, -25.5, 2.95, 0.03],
+  ['b6-trestles-from-boardwalk', 'ukiyo', -9.8, -20, -1.5, 0.05],
   ['12-overview', 'ukiyo', 0, -2, 0, 0, [-3, 46, 10, -3, -21]],
   ['13-overview-low', 'ukiyo', 0, -2, 0, 0, [16, 9, 6, -2, -6]],
 ];

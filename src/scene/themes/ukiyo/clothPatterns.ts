@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fresh } from '../../../lib/fresh';
 
 /**
  * The dyed cloth of the gatehouse: eight traditional patterns, painted once
@@ -397,163 +398,21 @@ const norenWaves: Paint = (ctx, W, H) => {
 };
 
 /**
- * Hung last, facing the sea: great waves in Prussian blue on the paper-white
- * cloth, the crest of the biggest reaching over with its claws of foam, a
- * small Fuji under it. One picture over both panels (seen from the sea).
+ * Hung last, facing the sea: Hokusai's great wave dyed in three blues on the pale cloth, a small Fuji
+ * under its claws (scripts/ukiyo-art/noren_wave.py). One picture over both panels, seen from the sea.
  */
 const greatWaves: Paint = (ctx, W, H) => {
   ground(ctx, W, H, '#ebe2c9', 91, 0.05);
-  const blue = '#1f3e6e';
-  const pale = '#5f86b4';
-  const ink = '#152640';
-  const foam = '#f4eedf';
-  // The sky over the waves: a band of blue wiped down from the top (bokashi).
+  // The sky over the wave: a band of blue wiped down from the top (bokashi).
   const sky = ctx.createLinearGradient(0, 0, 0, H * 0.16);
   sky.addColorStop(0, 'rgba(31,62,110,0.85)');
   sky.addColorStop(1, 'rgba(31,62,110,0)');
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, H * 0.16);
-
-  // Fuji, small and far, in the trough to the right.
-  ctx.save();
-  ctx.translate(W * 0.68, H * 0.87);
-  ctx.beginPath();
-  ctx.moveTo(-W * 0.11, 0);
-  ctx.quadraticCurveTo(-W * 0.03, -H * 0.04, -W * 0.012, -H * 0.075);
-  ctx.lineTo(W * 0.012, -H * 0.075);
-  ctx.quadraticCurveTo(W * 0.03, -H * 0.04, W * 0.11, 0);
-  ctx.closePath();
-  ctx.fillStyle = '#3c5a82';
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(-W * 0.03, -H * 0.05);
-  ctx.lineTo(-W * 0.012, -H * 0.075);
-  ctx.lineTo(W * 0.012, -H * 0.075);
-  ctx.lineTo(W * 0.03, -H * 0.05);
-  ctx.lineTo(W * 0.015, -H * 0.055);
-  ctx.lineTo(0, -H * 0.047);
-  ctx.lineTo(-W * 0.015, -H * 0.055);
-  ctx.closePath();
-  ctx.fillStyle = foam;
-  ctx.fill();
-  ctx.restore();
-
-  // A wave: its body as one path in unit space, placed and scaled.
-  const wave = (x: number, y: number, s: number, flip: number, claws: boolean) => {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(flip * s, s);
-    const body = new Path2D();
-    body.moveTo(-1.1, 1.3);
-    body.bezierCurveTo(-0.8, 0.6, -0.45, 0.05, 0.05, -0.12); // the back rising to the crest
-    body.bezierCurveTo(0.45, -0.24, 0.8, -0.12, 0.92, 0.12); // over the top
-    body.bezierCurveTo(0.98, 0.3, 0.86, 0.42, 0.74, 0.36); // the lip turning down
-    body.bezierCurveTo(0.64, 0.3, 0.7, 0.18, 0.62, 0.14); // the hook
-    body.bezierCurveTo(0.42, 0.06, 0.22, 0.2, 0.18, 0.44); // under the curl
-    body.bezierCurveTo(0.12, 0.8, 0.3, 1.1, 0.7, 1.3); // the hollow's face, down to the sea
-    body.closePath();
-    ctx.fillStyle = blue;
-    ctx.fill(body);
-    // Inside the body: a paler band under the crest, and the long lines of the water's run.
-    ctx.save();
-    ctx.clip(body);
-    ctx.strokeStyle = pale;
-    ctx.lineWidth = 0.09;
-    ctx.beginPath();
-    ctx.moveTo(-0.9, 1.2);
-    ctx.bezierCurveTo(-0.6, 0.6, -0.3, 0.12, 0.08, -0.02);
-    ctx.bezierCurveTo(0.42, -0.14, 0.74, -0.04, 0.84, 0.14);
-    ctx.stroke();
-    ctx.strokeStyle = foam;
-    ctx.lineWidth = 0.012;
-    ctx.lineCap = 'round';
-    for (let k = 1; k <= 6; k++) {
-      const o = k * 0.085;
-      ctx.beginPath();
-      ctx.moveTo(-1.0 + o * 0.6, 1.3);
-      ctx.bezierCurveTo(-0.7 + o * 0.8, 0.7 + o * 0.2, -0.35 + o * 0.9, 0.2 + o * 0.35, 0.05 + o * 0.9, 0.05 + o * 0.55);
-      ctx.stroke();
-    }
-    ctx.restore();
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 0.012;
-    ctx.stroke(body);
-    if (claws) {
-      // The claws: fingers of foam along the lip, each hooked at its tip, smaller toward the hook.
-      const lip: [number, number][] = [];
-      for (let i = 0; i <= 26; i++) {
-        const t = i / 26;
-        // Along the top and down the lip: the same curves as the body, sampled.
-        const p = t < 0.55 ? bez([0.05, -0.12], [0.45, -0.24], [0.8, -0.12], [0.92, 0.12], t / 0.55) : bez([0.92, 0.12], [0.98, 0.3], [0.86, 0.42], [0.74, 0.36], (t - 0.55) / 0.45);
-        lip.push(p);
-      }
-      for (let i = 1; i < lip.length - 1; i++) {
-        const [px, py] = lip[i];
-        const [ax, ay] = lip[i - 1];
-        const [bx, by] = lip[i + 1];
-        let tx = bx - ax, ty = by - ay;
-        const l = Math.hypot(tx, ty);
-        tx /= l;
-        ty /= l;
-        // Outward normal (away from the body: to the left of the path's direction).
-        const nx = ty, ny = -tx;
-        const jr = rng(200 + i);
-        const len = 0.07 * (1 - (i / lip.length) * 0.5) * (0.6 + 0.8 * jr());
-        const lean = 0.4 + 0.6 * jr();
-        ctx.beginPath();
-        ctx.moveTo(px - tx * 0.022, py - ty * 0.022);
-        ctx.quadraticCurveTo(px + nx * len, py + ny * len, px + nx * len * 0.9 + tx * len * lean, py + ny * len * 0.9 + ty * len * lean);
-        ctx.quadraticCurveTo(px + nx * len * 0.55 + tx * len * lean * 0.5, py + ny * len * 0.55 + ty * len * lean * 0.5, px + tx * 0.022, py + ty * 0.022);
-        ctx.closePath();
-        ctx.fillStyle = foam;
-        ctx.fill();
-        ctx.lineWidth = 0.006;
-        ctx.strokeStyle = ink;
-        ctx.stroke();
-      }
-      // Spray: drops flung off the crest.
-      const r = rng(93);
-      ctx.fillStyle = blue;
-      for (let i = 0; i < 40; i++) {
-        const t = r();
-        const [px, py] = bez([0.05, -0.12], [0.45, -0.24], [0.8, -0.12], [0.92, 0.12], t);
-        const d = 0.06 + r() * 0.22;
-        ctx.beginPath();
-        ctx.arc(px + (r() - 0.3) * 0.15, py - d, 0.008 + r() * 0.01, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    ctx.restore();
-  };
-  // The small waves first, behind; then the great one, from the left, curling right.
-  wave(W * 1.02, H * 0.82, W * 0.19, -1, false);
-  wave(W * 0.36, H * 0.47, W * 0.58, 1, true);
-  // The sea at the foot: flat blue with lines of white, then the hem.
-  ctx.fillStyle = blue;
-  ctx.fillRect(0, H * 0.93, W, H * 0.07);
-  ctx.strokeStyle = foam;
-  ctx.lineWidth = H * 0.003;
-  for (let k = 0; k < 3; k++) {
-    ctx.beginPath();
-    for (let i = 0; i <= 80; i++) {
-      const x = (i / 80) * W;
-      const y = H * (0.945 + k * 0.015) + Math.sin(i * 0.9 + k) * H * 0.003;
-      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-    }
-    ctx.stroke();
-  }
   // The sleeve at the top.
   ctx.fillStyle = 'rgba(21,38,64,0.7)';
   ctx.fillRect(0, 0, W, H * 0.03);
 };
-
-function bez(a: [number, number], b: [number, number], c: [number, number], d: [number, number], t: number): [number, number] {
-  const u = 1 - t;
-  return [
-    u * u * u * a[0] + 3 * u * u * t * b[0] + 3 * u * t * t * c[0] + t * t * t * d[0],
-    u * u * u * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * c[1] + t * t * t * d[1],
-  ];
-}
 
 // ---------------------------------------------------------------------------
 
@@ -580,5 +439,13 @@ export function clothDesign(id: ClothId): ClothDesign {
   const [paint, w, h, tileW] = DESIGNS[id];
   const d: ClothDesign = { texture: canvas(w, h, paint, tileW !== null), tile: tileW === null ? null : [tileW, (tileW * h) / w] };
   made.set(id, d);
+  if (id === 'waves') {
+    // The wave itself is a picture: laid on the cloth as soon as it is here.
+    new THREE.ImageLoader().load(fresh('textures/ukiyo/noren-wave.png'), (img) => {
+      const c = d.texture.image as HTMLCanvasElement;
+      c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+      d.texture.needsUpdate = true;
+    });
+  }
   return d;
 }

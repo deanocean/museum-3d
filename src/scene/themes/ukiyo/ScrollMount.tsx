@@ -18,6 +18,7 @@ const GOLD = printMaterial({ color: '#d8bc72', shade: '#a68c50' });
 const ROLLER = printMaterial({ color: '#2a1f1a' });
 const KNOB = printMaterial({ color: '#efe6d0', shade: '#c4b99e' });
 const FRAME = printMaterial({ color: '#3a2a20', grain: 0.6, grainAxis: 'y', grainScale: 18 });
+const BACKING = printMaterial({ color: '#d8caa6', shade: '#b9a986', grain: 0.3, grainAxis: 'y', grainScale: 14 });
 const CORD = printMaterial({ color: '#7a2f2a' });
 
 export function ScrollMount({ width, height, centreY }: { width: number; height: number; centreY: number }) {
@@ -58,6 +59,13 @@ export function ScrollMount({ width, height, centreY }: { width: number; height:
       {/* Plain silk: the whole length of the scroll behind everything. */}
       <mesh material={SILK} position={[0, (tenTop + chiBottom) / 2, z - 0.006]}>
         <boxGeometry args={[mountW, tenTop - chiBottom, 0.008]} />
+      </mesh>
+      {/* Behind: the paper it is backed with, and the mounter's seal. */}
+      <mesh material={BACKING} position={[0, (tenTop + chiBottom) / 2, z - 0.012]}>
+        <boxGeometry args={[mountW - 0.05, tenTop - chiBottom - 0.03, 0.006]} />
+      </mesh>
+      <mesh material={CORD} position={[-mountW * 0.36, chiBottom + 0.3, z - 0.016]}>
+        <boxGeometry args={[0.07, 0.1, 0.004]} />
       </mesh>
       {strips.map(([x, y, w, h], i) => (
         <mesh key={i} material={BROCADE} position={[x, y, z + 0.002]}>

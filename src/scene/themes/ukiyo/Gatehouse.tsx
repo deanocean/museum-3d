@@ -160,6 +160,10 @@ export function Gatehouse() {
           <WallBays from={DOOR.half + 0.3} to={W} posts={[W - 0.13]} />
         </group>
       ))}
+      {/* The corner posts, closing the joint of the two walls. */}
+      {[-1, 1].map((s) => (
+        <Box key={s} at={[s * W, WALL_H / 2, -0.04]} size={[0.5, WALL_H, 0.6]} material={mats.timber} />
+      ))}
       {/* Gate posts and the lintel over the door. */}
       {[-1, 1].map((s) => (
         <Box key={s} at={[s * (DOOR.half + 0.17), WALL_H / 2, 0]} size={[0.36, WALL_H, 0.36]} material={mats.timber} />
@@ -174,9 +178,9 @@ export function Gatehouse() {
           <WallBays from={-L / 2} to={L / 2} posts={[-L / 2 + 0.13, -L / 6, L / 6, L / 2 - 0.13]} />
         </group>
       ))}
-      {/* The inside of the side walls, between the house wall and the passage. */}
+      {/* The inside of the side walls, between the house wall and the passage (just clear of the passage's own boards). */}
       {[-1, 1].map((s) => (
-        <Box key={s} at={[s * (W + DOOR.half) / 2, WALL_H / 2, L / 2]} size={[W - DOOR.half, WALL_H, L]} material={mats.board} />
+        <Box key={s} at={[s * (W + DOOR.half + 0.06) / 2, WALL_H / 2, L / 2]} size={[W - DOOR.half - 0.06, WALL_H, L]} material={mats.board} />
       ))}
 
       {/* Roof, gables, bargeboards, ridge. */}

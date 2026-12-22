@@ -30,6 +30,11 @@ export interface PrintOpts {
   fade?: { y0: number; y1: number; color: string };
   /** Roof tiles: rows running down each slope, this far apart (metres), with courses across them. */
   tiles?: number;
+  /**
+   * Round things printed as he prints the old plum: one grey, wiped to `color` along the underside and
+   * the edges turned away (a soft bokashi, no hard line between light and shade).
+   */
+  wipe?: string;
   side?: THREE.Side;
 }
 
@@ -67,6 +72,7 @@ const fragment = /* glsl */ `
   uniform vec3 uFadeColor;
   uniform vec3 uFade;       // y0, y1, on
   uniform float uTiles;
+  uniform vec4 uWipe;       // colour, on
   varying vec3 vW;
   varying vec3 vO;
   varying vec3 vN;
@@ -86,6 +92,22 @@ const fragment = /* glsl */ `
     // Two blocks: lit and shaded, with only a narrow step between them.
     float lit = smoothstep(0.02, 0.08, dot(n, uLight));
     vec3 col = mix(uShade, uColor, lit);
+
+    if (uWipe.w > 0.5) {
+      vec3 toEye = normalize(cameraPosition - vW);
+      float turned = 1.0 - abs(dot(n, toEye));
+      float rough = vnoise(vec2(vW.x + vW.z, vW.y) * 5.0) - 0.5;
+      // The underside's block has a cut edge, ragged as bark; only below it is the colour wiped.
+      float dy = n.y + 0.35 * rough;
+      float under = 0.62 * smoothstep(-0.2, -0.26, dy) + 0.33 * smoothstep(-0.3, -0.8, dy);
+      col = mix(uColor, uWipe.rgb, clamp(under + 0.35 * smoothstep(0.72, 0.8, turned + 0.2 * rough), 0.0, 1.0));
+      // Old bark: scales and scars cut dark into the grey, longer than they are wide.
+      vec2 q = vec2(vW.x * 0.8 + vW.z * 0.6, vW.y + 0.3 * vW.x);
+      float scar = vnoise(q * vec2(9.0, 4.0) + 3.0) * 0.65 + vnoise(q * vec2(21.0, 9.0)) * 0.35;
+      float sw = fwidth(scar);
+      float fine = 1.0 - smoothstep(0.08, 0.25, sw);
+      col = mix(col, uWipe.rgb, 0.55 * smoothstep(0.66 - sw, 0.66 + sw, scar) * fine);
+    }
 
     if (uFade.z > 0.5) {
       float t = smoothstep(uFade.x, uFade.y, vW.y);
@@ -155,6 +177,11 @@ const fragment = /* glsl */ `
   }
 `;
 
+function wipeOf(color?: string) {
+  const w = new THREE.Color(color ?? '#000000');
+  return new THREE.Vector4(w.r, w.g, w.b, color ? 1 : 0);
+}
+
 const cache = new Map<string, THREE.ShaderMaterial>();
 const _c = new THREE.Color();
 
@@ -186,6 +213,7 @@ export function printMaterial(opts: PrintOpts): THREE.ShaderMaterial {
         uPlank: { value: opts.planks ? new THREE.Vector4(opts.planks.axis === 'x' ? 0 : 1, opts.planks.width, opts.planks.length, 1) : new THREE.Vector4(0, 0, 0, 0) },
         uFadeColor: { value: new THREE.Color(opts.fade?.color ?? '#000000') },
         uTiles: { value: opts.tiles ?? 0 },
+        uWipe: { value: wipeOf(opts.wipe) },
         uFade: { value: new THREE.Vector3(opts.fade?.y0 ?? 0, opts.fade?.y1 ?? 1, opts.fade ? 1 : 0) },
       },
     ]),

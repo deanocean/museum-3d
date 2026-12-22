@@ -1,20 +1,22 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { fresh } from '../../../lib/fresh';
+import { COVERS_INK } from '../../post/Woodblock';
+import { LOOK } from './look';
 
 /**
- * The plum grove beyond the island's edges, as Hiroshige prints it behind the old tree: rows of
- * trees seen as a haze of blossom, each a pale mass dotted white and pink, with ink twigs
- * through it and dark trunks below. Painted on cards (a canvas per variant) and stood in three
- * rows along the west, north and east edges, the rows behind paler, so the grove closes round
- * the island and hides the sea. The cards write depth where painted, so the key block draws
- * their outline as it does the modelled trees'. Each card turns to face the eye.
+ * The plum grove beyond the island's edges, as Hiroshige prints it behind the old tree: row on row
+ * of low grey trees, straight shoots, small white flowers and red buds, standing in pale evening
+ * mist. The trees are drawn (scripts/ukiyo-art/draw_plum.py) and stood as cards, each turning to
+ * face the eye; every row back is a little paler and sinks a little deeper. The mist is laid by the page, in
+ * the sky's own horizon colour, so the grove's foot runs into the sky and into Fuji's misted foot
+ * behind it: the garden at the foot of the mountain, and no sea showing between the trunks.
  */
 
-const W_PX = 640;
-const H_PX = 480;
-const CARD_W = 5.2;
-const CARD_H = (CARD_W * H_PX) / W_PX;
+const PICTURES = ['textures/ukiyo/grove-1.png', 'textures/ukiyo/grove-2.png', 'textures/ukiyo/grove-3.png'];
+const ASPECT = 1152 / 1024;
+const CARD_H = 3.9;
 
 function rng(seed: number) {
   let s = seed >>> 0;
@@ -24,245 +26,192 @@ function rng(seed: number) {
   };
 }
 
-/** One card's painting: trunks, a mass of blossom haze, twigs and flowers in it. */
-function paintCard(seed: number): THREE.CanvasTexture {
-  const r = rng(seed * 7919 + 17);
-  const c = document.createElement('canvas');
-  c.width = W_PX;
-  c.height = H_PX;
-  const g = c.getContext('2d')!;
-  const ink = '#2f2826';
-
-  // Where the masses sit: two or three trees to a card.
-  const trees = 2 + Math.floor(r() * 2);
-  const crowns: { x: number; y: number; rx: number; ry: number }[] = [];
-  for (let i = 0; i < trees; i++) {
-    const x = W_PX * ((i + 0.5) / trees) + (r() - 0.5) * 60;
-    crowns.push({ x, y: H_PX * (0.3 + r() * 0.12), rx: W_PX / trees / 2 + 40 + r() * 30, ry: H_PX * (0.2 + r() * 0.06) });
+/**
+ * Where mist may lie: a band over the island's edges (room-local plan), thinning out over the lawn on
+ * one side and before the open water on the other, and never down the sea wall.
+ */
+const ashore = /* glsl */ `
+  float ashore(vec3 p) {
+    float sea = smoothstep(-14.5, -13.4, p.x) * (1.0 - smoothstep(8.6, 9.6, p.x)) * (1.0 - smoothstep(-39.5, -36.0, p.z));
+    float lawn = max(max(1.0 - smoothstep(-13.4, -12.2, p.x), smoothstep(7.2, 8.4, p.x)), 1.0 - smoothstep(-44.8, -43.9, p.z));
+    return sea * lawn * smoothstep(-0.25, 0.1, p.y);
   }
+`;
 
-  // Trunks: short, leaning, angular, forking into the crown.
-  const limbs: [number, number, number, number, number][] = [];
-  g.strokeStyle = ink;
-  g.lineCap = 'round';
-  for (const cr of crowns) {
-    let x = cr.x + (r() - 0.5) * 50;
-    let y = H_PX;
-    const fy = cr.y + cr.ry * (0.6 + r() * 0.3);
-    let w = 14 + r() * 6;
-    const steps = 4;
-    for (let k = 0; k < steps; k++) {
-      const nx = x + (r() - 0.5) * 40;
-      const ny = y - (H_PX - fy) / steps;
-      limbs.push([x, y, nx, ny, w]);
-      x = nx;
-      y = ny;
-      w *= 0.9;
-    }
-    for (let b = 0; b < 3 + Math.floor(r() * 2); b++) {
-      let bx = x;
-      let by = y;
-      let bw = w * 0.6;
-      let ang = -Math.PI / 2 + (r() - 0.5) * 2.2;
-      for (let k = 0; k < 3; k++) {
-        const L = 30 + r() * 40;
-        const nx = bx + Math.cos(ang) * L;
-        const ny = by + Math.sin(ang) * L;
-        limbs.push([bx, by, nx, ny, bw]);
-        bx = nx;
-        by = ny;
-        bw *= 0.65;
-        ang += (r() - 0.5) * 1.2;
-      }
-    }
+const cardVertex = /* glsl */ `
+  uniform mat4 uToLocal;
+  varying vec3 vP;
+  varying vec2 vUv;
+  varying float vSeed;
+  varying float vY;
+  void main() {
+    vUv = uv;
+    vec4 w = modelMatrix * vec4(position, 1.0);
+    vY = w.y;
+    vP = (uToLocal * w).xyz;
+    vSeed = modelMatrix[3].x * 1.7 + modelMatrix[3].z * 2.3;
+    gl_Position = projectionMatrix * viewMatrix * w;
   }
-  const strokeLimbs = (scale: number) => {
-    for (const [x0, y0, x1, y1, w] of limbs) {
-      g.lineWidth = Math.max(1.2, w * scale);
-      g.beginPath();
-      g.moveTo(x0, y0);
-      g.lineTo(x1, y1);
-      g.stroke();
-    }
-  };
-
-  // The haze: a union of rounded lobes about each crown, one pale colour.
-  const lobes: [number, number, number][] = [];
-  for (const cr of crowns) {
-    for (let k = 0; k < 26; k++) {
-      const a = r() * Math.PI * 2;
-      const d = Math.sqrt(r());
-      // Kept inside the card, so no lobe is cut off in a straight edge.
-      const rad = 22 + r() * 30;
-      const x = Math.min(W_PX - rad - 3, Math.max(rad + 3, cr.x + Math.cos(a) * cr.rx * d * 0.85));
-      const y = Math.max(rad + 3, cr.y + Math.sin(a) * cr.ry * d * 0.8);
-      lobes.push([x, y, rad]);
-    }
+`;
+const cardFragment = /* glsl */ `
+  uniform sampler2D uMap;
+  uniform float uFar;
+  uniform float uMist;    // how high this row stands in the mist, metres
+  uniform vec3 uHaze;
+  varying vec2 vUv;
+  varying float vSeed;
+  varying float vY;
+  varying vec3 vP;
+  ${ashore}
+  void main() {
+    vec4 t = texture2D(uMap, vUv);
+    vec3 tree = mix(t.rgb, uHaze, uFar);
+    // The mist over its foot: level, its upper edge wandering, wiped out toward the card's sides.
+    float edge = uMist * (0.75 + 0.25 * sin(vUv.x * 7.0 + vSeed) + 0.12 * sin(vUv.x * 17.0 + vSeed * 2.0));
+    float sides = smoothstep(0.0, 0.22, min(vUv.x, 1.0 - vUv.x));
+    float mist = (1.0 - smoothstep(edge * 0.35, edge, vY)) * sides * 0.85 * ashore(vP);
+    float a = max(t.a, mist);
+    if (a < 0.02) discard;
+    gl_FragColor = vec4(mix(tree, uHaze, mist * mix(0.75, 1.0, 1.0 - t.a)), a);
   }
-  const massPath = new Path2D();
-  for (const [x, y, rad] of lobes) {
-    massPath.moveTo(x + rad, y);
-    massPath.arc(x, y, rad, 0, Math.PI * 2);
+`;
+
+const bankVertex = /* glsl */ `
+  uniform mat4 uToLocal;
+  varying vec2 vUv;
+  varying vec3 vP;
+  void main() {
+    vUv = uv;
+    vP = (uToLocal * modelMatrix * vec4(position, 1.0)).xyz;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
-  strokeLimbs(1);
-  g.fillStyle = '#f2e2df';
-  g.fill(massPath);
-
-  // Inside the haze: a paler bloom toward the top, ink twigs, then the flowers.
-  g.save();
-  g.clip(massPath);
-  const grad = g.createLinearGradient(0, 0, 0, H_PX * 0.7);
-  grad.addColorStop(0, 'rgba(255,250,244,0.9)');
-  grad.addColorStop(1, 'rgba(255,250,244,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, W_PX, H_PX);
-  g.globalAlpha = 0.7;
-  strokeLimbs(0.35);
-  g.globalAlpha = 1;
-  g.strokeStyle = ink;
-  for (let k = 0; k < 60; k++) {
-    // Twigs: short, straight, mostly rising.
-    const [x, y] = lobes[Math.floor(r() * lobes.length)];
-    const a = -Math.PI / 2 + (r() - 0.5) * 1.6;
-    const L = 18 + r() * 30;
-    g.lineWidth = 1.3;
-    g.beginPath();
-    g.moveTo(x, y + 10);
-    g.lineTo(x + Math.cos(a) * L, y + 10 + Math.sin(a) * L);
-    g.stroke();
+`;
+const bankFragment = /* glsl */ `
+  uniform vec3 uHaze;
+  varying vec2 vUv;
+  varying vec3 vP;
+  void main() {
+    float x = vUv.x;
+    // A long tongue of mist (suyari-gasumi): it thins to a low point at either end, clear of the sea wall.
+    float taper = smoothstep(0.0, 0.4, min(x, 1.0 - x));
+    float top = (0.72 + 0.14 * sin(x * 9.0) + 0.08 * sin(x * 23.0 + 1.0)) * (0.3 + 0.7 * taper);
+    float a = (1.0 - smoothstep(top * 0.45, top, vUv.y)) * smoothstep(0.0, 0.3, min(x, 1.0 - x)) * smoothstep(-0.3, 0.15, vP.y);
+    if (a < 0.02) discard;
+    gl_FragColor = vec4(uHaze, a);
   }
-  for (let k = 0; k < 900; k++) {
-    const [x, y, rad] = lobes[Math.floor(r() * lobes.length)];
-    const a = r() * Math.PI * 2;
-    const d = Math.sqrt(r()) * rad;
-    const px = x + Math.cos(a) * d;
-    const py = y + Math.sin(a) * d;
-    const pink = r() < 0.18;
-    g.fillStyle = pink ? '#e4a3ae' : r() < 0.5 ? '#fffaf2' : '#f8ece6';
-    const fr = 1.8 + r() * 2.2;
-    for (let p = 0; p < 5; p++) {
-      const pa = (p / 5) * Math.PI * 2;
-      g.beginPath();
-      g.arc(px + Math.cos(pa) * fr * 0.6, py + Math.sin(pa) * fr * 0.6, fr * 0.55, 0, Math.PI * 2);
-      g.fill();
-    }
-  }
-  g.restore();
+`;
 
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
-}
-
-const VARIANTS = 4;
-
-function hazeMaterial(map: THREE.Texture, far: number): THREE.ShaderMaterial {
-  const m = new THREE.ShaderMaterial({
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      #include <fog_pars_vertex>
-      void main() {
-        vUv = uv;
-        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-        gl_Position = projectionMatrix * mvPosition;
-        #include <fog_vertex>
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform sampler2D uMap;
-      uniform float uFar;
-      uniform vec3 uHaze;
-      varying vec2 vUv;
-      #include <fog_pars_fragment>
-      void main() {
-        vec4 t = texture2D(uMap, vUv);
-        if (t.a < 0.5) discard;
-        // Rows further back sink into the evening haze.
-        gl_FragColor = vec4(mix(t.rgb, uHaze, uFar), 1.0);
-        #include <fog_fragment>
-      }`,
-    uniforms: THREE.UniformsUtils.merge([
-      THREE.UniformsLib.fog,
-      { uMap: { value: null }, uFar: { value: far }, uHaze: { value: new THREE.Color('#e8c7c4') } },
-    ]),
-    fog: true,
-    side: THREE.DoubleSide,
-  });
-  m.uniforms.uMap.value = map;
-  return m;
-}
-
-// Rows: (x0, z0, x1, z1, how far back 0..1). Keep clear of the teahouse (x 3.2..8.2 on the north side).
 // Rows: (x0, z0, x1, z1, how far back 0..1), all inside the island's stone edge so the grass hides
 // the sunk rows' feet. The west side, which faces the wave pier, has only the low rows, so from
 // the pier one still sees the island's own trees above them. Keep clear of the teahouse.
-const ROWS: [number, number, number, number, number][] = [
-  [-13.2, -45.2, 8.4, -45.2, 0.0],
-  [-13.5, -45.5, 8.6, -45.5, 0.25],
-  [-13.8, -45.8, 8.8, -45.8, 0.45],
-  [-13.4, -44.6, -13.4, -36.4, 0.25],
-  [-13.8, -45.2, -13.8, -35.8, 0.45],
-  [8.2, -44.4, 8.2, -36.4, 0.0],
-  [8.5, -45.0, 8.5, -35.8, 0.25],
-  [8.8, -45.6, 8.8, -35.2, 0.45],
+const ROWS: readonly (readonly [number, number, number, number, number])[] = [
+  [-13.8, -45.8, 8.8, -45.8, 0.62],
+  [-13.5, -45.5, 8.6, -45.5, 0.38],
+  [-13.2, -45.1, 8.4, -45.1, 0.12],
+  [-13.8, -45.2, -13.8, -36.4, 0.62],
+  [-13.4, -44.6, -13.4, -37.2, 0.38],
+  [8.8, -45.6, 8.8, -36.0, 0.62],
+  [8.5, -45.0, 8.5, -36.4, 0.38],
+  [8.2, -44.4, 8.2, -37.0, 0.12],
 ];
-const CENTRE = new THREE.Vector2(-2, -40);
+
+/** Mist standing just outside the island's edge, behind every row: it hides the sea beyond. [x0, z0, x1, z1, height] */
+const MIST_BANKS: readonly (readonly [number, number, number, number, number])[] = [
+  [-17.5, -46.4, 13.0, -46.4, 3.4],
+  [-14.4, -47.4, -14.4, -34.8, 1.7],
+  [9.4, -47.4, 9.4, -34.2, 2.6],
+];
 
 export function PlumHaze() {
-  const { textures, materials, cards } = useMemo(() => {
-    const textures = Array.from({ length: VARIANTS }, (_, i) => paintCard(i + 1));
+  const world = useMemo(() => {
+    const toLocal = { value: new THREE.Matrix4() };
+    const loader = new THREE.TextureLoader();
+    const textures = PICTURES.map((p) => {
+      const t = loader.load(fresh(p));
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 8;
+      return t;
+    });
+    const plane = new THREE.PlaneGeometry(CARD_H * ASPECT, CARD_H).translate(0, CARD_H / 2 - 0.05, 0);
     const materials = new Map<string, THREE.ShaderMaterial>();
+    // No depth from either: the ink pass would ring every twig again (they are drawn with their ink), and
+    // the mist has no edge. Drawn after the solid things, back to front.
+    const soft = { ...COVERS_INK, depthWrite: false, side: THREE.DoubleSide, fog: false } as const;
     const mat = (v: number, far: number) => {
       const key = `${v}:${far}`;
       let m = materials.get(key);
       if (!m) {
-        m = hazeMaterial(textures[v], far);
+        m = new THREE.ShaderMaterial({
+          vertexShader: cardVertex,
+          fragmentShader: cardFragment,
+          uniforms: { uMap: { value: textures[v] }, uFar: { value: far }, uMist: { value: 0.7 + 1.5 * far }, uHaze: { value: LOOK.horizon }, uToLocal: toLocal },
+          ...soft,
+        });
         materials.set(key, m);
       }
       return m;
     };
     const r = rng(4242);
-    const cards: { pos: [number, number, number]; yaw: number; scale: number; mat: THREE.ShaderMaterial }[] = [];
+    const cards: { pos: [number, number, number]; scale: [number, number, number]; mat: THREE.ShaderMaterial }[] = [];
     ROWS.forEach(([x0, z0, x1, z1, far], ri) => {
       const L = Math.hypot(x1 - x0, z1 - z0);
-      const step = CARD_W * 0.48;
-      for (let s = (ri % 3) * step * 0.33; s <= L; s += step * (0.85 + 0.3 * r())) {
+      const step = CARD_H * 0.6;
+      for (let s = (ri % 3) * step * 0.33; s <= L; s += step * (0.8 + 0.4 * r())) {
         const x = x0 + ((x1 - x0) * s) / L;
         const z = z0 + ((z1 - z0) * s) / L;
-        if (z < -44.8 && x > 3.0 && x < 8.0 && far < 0.4) continue;
-        // Face the island's middle, so from inside each card is seen nearly square on.
-        const yaw = Math.atan2(CENTRE.x - x, CENTRE.y - z);
-        const scale = (0.75 + 0.25 * r()) * (1 + far * 0.25);
-        // The rows behind stand lower (their trunks sunk), so their crowns fill in under the near row's.
-        cards.push({ pos: [x, -far * 4.2, z], yaw, scale, mat: mat(Math.floor(r() * VARIANTS), far) });
+        const k = (0.8 + 0.35 * r()) * (1 + far * 0.25);
+        const v = Math.floor(r() * PICTURES.length);
+        // Mirrored at random, so the three pictures do not repeat in step.
+        const flip = r() < 0.5 ? -1 : 1;
+        // Clear of the teahouse in the north-east corner: nothing in front of its back wall.
+        if (z < -44.8 && x > 2.5 && x < 8.5 && far < 0.5) continue;
+        if (x > 8 && far < 0.3 && z < -40.5) continue;
+        // The rows behind stand lower, their crowns filling in over the near row's.
+        cards.push({ pos: [x, -far * 1.1, z], scale: [k * flip, k, k], mat: mat(v, far) });
       }
     });
-    return { textures, materials, cards };
+    const mist = new THREE.ShaderMaterial({ vertexShader: bankVertex, fragmentShader: bankFragment, uniforms: { uHaze: { value: LOOK.horizon }, uToLocal: toLocal }, ...soft });
+    const banks = MIST_BANKS.map(([x0, z0, x1, z1, h]) => {
+      const L = Math.hypot(x1 - x0, z1 - z0);
+      return {
+        geometry: new THREE.PlaneGeometry(L, h + 0.6),
+        position: [(x0 + x1) / 2, h / 2 - 0.3, (z0 + z1) / 2] as [number, number, number],
+        yaw: Math.atan2(-(z1 - z0), x1 - x0),
+      };
+    });
+    return { textures, plane, materials, cards, mist, banks, toLocal };
   }, []);
-  const geometry = useMemo(() => new THREE.PlaneGeometry(CARD_W, CARD_H).translate(0, CARD_H / 2 - 0.05, 0), []);
   useEffect(
     () => () => {
-      geometry.dispose();
-      textures.forEach((t) => t.dispose());
-      materials.forEach((m) => m.dispose());
+      world.plane.dispose();
+      world.mist.dispose();
+      world.banks.forEach((b) => b.geometry.dispose());
+      world.textures.forEach((t) => t.dispose());
+      world.materials.forEach((m) => m.dispose());
     },
-    [geometry, textures, materials],
+    [world],
   );
   // Each card turns about its trunk to face the eye, so from the pier or the lagoon outside the
-  // grove it never shows as a thin pink sheet edge-on.
+  // grove it never shows as a thin sheet edge-on.
   const group = useRef<THREE.Group>(null);
   const eye = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera }) => {
     const g = group.current;
     if (!g) return;
+    if (g.parent?.parent) world.toLocal.value.copy(g.parent.parent.matrixWorld).invert();
     g.worldToLocal(camera.getWorldPosition(eye));
     for (const m of g.children) m.rotation.y = Math.atan2(eye.x - m.position.x, eye.z - m.position.z);
   });
   return (
-    <group ref={group}>
-      {cards.map((c, i) => (
-        <mesh key={i} geometry={geometry} material={c.mat} position={c.pos} rotation={[0, c.yaw, 0]} scale={c.scale} />
+    <group userData={{ bake: 'skip' }}>
+      {world.banks.map((b, i) => (
+        <mesh key={i} geometry={b.geometry} material={world.mist} position={b.position} rotation-y={b.yaw} renderOrder={-1} />
       ))}
+      <group ref={group}>
+        {world.cards.map((c, i) => (
+          <mesh key={i} geometry={world.plane} material={c.mat} position={c.pos} scale={c.scale} />
+        ))}
+      </group>
     </group>
   );
 }

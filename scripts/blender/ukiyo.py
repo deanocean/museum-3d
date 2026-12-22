@@ -8,15 +8,12 @@ Writes public/models/ukiyo/ukiyo.gltf.json (buffers embedded), one mesh per
 print colour, named for the page to give each its block colour
 (src/scene/themes/ukiyo/models.tsx):
 
-  wave            the Great Wave and the smaller waves round it; UV = (metres
-                  round the profile from the back foot, metres along the
-                  crest), COLOR_0.r = metres from the lip's edge (/16, +0.5),
-                  COLOR_0.g = how far the wave has curled (0..1)
-  wave-foam       the claws, the rim of the lip and the spray
-  boat, rowers    three oshiokuri boats in the trough
+  (no Great Wave here: the open sea's rollers are the sea shader's, FarWorld.tsx)
+  boat-*          an empty oshiokuri boat (the page sets out copies)
+  bridge-*        the great bridge, with raft and umbrella-*
   plum-*          the plum island (bark, white and red blossom, props)
   island-*        ground, path, stone edge
-  fence, people-*, teahouse-*
+  fence, teahouse-*
 
 Room-local coordinates are three.js's (x right, y up, z toward the viewer;
 north is -z); Blender's are (x, -z, y): everything goes through B() and the
@@ -223,267 +220,241 @@ def catmull(pts, per):
     return out
 
 
-# ---- the Great Wave ---------------------------------------------------------------------------
-#
-# A swell lofted along its crest, rising out of the sea, curling over into the hollow and
-# breaking into claws at the lip, then sinking back. Seen from the wave pier (station W) as
-# Hokusai drew it: the wave on the left, its lip reaching right over the trough and the
-# boardwalk, Fuji small beneath the claws; the boats in the trough.
-#
-# The profile is drawn in (s, h): s metres toward the lip (east, +x), h metres above the
-# water. FULL is the wave about to break; SWELL, with as many points in the same order, the
-# hump it grows from (its lip and hollow folded down the front slope).
-
-FULL = [
-    (-12.0, -1.2), (-8.5, 0.1), (-5.5, 1.5), (-3.2, 3.5), (-1.4, 6.2), (0.2, 9.2), (2.0, 11.7),  # back, hollowed, to the crest
-    (4.4, 13.1), (7.0, 13.0), (9.0, 11.9), (10.2, 10.3), (10.5, 9.0), (10.1, 8.2),  # the crest is the lip, hooking forward and down to its edge (index 12)
-    (9.5, 8.6), (8.7, 9.8), (7.3, 10.9), (5.6, 11.4), (3.7, 11.1), (2.0, 9.9), (0.8, 7.9), (0.2, 5.5),  # under the lip
-    (0.1, 3.1), (0.6, 1.3), (1.7, 0.1), (3.5, -0.7), (5.6, -1.2),  # the hollow down to the foot
-]
-TIP_I = 12
-CREST_I = 6
-PIVOT = (-7.0, -1.2)  # smaller waves are the big one scaled about a point low on its back
-
-
-def swell_profile():
-    pts = FULL[: CREST_I + 1]
-    rest = len(FULL) - CREST_I - 1
-    for i in range(rest):
-        t = (i + 1) / rest
-        pts.append((2.6 + 5.4 * t, 12.6 - 13.8 * (t ** 0.85)))
-    return pts
-
-
-SWELL = swell_profile()
-PER = 5  # samples per profile segment
-
-
-def profile(k, size, wob=0.0):
-    """The profile curled k (0 swell .. 1 breaking), scaled `size` about PIVOT; `wob` (-1..1)
-    pushes the lip out and down or draws it back, so its edge is never a straight line."""
-    e = k * k * (3 - 2 * k)
-    pts = []
-    for i, (a, b) in enumerate(zip(SWELL, FULL)):
-        s, h = lerp(a[0], b[0], e), lerp(a[1], b[1], e)
-        w = math.exp(-(((i - TIP_I) / 2.2) ** 2)) * e
-        s += wob * 1.9 * w
-        h -= wob * 1.3 * w
-        pts.append((PIVOT[0] + (s - PIVOT[0]) * size, PIVOT[1] + (h - PIVOT[1]) * size))
-    return catmull(pts, PER)
-
-
-def wave(m_body, m_foam, m_spray, *, z0, z1, x_at, k_at, size_at, nv=80, seed=0, spray=600, keep_out=None):
-    """One wave along z0 -> z1 (north is more negative). x_at(v, k), k_at(v), size_at(v) for v in 0..1."""
-    r = random.Random(seed)
-    rows = []
-    tips = []  # (point, forward, k, v, size) for every ring
-    uppers = []
-    for j in range(nv + 1):
-        v = j / nv
-        z = lerp(z0, z1, v)
-        k = k_at(v)
-        amp = size_at(v)
-        prof = profile(k, amp, noise.noise(V(z * 0.33, seed * 1.7, 0.5)) * 1.4 + noise.noise(V(z * 1.1, seed, 2.0)) * 0.5)
-        x0 = x_at(v, k)
-        # Arc length round the profile, and where the lip's edge falls on it.
-        arc = [0.0]
-        for i in range(1, len(prof)):
-            arc.append(arc[-1] + math.dist(prof[i], prof[i - 1]))
-        tip_arc = arc[TIP_I * PER]
-        row = []
-        for i, (s, h) in enumerate(prof):
-            d = arc[i] - tip_arc
-            row.append(m_body.vert((x0 + s, SEA + h, z), uv=(arc[i], (z0 - z)), col=(d / 40 + 0.5, k, amp, 1.0)))
-        rows.append(row)
-        ts, th = prof[TIP_I * PER]
-        ps, ph = prof[TIP_I * PER - 1]
-        tips.append((V(x0 + ts, SEA + th, z), V(ts - ps, th - ph, 0).normalized(), k, v, amp))
-        # A second row of claws reaches out from higher on the lip: where, and which way is out.
-        ui = TIP_I * PER - 7
-        us, uh = prof[ui]
-        ta = V(prof[ui + 1][0] - prof[ui - 1][0], prof[ui + 1][1] - prof[ui - 1][1], 0).normalized()
-        uppers.append((V(x0 + us, SEA + uh, z), V(-ta.y, ta.x, 0)))
-    m_body.grid(rows)
-
-    # The claws: from the lip's edge the foam reaches out and down in fingers, each hooking
-    # back under itself and splitting into talons, as Hokusai cut them.
-    drops = []
-    zlen = abs(z1 - z0)
-    n_claw = int(zlen / 0.4)
-    for c in range(n_claw):
-        v = (c + r.uniform(0.2, 0.8)) / n_claw
-        j = min(int(v * nv), nv)
-        p, fwd, k, _, amp = tips[j]
-        g = smooth(0.4, 0.9, k) * amp
-        if g < 0.12:
-            continue
-        # Fewer, smaller claws on the small waves.
-        if amp < 0.5 and r.random() > 0.3 + amp:
-            continue
-        base = p + V(0, r.uniform(-0.15, 0.1), r.uniform(-0.12, 0.12)) * amp
-        length = r.uniform(2.0, 3.2) * g
-        # Start pointing along the lip's way (out and down), curl further down and back under.
-        a0 = math.atan2(fwd.y, fwd.x) + r.uniform(1.3, 2.1)
-        curl = r.uniform(2.6, 3.6)
-        side = V(0, 0, 1)
-        lat = r.uniform(-0.35, 0.35)
-
-        def hook(start, ang0, L, curl, rad, n=13, lat=0.0):
-            pts = [start]
-            q = start.copy()
-            for i in range(1, n):
-                t = i / (n - 1)
-                ang = ang0 - curl * (t ** 1.6)
-                step = L / (n - 1) * (1.15 - 0.5 * t)
-                q = q + V(math.cos(ang), math.sin(ang), 0) * step + side * (lat * step)
-                pts.append(q)
-            radii = [rad * (1 - 0.92 * (i / (n - 1)) ** 0.9) for i in range(n)]
-            return pts, radii
-
-        pts, radii = hook(base, a0, length, curl, 0.3 * g, lat=lat)
-        tube(m_foam, pts, radii, sides=7, flat=0.35, up=V(0, 0, 1))
-        # Talons: from along the claw, shorter hooks fanning to either side.
-        for b in range(r.randint(2, 4)):
-            at = r.uniform(0.25, 0.7)
-            i = int(at * (len(pts) - 1))
-            q = pts[i]
-            tang = pts[min(i + 1, len(pts) - 1)] - pts[i]
-            ang = math.atan2(tang.y, tang.x) + r.uniform(0.2, 0.9) * r.choice((-1, 1))
-            tp, tr = hook(q, ang, length * r.uniform(0.3, 0.5), r.uniform(2.4, 3.8), radii[i] * 0.75, n=9, lat=r.uniform(-0.9, 0.9))
-            tube(m_foam, tp, tr, sides=6, flat=0.4, up=V(0, 0, 1))
-            drops.append((tp[-1], amp))
-        drops.append((pts[-1], amp))
-        drops.append((pts[len(pts) // 2], amp))
-        # The upper row: shorter, reaching out from the lip's face and hooking down over the first.
-        if r.random() < 0.7:
-            up_p, up_n = uppers[j]
-            ua = math.atan2(up_n.y, up_n.x) + r.uniform(-0.5, -0.1)
-            ul = length * r.uniform(0.45, 0.7)
-            tp, tr = hook(up_p + V(0, 0, r.uniform(-0.15, 0.15)), ua, ul, r.uniform(2.6, 3.4), 0.24 * g, n=11, lat=r.uniform(-0.4, 0.4))
-            tube(m_foam, tp, tr, sides=6, flat=0.4, up=V(0, 0, 1))
-            for b in range(r.randint(1, 2)):
-                i = int(r.uniform(0.3, 0.6) * (len(tp) - 1))
-                tang = tp[i + 1] - tp[i]
-                ang = math.atan2(tang.y, tang.x) + r.uniform(0.3, 0.9) * r.choice((-1, 1))
-                bp, br = hook(tp[i], ang, ul * r.uniform(0.35, 0.5), r.uniform(2.4, 3.6), tr[i] * 0.75, n=8, lat=r.uniform(-0.8, 0.8))
-                tube(m_foam, bp, br, sides=6, flat=0.4, up=V(0, 0, 1))
-
-    # Spray: drops flung out from the claws, frozen as they fall (the print's white flecks).
-    if spray and drops:
-        per = max(1, int(spray * 1.6) // len(drops))
-        for d, sz in drops:
-            for _ in range(per):
-                u = r.random()
-                q = d + V(0.5 + 2.6 * u, 0.4 - 3.6 * u * u, r.uniform(-0.8, 0.8)) * sz + V(r.uniform(-0.3, 0.3), r.uniform(-0.3, 0.3), r.uniform(-0.3, 0.3)) * sz
-                if q.y < SEA + 0.3:
-                    continue
-                if keep_out and keep_out(q):
-                    continue
-                rr = r.uniform(0.035, 0.08) * (1.2 - 0.6 * u) * max(sz, 0.5)
-                fleck(m_spray, q, rr, r)
-    return tips
-
-
-def great_wave():
-    body, foam, spray = Mesh(), Mesh(), Mesh()
-
-    # Along the crest, from beside the wave pier (south) to past the plum island (north).
-    Z0, Z1 = -23.0, -51.0
-
-    def zv(v):
-        return lerp(Z0, Z1, v)
-
-    def size_at(v):
-        z = zv(v)
-        return 0.03 + 0.97 * smooth(-31.0, -35.0, z) ** 0.7 * (1 - 0.75 * smooth(-37.0, -49.0, z)) * (1 - smooth(-47.0, -51.0, z))
-
-    def k_at(v):
-        z = zv(v)
-        return 0.6 + 0.4 * smooth(-31.0, -34.5, z) * (1 - smooth(-40.0, -50.0, z))
-
-    def x_at(v, k):
-        z = zv(v)
-        x = -22.2 + 0.6 * math.sin(math.pi * v)
-        # Its foot never reaches the boardwalk (x -12) or the island (x -14 north of z -34).
-        sz = size_at(v)
-        e = k * k * (3 - 2 * k)
-        foot = PIVOT[0] + (lerp(SWELL[-1][0], FULL[-1][0], e) - PIVOT[0]) * sz
-        limit = -13.0 if z > -33.5 else -14.8
-        return min(x, limit - foot)
-
-    # No spray where people walk: on the boardwalk under the lip, keep it above head height.
-    def keep_out(q):
-        on_walk = -12.6 < q.x < -8.8 and q.z > -34.5
-        on_island = q.x > -14.6 and q.z <= -33.5
-        return (on_walk or on_island) and q.y < 2.5
-
-    wave(body, foam, spray, z0=Z0, z1=Z1, x_at=x_at, k_at=k_at, size_at=size_at, nv=120, seed=1831, spray=700, keep_out=keep_out)
-
-    # More of the swell round the pier: smaller waves rising and curling on the open sea to the west.
-    for x, za, zb, sz, sd in [(-27.5, -14.0, -21.5, 0.3, 11), (-33.0, -24.0, -34.0, 0.45, 12), (-26.0, -6.0, -12.0, 0.2, 13)]:
-        wave(
-            body, foam, spray, z0=za, z1=zb,
-            x_at=lambda v, k, x=x: x + 0.4 * math.sin(math.pi * v),
-            k_at=lambda v: 0.6 + 0.4 * math.sin(math.pi * v) ** 2,
-            size_at=lambda v, sz=sz: 0.02 + sz * math.sin(math.pi * v) ** 1.4,
-            nv=36, seed=sd, spray=int(160 * sz),
-        )
-    build("wave", body, colors=True)
-    build("spray", spray)
-    return foam
-
-
 # ---- oshiokuri boats --------------------------------------------------------------------------
 
 
-def boat(hull, men, heads, at, heading, pitch=0.0, roll=0.0, rowers=8):
-    """A long, low fast boat (oshiokuri-bune): bow up at -z (local), the crew crouched in two rows."""
-    L, W, H = 7.6, 1.15, 0.42
-    from mathutils import Matrix
+def strip(m, a, b, flip=False):
+    """Faces between two rows of equal length."""
+    for i in range(len(a) - 1):
+        if flip:
+            m.face(b[i], b[i + 1], a[i + 1], a[i])
+        else:
+            m.face(a[i], a[i + 1], b[i + 1], b[i])
 
-    M = Matrix.Translation(Vector(at)) @ Matrix.Rotation(heading, 4, "Y") @ Matrix.Rotation(pitch, 4, "X") @ Matrix.Rotation(roll, 4, "Z")
-    n = 16
-    rows = []
-    for i in range(n + 1):
-        t = i / n  # 0 stern .. 1 bow
-        zl = L / 2 - L * t
-        half = W / 2 * (1 - (max(0, t - 0.55) / 0.45) ** 1.6) * (1 - 0.3 * (1 - t) ** 6)
-        half = max(half, 0.02)
-        sheer = H + 0.55 * max(0, t - 0.7) ** 2 / 0.09 * 0.25
-        keel = -0.05 + 0.25 * max(0, t - 0.75) / 0.25
-        sec = [(-half, sheer), (-half * 0.92, keel + 0.12), (0, keel), (half * 0.92, keel + 0.12), (half, sheer)]
-        row = [hull.vert(M @ Vector((x, y, zl))) for x, y in sec]
-        rows.append(row)
-    hull.grid(rows)
-    # Gunwale planks and thwarts: a deck a little below the sheer, so the boat reads hollow.
-    deck = []
+
+def boat(hull, inside, trim):
+    """
+    A long, low fast boat (oshiokuri-bune), empty: bow to -z, its stem raked up to a point, the
+    gunwale sweeping up to it; planks inside, thwarts across, the oars shipped along the thwarts.
+    """
+    L, W = 8.6, 1.9
+    n = 28
+
+    def station(t):
+        """t 0 stern .. 1 stem: half-beam, gunwale height, keel height."""
+        half = W / 2 * (1 - max(0.0, (t - 0.45) / 0.55) ** 2.1) * (0.72 + 0.28 * smooth(0, 0.3, t))
+        sheer = 0.6 + 0.95 * max(0.0, (t - 0.45) / 0.55) ** 2.4 + 0.14 * (1 - t) ** 3
+        keel = -0.3 + 1.13 * max(0.0, (t - 0.62) / 0.38) ** 2.2
+        return max(half, 0.035), sheer, keel
+
+    out, inn, gun_o, gun_i = [], [], [], []
     for i in range(n + 1):
         t = i / n
-        zl = L / 2 - L * t
-        half = W / 2 * (1 - (max(0, t - 0.55) / 0.45) ** 1.6) * 0.9
-        deck.append([hull.vert(M @ Vector((x, H * 0.55, zl))) for x in (-max(half, 0.02), max(half, 0.02))])
-    hull.grid(deck)
-    # The crew: hunched backs in two rows, heads bowed toward the bow.
-    for c in range(rowers):
-        side = -1 if c % 2 == 0 else 1
-        zl = L / 2 - 1.3 - (c // 2) * 1.15
-        # Bent low over the oars: a long, low back, the head tucked forward.
-        p = M @ Vector((side * 0.22, H * 0.55 + 0.17, zl))
-        blob(men, p, 0.3, sx=0.62, sy=0.45, sz=1.05, rot=heading, detail=1)
-        h = M @ Vector((side * 0.22, H * 0.55 + 0.27, zl - 0.36))
-        blob(heads, h, 0.1, sy=0.9, rot=heading, detail=1)
+        # The stem rakes forward as it rises.
+        half, sheer, keel = station(t)
+        z = L / 2 - L * t
+        rake = 0.55 * smooth(0.6, 1.0, t)
+        sec = [(-half, sheer, -rake), (-half * 0.8, lerp(keel, sheer, 0.42), -rake * 0.4), (-half * 0.3, keel, 0), (half * 0.3, keel, 0), (half * 0.8, lerp(keel, sheer, 0.42), -rake * 0.4), (half, sheer, -rake)]
+        out.append([hull.vert((x, y, z + dz)) for x, y, dz in sec])
+        k = max(0.0, 1 - 0.06 / half)
+        floor = max(keel + 0.1, 0.24)  # above the water even as she pitches
+        ins = [(-half * k, sheer - 0.02, -rake), (-half * 0.78 * k, lerp(floor, sheer, 0.4), -rake * 0.4), (-half * 0.3 * k, floor, 0), (half * 0.3 * k, floor, 0), (half * 0.78 * k, lerp(floor, sheer, 0.4), -rake * 0.4), (half * k, sheer - 0.02, -rake)]
+        inn.append([inside.vert((x, y, z + dz)) for x, y, dz in ins])
+        for side, rows in ((-1, gun_o), (1, gun_i)):
+            x0, x1 = side * (half + 0.035), side * max(half - 0.07, 0.0)
+            rows.append([trim.vert(p) for p in ((x0, sheer - 0.1, z - rake), (x0, sheer + 0.035, z - rake), (x1, sheer + 0.035, z - rake), (x1, sheer - 0.06, z - rake))])
+    for a_, b_ in zip(out, out[1:]):
+        strip(hull, a_, b_, flip=True)
+    for a_, b_ in zip(inn, inn[1:]):
+        strip(inside, a_, b_)
+    for rows in (gun_o, gun_i):
+        for a_, b_ in zip(rows, rows[1:]):
+            # A closed bar, wound once: doubled faces are thrown away at random and leave it notched.
+            flip = rows is gun_i
+            for k in range(4):
+                k1 = (k + 1) % 4
+                trim.face(*((a_[k], b_[k], b_[k1], a_[k1]) if flip else (a_[k1], b_[k1], b_[k], a_[k])))
+    hull.face(*out[0])
+    hull.face(*reversed(out[0]))
+    X, Z = V(1, 0, 0), V(0, 0, 1)
+    for t in (0.12, 0.3, 0.46, 0.62, 0.76):
+        half, sheer, _ = station(t)
+        box(trim, V(0, sheer - 0.14, L / 2 - L * t), X, Z, 2 * half - 0.1, 0.05, 0.24)
+    # Four oars shipped, blades aft.
+    for x, dz in ((-0.42, 0.0), (-0.3, 0.35), (0.3, 0.1), (0.42, -0.25)):
+        tube(trim, [V(x, 0.5, -1.9 + dz), V(x * 1.04, 0.53, 2.6 + dz)], [0.03, 0.03], sides=6, cap_start=True)
+        box(trim, V(x * 1.05, 0.54, 3.1 + dz), X, Z, 0.16, 0.03, 1.1)
 
 
 def boats():
-    hull, men, heads = Mesh(), Mesh(), Mesh()
-    # Riding the swell: bows up the slopes, heeled over.
-    boat(hull, men, heads, (-15.3, SEA + 0.15, -36.0), 0.04, pitch=-0.14, roll=0.18)
-    boat(hull, men, heads, (-21.8, SEA + 0.45, -27.2), 0.42, pitch=0.26, roll=-0.16, rowers=6)
-    boat(hull, men, heads, (-18.2, SEA + 0.5, -45.5), -0.1, pitch=0.24, roll=0.22)
-    build("boat", hull, smooth_shade=False)
-    build("rowers", men)
-    build("rower-heads", heads)
+    # Empty: no figures anywhere in the floating world (Dean, 12/18). Built level at the origin, bow
+    # to -z; the page (themes/ukiyo/models.tsx, BOATS) sets copies on the water west of the pier and
+    # lets them ride the open sea's rollers.
+    hull, inside, trim = Mesh(), Mesh(), Mesh()
+    boat(hull, inside, trim)
+    build("boat-hull", hull)
+    build("boat-inside", inside)
+    build("boat-trim", trim, smooth_shade=False)
 
+
+# ---- the great bridge --------------------------------------------------------------------------
+#
+# Shin-Ohashi as Hiroshige draws it in the shower: a long arch of pale boards between low
+# railings the colour of fresh-cut wood, standing on tall grey trestles braced with crosses.
+# The arch's height is bridgeY() in src/content/rooms/ukiyo.ts; the walk follows it.
+
+BRIDGE = (2.5, -34.0, 5.5, -7.0)
+BAY = (5.5, -23.0, 7.5, -17.0)
+RISE = 1.7
+
+
+def bridge_y(z):
+    u = (2 * z - BRIDGE[1] - BRIDGE[3]) / (BRIDGE[3] - BRIDGE[1])
+    return 0.0 if abs(u) >= 1 else RISE * (1 + math.cos(math.pi * u)) / 2
+
+
+def bridge():
+    deck, rail, timber, cap = Mesh(), Mesh(), Mesh(), Mesh()
+    X, Z, UP = V(1, 0, 0), V(0, 0, 1), V(0, 1, 0)
+
+    def slab(m, x0, x1, z0, z1, top, thick, n):
+        rows = []
+        for i in range(n + 1):
+            z = lerp(z0, z1, i / n)
+            y = bridge_y(z) + top
+            rows.append([m.vert((x0, y - thick, z)), m.vert((x0, y, z)), m.vert((x1, y, z)), m.vert((x1, y - thick, z))])
+        for a_, b_ in zip(rows, rows[1:]):
+            for k in range(4):
+                k1 = (k + 1) % 4
+                m.face(a_[k], b_[k], b_[k1], a_[k1])
+        m.face(rows[0][0], rows[0][1], rows[0][2], rows[0][3])
+        m.face(rows[-1][3], rows[-1][2], rows[-1][1], rows[-1][0])
+
+    slab(deck, BRIDGE[0], BRIDGE[2], BRIDGE[1], BRIDGE[3], 0.0, 0.07, 54)
+    slab(deck, BAY[0] - 0.02, BAY[2], BAY[1], BAY[3], 0.0, 0.07, 14)
+    # The great beams under the boards, their ends standing out a little; a pale edge board over them.
+    for x in (BRIDGE[0] + 0.12, 4.0, BRIDGE[2] - 0.12):
+        slab(timber, x - 0.11, x + 0.11, BRIDGE[1] + 0.05, BRIDGE[3] - 0.05, -0.07, 0.3, 54)
+    slab(timber, BAY[2] - 0.32, BAY[2] - 0.1, BAY[1] + 0.05, BAY[3] - 0.05, -0.07, 0.3, 14)
+    for x in (BRIDGE[0], BRIDGE[2]):
+        slab(rail, x - 0.03, x + 0.03, BRIDGE[1], BRIDGE[3], 0.09, 0.2, 54)
+    slab(rail, BAY[2] - 0.03, BAY[2] + 0.03, BAY[1], BAY[3], 0.09, 0.2, 14)
+    # Railings: a post every 1.8 m, two rails and a broad hand rail; open where the bay joins.
+    runs = [
+        ((BRIDGE[0] + 0.08, BRIDGE[1]), (BRIDGE[0] + 0.08, BRIDGE[3])),
+        ((BRIDGE[2] - 0.08, BRIDGE[1]), (BRIDGE[2] - 0.08, BAY[1])),
+        ((BRIDGE[2] - 0.08, BAY[3]), (BRIDGE[2] - 0.08, BRIDGE[3])),
+        ((BAY[2] - 0.08, BAY[1]), (BAY[2] - 0.08, BAY[3])),
+        ((BRIDGE[2] - 0.08, BAY[1] + 0.08), (BAY[2] - 0.08, BAY[1] + 0.08)),
+        ((BRIDGE[2] - 0.08, BAY[3] - 0.08), (BAY[2] - 0.08, BAY[3] - 0.08)),
+    ]
+    for (ax, az), (bx, bz) in runs:
+        L = math.hypot(bx - ax, bz - az)
+        n = max(1, round(L / 1.8))
+        along_z = abs(bz - az) > abs(bx - ax)
+        for i in range(n + 1):
+            x, z = lerp(ax, bx, i / n), lerp(az, bz, i / n)
+            y = bridge_y(z)
+            box(rail, V(x, y + 0.48, z), X, Z, 0.11, 0.98, 0.11)
+            box(cap, V(x, y + 0.995, z), X, Z, 0.15, 0.06, 0.15)
+        for y0, hh, ww in ((0.3, 0.05, 0.05), (0.56, 0.05, 0.05), (0.86, 0.075, 0.1)):
+            if along_z:
+                slab(rail, ax - ww / 2, ax + ww / 2, az, bz, y0 + hh / 2, hh, max(1, round(L / 0.5)))
+            else:
+                box(rail, V((ax + bx) / 2, bridge_y(az) + y0, az), X, Z, L, hh, ww)
+    # Trestles: three legs under each cross-beam, two girts and a cross between them, the feet
+    # sleeved where they stand in the water; braces from bent to bent along the outside.
+    FOOT = SEA - 0.6
+    zs = [lerp(BRIDGE[1] + 1.5, BRIDGE[3] - 1.5, i / 7) for i in range(8)]
+
+    def stick(a, b, w, d=None):
+        """A squared timber from a to b."""
+        t = (b - a).normalized()
+        o = V(0, 0, 1) if abs(t.z) < 0.7 else V(1, 0, 0)
+        o = (o - t * o.dot(t)).normalized()
+        u = o.cross(t).normalized()
+        d = d or w
+        vs = [timber.vert(p + u * (sx * w / 2) + o * (sz * d / 2)) for p in (a, b) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        for k in range(4):
+            timber.face(vs[k], vs[(k + 1) % 4], vs[4 + (k + 1) % 4], vs[4 + k])
+        timber.face(vs[3], vs[2], vs[1], vs[0])
+        timber.face(vs[4], vs[5], vs[6], vs[7])
+
+    for i, z in enumerate(zs):
+        x0, x1 = BRIDGE[0] + 0.12, BRIDGE[2] - 0.12
+        if BAY[1] - 0.2 < z < BAY[3] + 0.2:
+            x1 = BAY[2] - 0.21
+        top = bridge_y(z) - 0.37
+        box(timber, V((x0 + x1) / 2, top - 0.11, z), X, Z, x1 - x0 + 0.7, 0.22, 0.26)
+        legs = [x0, (x0 + x1) / 2, x1]
+        for x in legs:
+            lean = 0.16 * (x - (x0 + x1) / 2) / ((x1 - x0) / 2)
+            tube(timber, [V(x + lean, FOOT, z), V(x, top - 0.2, z)], [0.15, 0.13], sides=8)
+            tube(timber, [V(x + lean, FOOT, z), V(x + lean * 0.9, SEA + 0.28, z)], [0.19, 0.19], sides=8)
+        h = top - 0.22 - (SEA + 0.25)
+        if h > 0.75:
+            stick(V(x0 - 0.05, SEA + 0.42, z + 0.17), V(x1 + 0.05, SEA + 0.42, z + 0.17), 0.13, 0.08)
+            stick(V(x0, SEA + 0.5, z - 0.17), V(x1, top - 0.3, z - 0.17), 0.13, 0.07)
+            stick(V(x1, SEA + 0.5, z + 0.24), V(x0, top - 0.3, z + 0.24), 0.13, 0.07)
+        if i + 1 < len(zs):
+            z2 = zs[i + 1]
+            t2 = bridge_y(z2) - 0.37
+            for x in (x0 - 0.12, (BRIDGE[2] - 0.12) + 0.12):
+                stick(V(x, SEA + 0.45, z), V(x, SEA + 0.45, z2), 0.08, 0.13)
+                if min(top, t2) - SEA > 0.8:
+                    stick(V(x, SEA + 0.5, z), V(x, t2 - 0.3, z2), 0.07, 0.13)
+                    stick(V(x, SEA + 0.5, z2), V(x, top - 0.3, z), 0.07, 0.13)
+    build("bridge-deck", deck, smooth_shade=False)
+    build("bridge-rail", rail, smooth_shade=False)
+    build("bridge-cap", cap, smooth_shade=False)
+    build("bridge-timber", timber, smooth_shade=False)
+
+
+def umbrella(at, turn):
+    """An oiled-paper umbrella (bangasa) set down open on the bay, its handle toward the rail:
+    someone was here a moment ago."""
+    paper, ribs = Mesh(), Mesh()
+    R, H, n = 0.62, 0.3, 24
+    base = bridge_y(at[1])
+    # Its axis lies low, the rim resting on the boards.
+    tilt = math.radians(62)
+    axis = V(math.sin(turn) * math.sin(tilt), math.cos(tilt), math.cos(turn) * math.sin(tilt))
+    u = axis.cross(V(0, 1, 0)).normalized()
+    v = u.cross(axis).normalized()
+    c = V(at[0], base + R * math.sin(tilt) + 0.01, at[1])
+    apex = c + axis * H
+    tip = paper.vert(apex)
+    ring = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        rr = R * (0.965 if i % 2 else 1.0)
+        ring.append(paper.vert(c + (u * math.cos(a) + v * math.sin(a)) * rr))
+    for i in range(n):
+        paper.face(tip, ring[i], ring[(i + 1) % n])
+        paper.face(tip, ring[(i + 1) % n], ring[i])
+    for i in range(0, n, 2):
+        a = 2 * math.pi * i / n
+        p = c + (u * math.cos(a) + v * math.sin(a)) * R
+        tube(ribs, [apex + axis * 0.008, p + axis * 0.008], [0.007, 0.007], sides=4)
+    tube(ribs, [apex + axis * 0.07, c - axis * 0.62], [0.016, 0.016], sides=6, cap_start=True)
+    build("umbrella-paper", paper, smooth_shade=False)
+    build("umbrella-ribs", ribs)
+
+
+def raft():
+    """The raft of logs in midstream, drifting with no one on it."""
+    logs = Mesh()
+    r = random.Random(12)
+    c = V(19.0, SEA + 0.05, -29.0)
+    t = V(0.35, 0, 1).normalized()
+    o = V(t.z, 0, -t.x)
+    for k in range(7):
+        a = c + o * ((k - 3) * 0.3) + t * r.uniform(-1.2, 0.6)
+        L = r.uniform(5.5, 8.0)
+        tube(logs, [a - t * L / 2, a + V(0, 0.03, 0), a + t * L / 2], [0.15, 0.14, 0.1], sides=7, cap_start=True)
+    for d in (-2.0, 1.6):
+        tube(logs, [c + t * d - o * 1.15 + V(0, 0.17, 0), c + t * d + o * 1.15 + V(0, 0.17, 0)], [0.05, 0.05], sides=5, cap_start=True)
+    build("raft", logs)
 
 
 # ---- the plum island --------------------------------------------------------------------------
@@ -554,7 +525,11 @@ def island_ground():
     wall(x1, z0, x1, z1, (1, 0))
     for a, b in [(x0, -12.0), (-9.4, 2.5), (5.5, x1)]:
         wall(a, z1, b, z1, (0, 1))
-    # Sides under the grass (seen between the stones), dark.
+    # Behind the stones, solid ground: no sea between them; and a quoin at each corner.
+    box(stone, V((x0 + x1) / 2, (SEA - 0.45) / 2, (z0 + z1) / 2), V(1, 0, 0), V(0, 0, 1), x1 - x0 - 0.02, 0.55 - SEA - 0.2, z1 - z0 - 0.02)
+    for cx in (x0, x1):
+        for cz in (z0, z1):
+            box(stone, V(cx, (SEA - 0.4) / 2, cz), V(1, 0, 0), V(0, 0, 1), 0.62, -SEA + 0.36, 0.62)
     build("island-grass", grass)
     build("island-path", path, smooth_shade=False)
     build("island-stone", stone, smooth_shade=False)
@@ -576,32 +551,25 @@ def box(m, c, t, o, w, h, d):
     q(1, 5, 7, 3)
 
 
-def flower(m, c, n, r, rng_, petals=5):
-    """A plum flower: five round petals about a centre, facing n."""
-    n = n.normalized()
-    a = n.cross(V(0, 1, 0) if abs(n.y) < 0.9 else V(1, 0, 0)).normalized()
-    b = n.cross(a)
-    centre = m.vert(c + n * 0.004)
-    rot = rng_.uniform(0, 6.3)
-    ring = []
-    k = petals * 3
-    for i in range(k):
-        ang = rot + 2 * math.pi * i / k
-        lobe = 0.8 + 0.2 * abs(math.cos(ang * petals / 2))
-        ring.append(m.vert(c + (a * math.cos(ang) + b * math.sin(ang)) * r * lobe))
-    for i in range(k):
-        m.face(centre, ring[i], ring[(i + 1) % k])
+# Every flower and bud on the island, [x, y, z, size, kind]: the page prints each as a small drawn
+# sprite (themes/ukiyo/Blossom.tsx; kinds as in scripts/ukiyo-art/draw_plum.py's sheet:
+# 0 full face, 1 from the side, 2 half open, 3 red bud). Written to blossom.json.
+FLOWERS = []
+
+
+def flower(c, size, kind):
+    FLOWERS.append([round(c.x, 3), round(c.y, 3), round(c.z, 3), round(size, 3), kind])
 
 
 class Tree:
     """A plum: an old, angular trunk, branches that change direction at every knot, and
     straight young whips standing up from them, the blossom along the whips and spurs."""
 
-    def __init__(self, bark, white, red, rng_, red_share=0.0):
-        self.bark, self.white, self.red, self.r, self.red_share = bark, white, red, rng_, red_share
+    def __init__(self, bark, rng_):
+        self.bark, self.r = bark, rng_
         self.twigs = []
 
-    def limb(self, start, direction, length, radius, depth, segs=None):
+    def limb(self, start, direction, length, radius, depth, segs=None, flare=False, side=False):
         r = self.r
         segs = segs or max(3, int(length / 0.45))
         pts, radii = [start], [radius]
@@ -616,13 +584,22 @@ class Tree:
             p = p + d * (length / segs)
             pts.append(p)
             radii.append(radius * (1 - 0.75 * t) + 0.004)
-        tube(self.bark, pts, radii, sides=7 if radius > 0.06 else 5, cap_end=True)
+        # Out of the old trunk a limb swells at its foot, as if drawn up out of it.
+        foot, root = [], [radius]
+        if flare:
+            foot, root = [start.lerp(pts[1], 0.3), start.lerp(pts[1], 0.62)], [radius * 1.7, radius * 1.45, radius * 1.1]
+        elif side:
+            # A branch off the side of another swells into it like a collar; no sawn end at the joint.
+            seg = (pts[1] - start).length
+            foot = [start.lerp(pts[1], min(0.8, k * radius / seg) * f) for k, f in ((2.0, 0.8), (3.0, 0.9), (4.6, 1.0))]
+            root = [radius * 1.62, radius * 1.6, radius * 1.24, radius * 1.03]
+        tube(self.bark, [start] + foot + pts[1:], root[: len(foot) + 1] + radii[1:], sides=9 if radius > 0.06 else 5, cap_end=True, cap_start=True)
         if depth > 0:
             for i in range(1, len(pts) - 1):
                 if r.random() < 0.55:
                     side = V(r.uniform(-1, 1), r.uniform(0.0, 0.9), r.uniform(-1, 1))
-                    self.limb(pts[i], (d * 0.4 + side).normalized(), length * r.uniform(0.45, 0.7), radii[i] * 0.6, depth - 1)
-            self.limb(pts[-1], (d + V(r.uniform(-0.5, 0.5), 0.3, r.uniform(-0.5, 0.5))).normalized(), length * 0.6, radii[-1] * 0.9, depth - 1)
+                    self.limb(pts[i], (d * 0.4 + side).normalized(), length * r.uniform(0.45, 0.7), radii[i] * 0.58, depth - 1, side=True)
+            self.limb(pts[-1], (d + V(r.uniform(-0.35, 0.35), 0.25, r.uniform(-0.35, 0.35))).normalized(), length * 0.7, radii[-1], depth - 1)
         else:
             self.twigs.append((pts, radii))
         # Whips: thin, dead straight, nearly upright.
@@ -636,17 +613,23 @@ class Tree:
                     tube(self.bark, w_pts, [0.018 * (1 - k / 5) + 0.004 for k in range(5)], sides=4)
                     self.twigs.append((w_pts, None))
 
-    def blossom(self, density=26):
+    def blossom(self, density, size, buds=1.4, keep=None):
+        """Flowers and red buds along the young wood: `density` flowers a metre, `buds` buds to each."""
         r = self.r
         for pts, _ in self.twigs:
             L = sum((b - a).length for a, b in zip(pts, pts[1:]))
-            n = int(L * density)
-            for _ in range(n):
-                k = r.randint(0, len(pts) - 2)
-                q = pts[k].lerp(pts[k + 1], r.random()) + V(r.uniform(-0.06, 0.06), r.uniform(-0.04, 0.06), r.uniform(-0.06, 0.06))
-                m = self.red if r.random() < self.red_share else self.white
-                facing = V(r.uniform(-1, 1), r.uniform(-0.2, 1), r.uniform(-1, 1))
-                flower(m, q, facing, r.uniform(0.04, 0.065), r)
+            for kind_of, n in (("flower", L * density), ("bud", L * density * buds)):
+                n = int(n) + (r.random() < n % 1)
+                for _ in range(n):
+                    k = r.randint(0, len(pts) - 2)
+                    q = pts[k].lerp(pts[k + 1], r.random())
+                    spur = V(r.uniform(-1, 1), r.uniform(-0.4, 0.8), r.uniform(-1, 1)).normalized()
+                    if keep and not keep(q):
+                        continue
+                    if kind_of == "bud":
+                        flower(q + spur * size * 0.32, size * 0.42, 3)
+                    else:
+                        flower(q + spur * size * 0.42, size * r.uniform(0.8, 1.15), r.choice((0, 0, 0, 1, 1, 2)))
 
 
 def plum_tree(t, at, height, spread, seed):
@@ -663,7 +646,11 @@ def plum_tree(t, at, height, spread, seed):
         pts.append(p)
     rad = 0.16 * height / 4
     tube(t.bark, pts, [rad * (1.25 - 0.35 * i / 4) for i in range(5)], sides=8, cap_end=True)
-    blob(t.bark, base + V(0, 0.04, 0), rad * 1.9, sy=0.4, detail=0)
+    for k in range(5):
+        a = 2 * math.pi * k / 5 + r.uniform(-0.4, 0.4)
+        out = V(math.cos(a), 0, math.sin(a))
+        L = rad * r.uniform(2.4, 3.6)
+        tube(t.bark, [base + out * rad * 0.3 + V(0, rad * 1.6, 0), base + out * rad * 1.1 + V(0, rad * 0.5, 0), base + out * L + V(0, -0.06, 0)], [rad * 0.55, rad * 0.45, rad * 0.12], sides=6)
     for i in (1, 2, 3):
         if r.random() < 0.7:
             side = V(r.uniform(-1, 1), 0, r.uniform(-1, 1)).normalized()
@@ -680,8 +667,8 @@ def dragon_plum(t, props):
     r = random.Random(1857)
     t.r = r
     ctrl = [
-        (-1.0, 0.0, -43.6), (-1.6, 0.7, -43.3), (-2.8, 0.85, -42.6), (-4.4, 0.7, -42.2), (-5.8, 0.95, -41.6),
-        (-6.9, 1.6, -40.6), (-7.5, 2.45, -39.2), (-7.3, 2.6, -38.0), (-6.8, 2.1, -36.9), (-6.4, 1.1, -36.1), (-6.2, 0.15, -35.5),
+        (-0.8, -0.35, -43.7), (-1.0, 0.1, -43.6), (-1.6, 0.7, -43.3), (-2.8, 0.85, -42.6), (-4.4, 0.7, -42.2), (-5.8, 0.95, -41.6),
+        (-6.9, 1.6, -40.6), (-7.5, 2.45, -39.2), (-7.3, 2.6, -38.0), (-6.8, 2.1, -36.9), (-6.4, 1.15, -36.1), (-6.25, 0.2, -35.6), (-6.2, -0.35, -35.4),
     ]
     pts2 = catmull([(c[0], c[2]) for c in ctrl], 6)
     ys = catmull([(i, c[1]) for i, c in enumerate(ctrl)], 6)
@@ -691,20 +678,47 @@ def dragon_plum(t, props):
         path_.append(V(x + w, y, z - w))
     n = len(path_)
     radii = [0.44 - 0.27 * (i / (n - 1)) ** 0.8 + 0.06 * math.sin(i * 0.9) * math.sin(i * 0.37) for i in range(n)]
-    tube(t.bark, path_, radii, sides=10, cap_start=True)
-    # A root flare where it leaves the ground and where it sets down again.
-    for c, rr in [(path_[0], 0.55), (path_[-1], 0.36)]:
-        blob(t.bark, c + V(0, 0.05, 0), rr, sy=0.45, detail=1)
-    # Knots and burrs along the old back.
-    for i in range(2, n - 2, 3):
-        if r.random() < 0.6:
-            side = V(r.uniform(-1, 1), r.uniform(-0.2, 0.8), r.uniform(-1, 1)).normalized()
-            blob(t.bark, path_[i] + side * radii[i] * 0.85, radii[i] * r.uniform(0.3, 0.5), sy=0.75, detail=0)
+    rows = tube(t.bark, path_, radii, sides=11, cap_start=True)
+    # Not a pipe: ribs and hollows run along it, and it is cut in planes.
+    for i, row in enumerate(rows):
+        for k, vi in enumerate(row):
+            v = t.bark.v[vi]
+            off = v - path_[i]
+            rib = 0.16 * math.sin(k * 2.3 + i * 0.12) + 0.3 * noise.noise(V(v.x * 2.4, v.y * 2.4, v.z * 2.4)) + 0.12 * noise.noise(V(v.x * 6, v.y * 6, v.z * 6))
+            t.bark.v[vi] = path_[i] + off * (1 + rib)
+    # Roots where it leaves the ground and where it sets down again: long toes gripping the turf.
+    for c, rr, n_toe in [(V(-0.95, 0.0, -43.6), 0.34, 7), (V(-6.25, 0.0, -35.55), 0.24, 6)]:
+        for k in range(n_toe):
+            a = 2 * math.pi * k / n_toe + r.uniform(-0.3, 0.3)
+            out = V(math.cos(a), 0, math.sin(a))
+            L = rr * r.uniform(2.0, 3.4)
+            bend = V(-out.z, 0, out.x) * r.uniform(-0.25, 0.25) * L
+            tube(t.bark, [c + out * rr * 0.2 + V(0, rr * 1.5, 0), c + out * rr * 0.95 + V(0, rr * 0.55, 0), c + out * L * 0.6 + bend * 0.5 + V(0, 0.07, 0), c + out * L + bend + V(0, -0.08, 0)],
+                 [rr * 0.5, rr * 0.42, rr * 0.26, rr * 0.1], sides=7)
+    # Short dead spurs all along the old back, as he cuts them, and a knot here and there.
+    for i in range(3, n - 5):
+        for _ in range(2):
+            if r.random() < 0.45:
+                side = V(r.uniform(-1, 1), r.uniform(-0.1, 1.0), r.uniform(-1, 1)).normalized()
+                root = path_[i] + side * radii[i] * 0.7
+                L = r.uniform(0.1, 0.24)
+                tube(t.bark, [root, root + side * (radii[i] * 0.3 + L)], [0.035, 0.012], sides=5)
+        if i % 5 == 0:
+            side = V(r.uniform(-1, 1), r.uniform(0.2, 0.9), r.uniform(-1, 1)).normalized()
+            blob(t.bark, path_[i] + side * radii[i] * 0.72, radii[i] * r.uniform(0.32, 0.45), sy=0.85, detail=1)
     # Limbs rising from its back, and whips.
     for i in range(3, n - 4, 4):
         if r.random() < 0.85:
             up = V(r.uniform(-0.6, 0.6), 1.0, r.uniform(-0.6, 0.6)).normalized()
-            t.limb(path_[i], up, r.uniform(1.4, 2.4), radii[i] * 0.45, 2)
+            t.limb(path_[i], up, r.uniform(1.4, 2.4), radii[i] * 0.36, 2, flare=True)
+    # The long shoots standing dead straight out of the old wood, right up out of the picture.
+    for i in (9, 13, 16, 22, 27, 31, 35, 39, 44):
+        base = path_[min(i, n - 8)]
+        d = V(r.uniform(-0.16, 0.16), 1.0, r.uniform(-0.16, 0.16)).normalized()
+        L = r.uniform(2.6, 4.2)
+        pts = [base + d * (L * k / 8) for k in range(9)]
+        tube(t.bark, [base, base + d * 0.16, base + d * 0.32] + pts[1:], [0.13, 0.075, 0.052] + [0.045 * (1 - k / 11) + 0.006 for k in range(1, 9)], sides=6)
+        t.twigs.append((pts[2:], None))
     # Props: forked poles wherever the old wood hangs low enough to need them (never on the path).
     last = None
     for i in range(4, n - 3):
@@ -714,12 +728,12 @@ def dragon_plum(t, props):
         if last is not None and (c - last).length < 1.3:
             continue
         last = c
-        top = c - V(0, radii[i] * 0.85, 0)
+        top = c - V(0, radii[i] * 1.0, 0)
         foot = V(c.x + r.uniform(-0.12, 0.12), 0.0, c.z + r.uniform(-0.12, 0.12))
         tube(props, [foot, foot.lerp(top, 0.5), top], [0.055, 0.05, 0.045], sides=6, cap_end=False, cap_start=True)
+        # A short cross-piece bound under the old wood.
         across = (path_[i + 1] - path_[i - 1]).cross(V(0, 1, 0)).normalized()
-        for sgn in (-1, 1):
-            tube(props, [top, top + across * (0.2 * sgn) + V(0, 0.2, 0)], [0.04, 0.032], sides=5)
+        tube(props, [top - across * 0.2, top + across * 0.2], [0.045, 0.045], sides=6, cap_start=True)
         PROPS.append((round(foot.x, 2), round(foot.z, 2)))
 
 
@@ -742,65 +756,6 @@ def bamboo_fence(m, ax, az, bx, bz):
         p = a + t * u + V(-t.z, 0, t.x) * 0.04
         tube(m, [p, p + V(0, 1.05, 0)], [0.016, 0.016], sides=5, cap_start=True)
         u += 0.3
-
-
-def person(parts, at, yaw, robe, height=1.55, hat=False, seed=0, parasol=False):
-    """A blossom-viewer, as Hiroshige draws them far off: a long robe, the head bowed a little."""
-    r = random.Random(seed)
-    prof = [(0.0, 0.0), (0.26, 0.0), (0.24, 0.35), (0.2, 0.75), (0.19, 0.95), (0.22, 1.18), (0.17, 1.3), (0.07, 1.36), (0.0, 1.38)]
-    s = height / 1.55
-    ring = 12
-    rows = []
-    m = parts[robe]
-    for (rad, y) in prof:
-        row = []
-        for k in range(ring):
-            ang = 2 * math.pi * k / ring
-            # Robes are wider side to side than front to back.
-            x, z = math.cos(ang) * rad * 1.15, math.sin(ang) * rad * 0.8
-            cx, cz = x * math.cos(yaw) - z * math.sin(yaw), x * math.sin(yaw) + z * math.cos(yaw)
-            row.append(m.vert(V(at[0] + cx * s, y * s, at[1] + cz * s)))
-        rows.append(row)
-    m.grid(rows, closed_u=True)
-    fwd = V(math.sin(yaw), 0, math.cos(yaw))
-    head = V(at[0], 1.48 * s, at[1]) + fwd * 0.03
-    blob(parts["people-skin"], head, 0.1 * s, sy=1.1, detail=1)
-    if hat:
-        hm = parts["people-hat"]
-        c = head + V(0, 0.09 * s, 0)
-        tip = hm.vert(c + V(0, 0.12 * s, 0))
-        rim = [hm.vert(c + V(math.cos(2 * math.pi * k / 14) * 0.26 * s, -0.02, math.sin(2 * math.pi * k / 14) * 0.26 * s)) for k in range(14)]
-        for k in range(14):
-            hm.face(tip, rim[(k + 1) % 14], rim[k])
-            hm.face(tip, rim[k], rim[(k + 1) % 14])
-    else:
-        blob(parts["people-hair"], head + V(0, 0.07 * s, 0) - fwd * 0.03, 0.1 * s, sx=1.05, sy=0.75, sz=1.05, detail=1)
-        blob(parts["people-hair"], head + V(0, 0.15 * s, 0) - fwd * 0.07, 0.06 * s, detail=1)
-    if parasol:
-        # An oiled-paper parasol held over the shoulder, tipped back.
-        pm = parts["people-parasol"]
-        tilt = V(-math.sin(yaw) * 0.35, 1.0, -math.cos(yaw) * 0.35).normalized()
-        c = V(at[0], 1.25 * s, at[1]) - fwd * 0.08
-        top = c + tilt * 0.55 * s
-        tip = pm.vert(top + tilt * 0.16 * s)
-        a = tilt.cross(V(1, 0, 0)).normalized()
-        b = tilt.cross(a)
-        rim = [pm.vert(top + (a * math.cos(2 * math.pi * k / 16) + b * math.sin(2 * math.pi * k / 16)) * 0.5 * s - tilt * 0.05) for k in range(16)]
-        for k in range(16):
-            pm.face(tip, rim[k], rim[(k + 1) % 16])
-        tube(parts["teahouse-wood"], [c, top], [0.012, 0.012], sides=4)
-    # An obi: a band of another colour at the waist.
-    ob = parts["people-obi"]
-    rows = []
-    for y in (0.78, 0.92):
-        row = []
-        for k in range(ring):
-            ang = 2 * math.pi * k / ring
-            x, z = math.cos(ang) * 0.205 * 1.17, math.sin(ang) * 0.205 * 0.82
-            cx, cz = x * math.cos(yaw) - z * math.sin(yaw), x * math.sin(yaw) + z * math.cos(yaw)
-            row.append(ob.vert(V(at[0] + cx * s, y * s, at[1] + cz * s)))
-        rows.append(row)
-    ob.grid(rows, closed_u=True)
 
 
 def teahouse(parts, cx, cz):
@@ -832,58 +787,82 @@ def teahouse(parts, cx, cz):
     for sx in (-0.85, 0.85):
         for sz in (0.45, 0.85):
             box(wood, V(cx + sx, 0.2, z1 + sz), X, Z, 0.07, 0.4, 0.07)
-    # Hipped roof: eaves 0.6 out, ridge along x.
-    e = 1.0
-    ry = h + 1.35
-    ex0, ex1, ez0, ez1 = x0 - e, x1 + e, z0 - e, z1 + e
-    eave_y = h - 0.05
-    a0, a1 = roof.vert(V(cx - w / 4, ry, cz)), roof.vert(V(cx + w / 4, ry, cz))
-    c = [roof.vert(V(ex0, eave_y, ez0)), roof.vert(V(ex1, eave_y, ez0)), roof.vert(V(ex1, eave_y, ez1)), roof.vert(V(ex0, eave_y, ez1))]
-    roof.face(c[3], c[2], a1, a0)  # south slope
-    roof.face(c[1], c[0], a0, a1)  # north slope
-    roof.face(c[0], c[3], a0)  # west hip
-    roof.face(c[2], c[1], a1)  # east hip
-    # The roof's thickness at the eaves (seen from below).
-    th = 0.28   # thatch, thick at the eaves
-    under = [roof.vert(V(ex0, eave_y - th, ez0)), roof.vert(V(ex1, eave_y - th, ez0)), roof.vert(V(ex1, eave_y - th, ez1)), roof.vert(V(ex0, eave_y - th, ez1))]
-    for i in range(4):
-        roof.face(c[i], under[i], under[(i + 1) % 4], c[(i + 1) % 4])
-    roof.face(under[0], under[3], under[2], under[1])
+    # A thatched, hipped roof: courses of reed laid one over the next, each standing out a little over the
+    # one above it, thick at the eaves, and a bound ridge with crossed poles.
+    e, eave_y, ry = 0.85, h - 0.02, h + 1.4
+    n = 6
+
+    def ring(t, out=0.0):
+        """Corners of the roof at height t (0 eaves .. 1 ridge); the slope sags a little, as thatch does."""
+        k = (1 - t) ** 1.12
+        hx, hz = lerp(w / 4, w / 2 + e, k) + out, lerp(0.05, d / 2 + e, k) + out
+        return [(cx - hx, cz + hz), (cx + hx, cz + hz), (cx + hx, cz - hz), (cx - hx, cz - hz)]
+
+    prev = None
+    for c in range(n):
+        y0, y1 = lerp(eave_y, ry, c / n), lerp(eave_y, ry, (c + 1) / n)
+        lo = [roof.vert(V(x, y0, z)) for x, z in ring(c / n, 0.05)]
+        lip = [roof.vert(V(x, y0 - (0.26 if c == 0 else 0.07), z)) for x, z in ring(c / n, 0.02)]
+        hi = [roof.vert(V(x, y1, z)) for x, z in ring((c + 1) / n, 0.0)]
+        for i in range(4):
+            j = (i + 1) % 4
+            roof.face(lo[i], lo[j], hi[j], hi[i])
+            roof.face(lip[i], lip[j], lo[j], lo[i])
+        if c == 0:
+            roof.face(lip[3], lip[2], lip[1], lip[0])
+        prev = hi
+    roof.face(*prev)
+    tube(roof, [V(cx - w / 4 - 0.28, ry + 0.02, cz), V(cx, ry + 0.05, cz), V(cx + w / 4 + 0.28, ry + 0.02, cz)], [0.15, 0.13, 0.15], sides=9, cap_start=True)
+    for x in (-0.75, -0.25, 0.25, 0.75):
+        for sg in (-1, 1):
+            tube(wood, [V(cx + x, ry - 0.22, cz + sg * 0.3), V(cx + x, ry + 0.34, cz - sg * 0.14)], [0.03, 0.026], sides=5, cap_start=True)
     # A red paper lantern at the eave's corner.
     blob(lamp, V(x1 + 0.1, h - 0.6, z1 + 0.15), 0.2, sy=1.35, detail=1)
     tube(wood, [V(x1 + 0.1, h - 0.3, z1 + 0.15), V(x1 + 0.1, h - 0.33, z1 + 0.15)], [0.01, 0.01], sides=4)
 
 
+def turf(m, r):
+    """Tufts of grass, a few short strokes together, scattered on the lawn as he dots his ground."""
+    x0, z0, x1, z1 = ISLAND
+    placed = 0
+    while placed < 260:
+        x, z = r.uniform(x0 + 0.4, x1 - 0.4), r.uniform(z0 + 0.6, z1 - 0.3)
+        if path_dist(x, z) < PATH_W / 2 + 0.25 or noise.noise(V(x * 0.45, 3.0, z * 0.45)) < -0.05:
+            continue
+        placed += 1
+        for k in range(r.randint(3, 6)):
+            c = V(x + (k - 2.5) * 0.06 + r.uniform(-0.015, 0.015), 0.0, z + r.uniform(-0.05, 0.05))
+            h = r.uniform(0.05, 0.11)
+            a = r.uniform(-0.5, 0.5)
+            w = V(math.cos(a), 0, math.sin(a)) * 0.011
+            tip = c + V(r.uniform(-0.02, 0.02), h, 0)
+            v = [m.vert(c - w), m.vert(c + w), m.vert(tip)]
+            m.face(v[0], v[1], v[2])
+
+
 def plum_island():
     island_ground()
-    bark, white, red, props = Mesh(), Mesh(), Mesh(), Mesh()
-    t = Tree(bark, white, red, rng, red_share=0.0)
+    bark, props, grass = Mesh(), Mesh(), Mesh()
+    turf(grass, random.Random(5))
+    build("island-turf", grass, smooth_shade=False)
+    t = Tree(bark, rng)
     dragon_plum(t, props)
-    t.blossom(density=20)
-    # The grove (x, z, height, spread, red share): south of the path, then behind the fence.
+    # Few flowers on the old tree, and large: each one is to be looked at. None in the walker's face.
+    t.blossom(density=2.6, size=0.17, buds=1.6, keep=lambda q: q.y > 2.05 or path_dist(q.x, q.z) > PATH_W / 2 + 0.3)
+    # The grove (x, z, height, spread): south of the path, then behind the fence.
     grove = [
-        (-3.6, -35.6, 3.6, 0.9, 0.0), (0.2, -36.1, 3.3, 1.0, 0.85), (7.3, -37.2, 3.9, 0.8, 0.0),
-        (-10.0, -43.6, 3.4, 0.9, 0.0), (-6.8, -44.6, 3.0, 1.0, 0.7), (-3.2, -45.0, 3.5, 0.8, 0.0),
-        (1.0, -45.3, 3.2, 0.9, 0.0), (6.4, -41.0, 3.0, 0.8, 0.6),
+        (-3.6, -35.6, 3.6, 0.9), (0.2, -36.1, 3.3, 1.0), (7.3, -37.2, 3.9, 0.8),
+        (-10.0, -43.6, 3.4, 0.9), (-6.8, -44.6, 3.0, 1.0), (-3.2, -45.0, 3.5, 0.8),
+        (1.0, -45.3, 3.2, 0.9), (6.4, -41.0, 3.0, 0.8),
     ]
-    for k, (x, z, hgt, spr, rs) in enumerate(grove):
-        tt = Tree(bark, white, red, rng, red_share=rs)
+    for k, (x, z, hgt, spr) in enumerate(grove):
+        tt = Tree(bark, rng)
         plum_tree(tt, (x, z), hgt, spr, seed=300 + k)
-        tt.blossom(density=22)
-    # Fallen petals on the grass under the trees.
-    r = random.Random(77)
-    for (x, z, hgt, spr, rs) in grove + [(-5.0, -41.0, 3.0, 1.2, 0.0)]:
-        for _ in range(40):
-            a, d = r.uniform(0, 6.3), r.uniform(0, 1.9) ** 1.2
-            px, pz = x + math.cos(a) * d, z + math.sin(a) * d
-            if not (ISLAND[0] + 0.3 < px < ISLAND[2] - 0.3 and ISLAND[1] + 0.3 < pz < ISLAND[3] - 0.3):
-                continue
-            m = red if r.random() < rs else white
-            flower(m, V(px, 0.03, pz), V(r.uniform(-0.2, 0.2), 1, r.uniform(-0.2, 0.2)), r.uniform(0.03, 0.05), r)
-    # (The rows of blossoming trees closing the island's edges are painted cards: themes/ukiyo/PlumHaze.tsx.)
+        tt.blossom(density=8.5, size=0.125, buds=0.9)
+    with open(os.path.join(OUT, "blossom.json"), "w") as f:
+        json.dump([v for fl in FLOWERS for v in fl], f, separators=(",", ":"))
+    print(f"  blossom.json: {len(FLOWERS)} flowers and buds")
     build("plum-bark", bark)
-    build("plum-blossom", white)
-    build("plum-blossom-red", red)
     build("plum-prop", props)
     print("  props at", PROPS)
 
@@ -892,25 +871,20 @@ def plum_island():
     bamboo_fence(fence, -13.4, -41.2, -9.8, -41.2)
     build("fence", fence)
 
-    parts = {k: Mesh() for k in ["people-indigo", "people-rust", "people-grey", "people-plum", "people-skin", "people-hair", "people-hat", "people-obi", "people-parasol", "teahouse-wood", "teahouse-roof", "teahouse-reed", "teahouse-felt", "teahouse-lantern"]}
-    # Behind the fence, looking at the trees; one by the teahouse; two coming along by the far trees.
-    for at, yaw, robe, hat, sd in [
-        ((-0.6, -44.4), 0.35, "people-indigo", False, 1), ((0.5, -44.7), -0.2, "people-plum", False, 2),
-        ((2.1, -44.5), 0.1, "people-grey", True, 3), ((2.9, -44.9), -0.5, "people-rust", False, 4),
-        ((-11.6, -42.4), 0.6, "people-indigo", True, 5), ((-12.6, -42.7), 0.9, "people-rust", False, 6),
-    ]:
-        person(parts, at, yaw, robe, height=1.3 + 0.06 * ((sd * 7) % 3), hat=hat, seed=sd, parasol=(sd == 2 or sd == 6))
+    # No figures anywhere in the floating world (Dean, 12/18): the garden is left to the trees.
+    parts = {k: Mesh() for k in ["teahouse-wood", "teahouse-roof", "teahouse-reed", "teahouse-felt", "teahouse-lantern"]}
     teahouse(parts, 5.75, -44.0)
     for k, m in parts.items():
         build(k, m, smooth_shade=not k.startswith("teahouse"))
 
 # ---- build and export -------------------------------------------------------------------------
 
-print("ukiyo: the Great Wave")
-foam = great_wave()
-build("wave-foam", foam)
 print("ukiyo: boats")
 boats()
+print("ukiyo: the great bridge")
+bridge()
+umbrella((6.95, -17.75), math.radians(-125))
+raft()
 print("ukiyo: the plum island")
 plum_island()
 
