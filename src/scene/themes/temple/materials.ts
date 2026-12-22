@@ -164,12 +164,12 @@ function medal(): THREE.Texture {
     g.fill();
   };
   disc(1, '#d9cdb4');
-  disc(0.86, '#6b3f36');
+  disc(0.86, '#8a6858');
   disc(0.83, '#cfc1a4');
   for (let i = 0; i < 16; i++) {
     g.save();
     g.rotate((i / 16) * Math.PI * 2);
-    g.fillStyle = i % 2 ? '#7a4a3e' : '#6f7c6c';
+    g.fillStyle = i % 2 ? '#9a7a68' : '#a39c86';
     g.beginPath();
     g.moveTo(0, -0.8 * R);
     g.lineTo(0.1 * R, -0.44 * R);
@@ -178,10 +178,10 @@ function medal(): THREE.Texture {
     g.fill();
     g.restore();
   }
-  disc(0.34, '#6b3f36');
+  disc(0.34, '#8a6858');
   disc(0.31, '#d9cdb4');
-  disc(0.24, '#7c8a78');
-  disc(0.1, '#cda865');
+  disc(0.24, '#a39c86');
+  disc(0.1, '#b9985e');
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;

@@ -578,7 +578,7 @@ def pier(pl, a, b, proj=RIB, y1=ENT0, y0=0.0):
     path = [(p.x, p.z) for p in P]
     side = outside(P, pl.n)
     run(M_("marble", "vc"), path, BASE, side, y0)
-    run(M_("marble", "vc"), path, [(0.0, 0.0), (0.02, 0.01), (0.02, 0.05), (0.0, 0.06), (0.0, 0.2), (0.03, 0.22), (0.07, 0.28), (0.08, 0.3), (0.1, 0.31), (0.1, 0.4), (0.0, 0.401)], side, y1 - 0.4)
+    run(M_("marble", "vc"), path, [(0.0, 0.0), (0.02, 0.01), (0.02, 0.05), (0.008, 0.06), (0.008, 0.2), (0.03, 0.22), (0.07, 0.28), (0.08, 0.3), (0.1, 0.31), (0.1, 0.4), (0.0, 0.401)], side, y1 - 0.4)
     if b - a > 0.45:
         rect_run(M_("marble", "vc"), pl, a + 0.16, y0 + 0.7, b - 0.16, y1 - 0.75, [(0.0, 0.0), (0.015, 0.01), (0.015, 0.03), (0.0, 0.04)], d=proj)
 
@@ -1237,6 +1237,13 @@ def bake():
     print(f"baking {RES}px at {SAMPLES} samples", flush=True)
     TB.bake(lm, "IMAGE_TEXTURES", "all", image)
     px = np.array(image.pixels[:], dtype=np.float32).reshape(RES, RES, 4)
+    # Walls run on unlit behind the piers and mouldings set against them; filtering would draw that black out
+    # along every edge as a dotted line. What no light reaches takes its nearest lit neighbour's light.
+    from scipy import ndimage
+
+    dead = px[..., :3].max(axis=2) < 2e-3
+    near = ndimage.distance_transform_edt(ndimage.binary_dilation(dead), return_distances=False, return_indices=True)
+    px = px[near[0], near[1]]
     px = TB.denoise(px, RES, OUT)[..., :3]
     print("baking vertices", flush=True)
     sc.cycles.samples = SAMPLES * 6

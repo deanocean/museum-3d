@@ -49,7 +49,7 @@ for (const [name, x, z, yaw, pitch, lift = 0] of VIEWS) {
   }
   first = false;
   await page.waitForTimeout(2500);
-  await page.screenshot({ path: path.join(outDir, `${name}.jpg`), type: 'jpeg', quality: 90 });
+  await page.screenshot({ path: path.join(outDir, `${name}.jpg`), type: 'jpeg', quality: 90, timeout: 120000 });
   console.log('shot', name);
 }
 if (errors.length) console.log('PAGE ERRORS:\n' + [...new Set(errors)].slice(0, 12).join('\n'));
