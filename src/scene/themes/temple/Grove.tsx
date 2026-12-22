@@ -20,8 +20,7 @@ function rng(seed: number) {
 }
 
 /** One leaf: a pointed blade folded along its rib and curling over, tip along +y. uv.x runs −1…1 across, uv.y 0…1 along. */
-function leaf(len: number, wid: number, curl: number): THREE.BufferGeometry {
-  const n = 5;
+function leaf(len: number, wid: number, curl: number, n = 5): THREE.BufferGeometry {
   const pos: number[] = [];
   const uv: number[] = [];
   const idx: number[] = [];
@@ -48,12 +47,12 @@ function leaf(len: number, wid: number, curl: number): THREE.BufferGeometry {
 }
 
 /** A spray of leaves on a twig, about `r` metres across. */
-function spray(seed: number, count: number, r: number): THREE.BufferGeometry {
+function spray(seed: number, count: number, r: number, detail = 4): THREE.BufferGeometry {
   const rnd = rng(seed);
   const parts: THREE.BufferGeometry[] = [];
   const o = new THREE.Object3D();
   for (let i = 0; i < count; i++) {
-    const g = leaf(0.15 + rnd() * 0.08, 0.055 + rnd() * 0.025, 0.4 + rnd() * 0.9);
+    const g = leaf(0.15 + rnd() * 0.08, 0.055 + rnd() * 0.025, 0.4 + rnd() * 0.9, detail);
     const y = 1 - 2 * ((i + 0.5) / count);
     const a = i * 2.39996 + rnd() * 0.6;
     const q = Math.sqrt(1 - y * y);
@@ -72,10 +71,12 @@ function spray(seed: number, count: number, r: number): THREE.BufferGeometry {
 }
 
 const wind = { value: 0 };
+/** The air in the grove: what stands deep in it goes a soft blue-green. */
+const HAZE = 'vec3 haze( vec3 c, float d ) { return mix( c, vec3( 0.13, 0.19, 0.19 ), 0.85 * ( 1.0 - exp( -max( d - 3.5, 0.0 ) * 0.075 ) ) ); }';
 
-const LEAF_MATERIAL = () =>
+const LEAF_MATERIAL = (dim = 1) =>
   new THREE.ShaderMaterial({
-    uniforms: { uTime: wind },
+    uniforms: { uTime: wind, uDim: { value: dim } },
     vertexShader: /* glsl */ `
 uniform float uTime;
 varying vec2 vUv; varying vec3 vN; varying float vDeep; varying float vH; varying vec3 vV;
@@ -93,19 +94,25 @@ void main() {
 }`.replace('void main', 'float hash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }\nvoid main'),
     fragmentShader: /* glsl */ `
 varying vec2 vUv; varying vec3 vN; varying float vDeep; varying float vH; varying vec3 vV;
+uniform float uDim;
+${NOISE}
+${HAZE}
 void main() {
   vec3 n = normalize( vN ) * ( gl_FrontFacing ? 1.0 : -1.0 );
   // Light from the open hall and the sky before the grove, dying away inside it.
   float key = max( dot( n, normalize( vec3( -0.75, 0.6, 0.25 ) ) ), 0.0 );
   float into = exp( -max( vDeep, 0.0 ) * 0.13 );
-  vec3 c = mix( vec3( 0.013, 0.021, 0.010 ), vec3( 0.052, 0.066, 0.022 ), vH * 0.6 + 0.2 );
-  c *= 0.75 + 2.3 * key * into;
+  vec3 c = mix( vec3( 0.022, 0.036, 0.015 ), vec3( 0.075, 0.098, 0.032 ), vH * 0.6 + 0.2 );
+  // Sun through the roof of leaves, in moving patches.
+  float sun = smoothstep( 0.52, 0.74, fbm( vV.zy * 0.9 + vV.x * 0.5 ) );
+  c *= 0.9 + 2.6 * key * into + 1.6 * sun * into * vec3( 1.15, 1.05, 0.6 );
   float across = abs( vUv.x );
   float w = fwidth( vUv.x );
   // The gold edge and rib the painter gave each leaf.
   float rim = smoothstep( 0.80 - w, 0.94, across ) * smoothstep( 0.5, 0.12, w );
   float rib = smoothstep( 0.10 + w, 0.03, across ) * 0.6 * smoothstep( 0.4, 0.1, w );
   c = mix( c, vec3( 0.42, 0.32, 0.12 ) * ( 0.30 + 0.95 * into * ( 0.35 + key ) ), max( rim, rib ) * 0.85 );
+  c = haze( c * uDim, vDeep );
   gl_FragColor = vec4( c, 1.0 );
 }`,
     side: THREE.DoubleSide,
@@ -121,7 +128,10 @@ void main() {
   vec4 p = vec4( position, 1.0 );
   vN = normal;
   #ifdef USE_INSTANCING
-    p = instanceMatrix * p; vN = mat3( instanceMatrix ) * normal;
+    // (Trunks are stretched: their normals must shrink where the shape grew.)
+    mat3 im = mat3( instanceMatrix );
+    p = instanceMatrix * p;
+    vN = im * ( normal / vec3( dot( im[0], im[0] ), dot( im[1], im[1] ), dot( im[2], im[2] ) ) );
   #endif
   vP = p.xyz; vDeep = p.x - ${X0.toFixed(1)};
   gl_Position = projectionMatrix * modelViewMatrix * p;
@@ -130,12 +140,14 @@ void main() {
 uniform vec3 uC; uniform vec3 uD;
 varying vec3 vN; varying vec3 vP; varying float vDeep;
 ${NOISE}
+${HAZE}
 void main() {
   vec3 n = normalize( vN );
   float key = 0.5 + 0.5 * dot( n, normalize( vec3( -0.75, 0.6, 0.35 ) ) );
   float into = exp( -max( vDeep, 0.0 ) * 0.085 );
   vec3 c = mix( uD, uC, key * key * ( 0.35 + 0.65 * into ) );
   ${extra}
+  c = haze( c, vDeep );
   gl_FragColor = vec4( c, 1.0 );
 }`,
     side: THREE.DoubleSide,
@@ -249,7 +261,7 @@ export function Grove() {
       add([[0.1, 0.74, 0.1], [-1, 0.86, 3], [-1.8, 0.97, 5.5]], 0.42, 0.18);
       return mergeGeometries(parts)!;
     })();
-    const bark = solid('#6b5a44', '#0e0b08', 'c *= 0.55 + 0.9 * fbm( vec2( ( vP.x + vP.z ) * 34.0, vP.y * 2.2 ) );');
+    const bark = solid('#85715a', '#1d1712', 'c *= 0.55 + 0.9 * fbm( vec2( ( vP.x + vP.z ) * 34.0, vP.y * 2.2 ) );');
     g.add(
       instanced(
         trunkGeo,
@@ -262,16 +274,23 @@ export function Grove() {
         }),
       ),
     );
-    // The leaves: dark hearts, wrapped in sprays; more of them toward the visitor, where they are seen.
+    // The leaves: shaded sprays within, sunlit ones over them; more of them toward the visitor, where they are seen.
     const hearts: THREE.Matrix4[] = [];
+    const shade: THREE.Matrix4[] = [];
     const sprays: THREE.Matrix4[][] = [[], [], []];
     const fruit: THREE.Matrix4[] = [];
     const bloom: THREE.Matrix4[] = [];
     const crown = (x: number, y: number, z: number, rx: number, ry: number, n: number) => {
-      o.position.set(x, y, z);
-      o.rotation.set(0, rnd() * 6, 0);
-      o.scale.set(rx * 0.7, ry * 0.66, rx * 0.7);
-      hearts.push(M());
+      // At its heart, big soft sprays in shade: what shows between the outer leaves is more leaves.
+      for (let i = 0; i < 22; i++) {
+        const el = Math.asin(1 - (2 * (i + 0.5)) / 22);
+        const a = i * 2.39996;
+        const k = 0.62 + rnd() * 0.12;
+        o.position.set(x + Math.cos(el) * Math.cos(a) * rx * k, y + Math.sin(el) * ry * k, z + Math.cos(el) * Math.sin(a) * rx * k);
+        o.rotation.set(rnd() * 6, rnd() * 6, rnd() * 6);
+        o.scale.setScalar(1.5 + rnd() * 0.5);
+        shade.push(M());
+      }
       for (let i = 0; i < n; i++) {
         // Over the lower and hall-facing half of the crown.
         const a = Math.PI + (rnd() - 0.5) * Math.PI * 1.5;
@@ -315,8 +334,9 @@ export function Grove() {
       o.scale.set(1, 0.6 + rnd() * 0.75, 0.9);
       hearts.push(M());
     }
-    g.add(instanced(new THREE.IcosahedronGeometry(1, 2), solid('#10160a', '#040603', 'c *= 0.4 + 1.2 * vnoise( vP.yz * 9.0 + vP.x * 5.0 );'), hearts));
+    g.add(instanced(new THREE.IcosahedronGeometry(1, 2), solid('#2c3a1c', '#10180c', 'c *= 0.4 + 1.2 * vnoise( vP.yz * 9.0 + vP.x * 5.0 );'), hearts));
     const leafMat = LEAF_MATERIAL();
+    g.add(instanced(spray(77, 18, 0.32, 2), LEAF_MATERIAL(0.55), shade));
     sprays.forEach((list, i) => g.add(instanced(spray(5 + i * 31, 20, 0.34), leafMat, list)));
     g.add(instanced(new THREE.IcosahedronGeometry(1, 2), solid('#ffb13c', '#8a3c0c', 'c *= 0.92 + 0.2 * vnoise( vP.yz * 70.0 );'), fruit));
     const star = (() => {
@@ -337,7 +357,7 @@ export function Grove() {
     const mp = meadow.getAttribute('position');
     for (let i = 0; i < mp.count; i++) mp.setY(i, GROUND + rise(mp.getX(i), mp.getZ(i)));
     meadow.computeVertexNormals();
-    g.add(new THREE.Mesh(meadow, solid('#1c2410', '#070a04', 'c *= 0.35 + 1.3 * fbm( vP.xz * 3.1 ) * ( 0.6 + 0.8 * vnoise( vP.xz * 26.0 ) );')));
+    g.add(new THREE.Mesh(meadow, solid('#39471f', '#161d0c', 'c *= 0.45 + 1.3 * fbm( vP.xz * 3.1 ) * ( 0.6 + 0.8 * vnoise( vP.xz * 26.0 ) ); c += vec3( 0.075, 0.085, 0.022 ) * smoothstep( 0.52, 0.72, fbm( vP.xz * 0.8 + 4.0 ) ) * ( 0.5 + vnoise( vP.xz * 30.0 ) );')));
     const spots = (n: number, pow: number) =>
       Array.from({ length: n }, () => {
         // Kept clear of the plinth the painting stands on.

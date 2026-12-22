@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import type { TempleAssets } from './assets';
 
 /** Brightness of the baked daylight: an art-direction knob, no re-bake needed. */
-export const DAYLIGHT = 2.0;
+export const DAYLIGHT = 2.4;
 /** The bake's contrast eased: below 1 lifts the shaded halls toward the sunlit crossing. */
-const LIFT = 0.72;
+const LIFT = 0.8;
 
 const NOISE = /* glsl */ `
 float hash21( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
@@ -98,7 +98,7 @@ function baked(kind: 'lm' | 'vc', a: TempleAssets, params: THREE.MeshPhysicalMat
       );
     if (kind === 'lm')
       f = f.replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('lightMapTexel.rgb * lightMapIntensity', 'lift( lightMapTexel.rgb ) * lightMapIntensity'));
-    f = `vec3 lift( vec3 c ) { float m = max( max( c.r, c.g ), max( c.b, 1e-4 ) ); return c * pow( m, ${(LIFT - 1).toFixed(3)} ) / ( 1.0 + 0.45 * m ); }\n` + f;
+    f = `vec3 lift( vec3 c ) { c = max( c, 0.0 ); float m = max( max( c.r, c.g ), max( c.b, 1e-4 ) ); return c * pow( m, ${(LIFT - 1).toFixed(3)} ) / ( 1.0 + 0.8 * m ); }\n` + f;
     if (kind === 'vc') {
       v = 'attribute vec4 bakeLight;\nvarying vec3 vBakeLight;\n' + v.replace(
         '#include <begin_vertex>',
@@ -193,7 +193,7 @@ function medal(): THREE.Texture {
 
 /** The page's look of each material the model names, keyed <mode>:<mat>. */
 export function templeMaterials(a: TempleAssets): Record<string, THREE.Material> {
-  const stone = { color: '#d2c5a6', roughness: 0.72 };
+  const stone = { color: '#d2c9b2', roughness: 0.72 };
   const statue = (n: string) => {
     const normal = new THREE.TextureLoader().load(`models/temple/${n}_n.jpg`);
     normal.flipY = false;
@@ -202,19 +202,19 @@ export function templeMaterials(a: TempleAssets): Record<string, THREE.Material>
     return baked('vc', a, { color: '#efe6d3', roughness: 0.55, normalMap: normal, normalScale: new THREE.Vector2(1, -1) }, { env: 0.25, sheen: 0.12 });
   };
   const out: Record<string, THREE.Material> = {
-    'lm:stone': baked('lm', a, stone, { env: 0.08, aged: 0.32 }),
-    'vc:stone': baked('vc', a, stone, { env: 0.08, aged: 0.32 }),
+    'lm:stone': baked('lm', a, stone, { env: 0.08, aged: 0.14 }),
+    'vc:stone': baked('vc', a, stone, { env: 0.08, aged: 0.14 }),
     'vc:niche': baked('vc', a, { color: '#cdb793', roughness: 0.8 }, { aged: 0.25 }),
     'lm:coffer': baked('lm', a, { color: '#7d7a68', roughness: 0.85 }, { aged: 0.3 }),
-    'vc:chapel': baked('vc', a, { color: '#e2d2ae', roughness: 0.75 }, { env: 0.06, aged: 0.2 }),
-    'lm:azure': baked('lm', a, { color: '#2e4d8c', roughness: 0.7 }, { env: 0.1, aged: 0.35 }),
+    'vc:chapel': baked('vc', a, { color: '#b5a27c', roughness: 0.75 }, { env: 0.06, aged: 0.2 }),
+    'lm:azure': baked('lm', a, { color: '#22386a', roughness: 0.7 }, { env: 0.1, aged: 0.35 }),
     'lm:meander': baked('lm', a, { map: meander(), roughness: 0.8 }),
     'lm:marble': baked('lm', a, { color: '#dacdb2', roughness: 0.38 }, { env: 0.3, aged: 0.25 }),
     'lm:porphyry': baked('lm', a, { color: '#7d4a3e', roughness: 0.28 }, { env: 0.45, vein: '#c9a08a' }),
     'lm:verde': baked('lm', a, { color: '#6c7668', roughness: 0.28 }, { env: 0.45, vein: '#bfc2a8' }),
     'lm:floor': baked('lm', a, { roughness: 0.22 }, { env: 0.5, floor: true }),
     'lm:medal': baked('lm', a, { map: medal(), roughness: 0.25 }, { env: 0.5 }),
-    'vc:marble': baked('vc', a, { color: '#dfd0b0', roughness: 0.55 }, { env: 0.12, sheen: 0.08, aged: 0.2 }),
+    'vc:marble': baked('vc', a, { color: '#ddd3bb', roughness: 0.55 }, { env: 0.12, sheen: 0.08, aged: 0.2 }),
     'vc:frieze': baked('vc', a, { color: '#8a5446', roughness: 0.6 }, { aged: 0.3 }),
     'vc:gilt': baked('vc', a, { color: '#c99a48', metalness: 0.85, roughness: 0.36 }, { env: 0.9, sheen: 0.7 }),
     'vc:cloth': baked('vc', a, { color: '#2f6b3d', roughness: 0.85, side: THREE.DoubleSide }, { env: 0.1 }),

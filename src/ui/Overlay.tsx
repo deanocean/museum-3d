@@ -144,6 +144,23 @@ function QualityPicker() {
   );
 }
 
+/** The one asset whose licence (CC BY 4.0) asks to be named where visitors can see it. */
+function Credits() {
+  return (
+    <p className="fine credits">
+      神話聖殿的雕像：
+      <a href="https://sketchfab.com/geoffreymarchal" target="_blank" rel="noreferrer">
+        Geoffrey Marchal
+      </a>{' '}
+      掃描，
+      <a href="https://creativecommons.org/licenses/by/4.0/deed.zh-hant" target="_blank" rel="noreferrer">
+        CC BY 4.0
+      </a>
+      ，經減面與重新上材質。
+    </p>
+  );
+}
+
 function StartScreen() {
   const start = useMuseum((s) => s.start);
   const lookMode = useMuseum((s) => s.lookMode);
@@ -171,6 +188,7 @@ function StartScreen() {
           <QualityPicker />
         </div>
         <p className="fine">{lookMode === 'touch' ? '建議橫向持握手機，並開啟聲音。' : '建議使用桌上型電腦或筆電，並開啟聲音。'}</p>
+        <Credits />
       </div>
     </div>
   );
@@ -198,6 +216,7 @@ function PauseScreen() {
           </button>
           <QualityPicker />
         </div>
+        <Credits />
       </div>
     </div>
   );

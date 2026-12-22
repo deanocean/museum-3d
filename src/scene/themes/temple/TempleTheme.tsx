@@ -62,6 +62,7 @@ export function TempleTheme({ room }: ThemeProps) {
       <LoggiaView />
       <MadonnaGlow />
       <Inscription />
+      <WayOut />
       <Sea />
       <Grove />
       {assets && <Sunbeam sun={assets.sun} />}
@@ -69,6 +70,33 @@ export function TempleTheme({ room }: ThemeProps) {
         <LightDoor key={i} roomId={def.id} wall={room.walls[door.wall]} offset={door.offset} width={door.width} height={door.height} look={TEMPLE_VEIL} line={false} />
       ))}
     </group>
+  );
+}
+
+/** Through the door one came in by, seen from the hall: the lamplit passage back, a warm dusk after so much sky. */
+function WayOut() {
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: 'varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+        fragmentShader: `varying vec2 vUv;
+void main() {
+  // The passage in perspective: its far end aglow, walls and floor falling into shade toward the door.
+  vec2 p = ( vUv - vec2( 0.5, 0.42 ) ) * vec2( 2.0, 2.0 );
+  float e = max( abs( p.x ), abs( p.y ) * 0.95 );
+  float far = 1.0 - smoothstep( 0.30, 0.38, e );
+  vec3 c = mix( vec3( 0.10, 0.072, 0.040 ), vec3( 0.30, 0.215, 0.115 ), 1.0 - smoothstep( 0.3, 1.0, e ) );
+  c = mix( c, vec3( 0.46, 0.35, 0.20 ), far );
+  gl_FragColor = vec4( c, 1.0 );
+}`,
+        side: THREE.DoubleSide,
+      }),
+    [],
+  );
+  return (
+    <mesh position={[0, 1.95, 0.12]} material={mat}>
+      <planeGeometry args={[2.8, 4]} />
+    </mesh>
   );
 }
 

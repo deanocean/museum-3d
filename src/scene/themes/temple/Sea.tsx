@@ -42,15 +42,15 @@ float scallops( float d, float z, float scale, float seed ) {
   u = fract( u ) - 0.5;
   float h = hash21( vec2( cell, row ) + seed );
   float h2 = hash21( vec2( row, cell ) + seed * 1.7 );
-  if ( h < 0.42 ) return 0.0;
+  if ( h < 0.62 ) return 0.0;
   // The belly of the stroke, skewed so its lit cusp leans one way.
   float x = u * 2.0;
   float skew = x + 0.25 * ( 1.0 - x * x );
-  float y = 0.36 + 0.34 * skew * skew + 0.14 * ( h2 - 0.5 );
+  float y = 0.36 + ( 0.14 + 0.3 * h2 ) * skew * skew + 0.3 * ( fract( h * 17.3 ) - 0.5 );
   float w = 0.035 + 0.05 * smoothstep( 0.3, 1.0, abs( skew ) );
   float aa = fwidth( v ) + 0.002;
   float s = smoothstep( w + aa, max( w - aa, 0.0 ), abs( v - y ) );
-  s *= smoothstep( 1.0, 0.86, abs( x ) );
+  s *= smoothstep( 1.0, 0.7, abs( x ) / mix( 0.55, 1.0, fract( h2 * 9.1 ) ) );
   s *= 0.35 + 0.65 * smoothstep( -0.8, 0.9, x * ( h2 > 0.4 ? 1.0 : -1.0 ) );
   s *= 0.55 + 0.45 * sin( uTime * ( 0.25 + 0.3 * h ) + h * 40.0 );
   return s * clamp( 0.5 / ( 0.5 + aa * 9.0 ), 0.0, 1.0 );
@@ -66,7 +66,7 @@ void main() {
   float band = fbm( vec2( vRoom.z * 0.05 + uTime * 0.01, pow( d, 0.7 ) * 0.9 - uTime * 0.03 ) );
   c *= 0.84 + 0.34 * band;
   float s = scallops( d, vRoom.z, 1.7, 3.0 ) + 0.55 * scallops( d, vRoom.z + 3.1, 2.6, 11.0 );
-  c = mix( c, vec3( 0.86, 0.90, 0.80 ), clamp( s, 0.0, 1.0 ) * mix( 0.62, 0.25, t ) );
+  c = mix( c, vec3( 0.86, 0.90, 0.80 ), clamp( s, 0.0, 1.0 ) * mix( 0.45, 0.15, t ) );
   // Water breathing on the steps.
   float lap = 0.16 + 0.08 * sin( uTime * 0.7 + vRoom.z * 0.8 ) + 0.10 * ( vnoise( vec2( vRoom.z * 2.4, uTime * 0.35 ) ) - 0.5 );
   float foam = smoothstep( 0.05, 0.0, abs( d - 0.36 - lap ) ) * 0.55;
@@ -163,7 +163,7 @@ void main() {
   vec3 gold = vec3( 0.30, 0.25, 0.085 );
   float n = fbm( vRoom.xz * 0.7 );
   vec3 c = mix( dark, gold, smoothstep( 0.55, 1.0, vS.x + 0.35 * ( n - 0.5 ) ) );
-  c = mix( c, ${SEA_FAR}, vS.y * vS.y * 0.72 );
+  c = mix( c, ${SEA_FAR}, 0.12 + vS.y * 0.7 );
   gl_FragColor = vec4( c, 1.0 );
 }`,
       side: THREE.DoubleSide,

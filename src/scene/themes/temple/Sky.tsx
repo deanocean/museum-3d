@@ -70,72 +70,35 @@ export function Sky() {
 }
 
 /**
- * What lies beyond the Mona Lisa's loggia: her own country, blue-green rock
- * and water sinking into mist, a road winding through the nearer hills. A pane
- * behind the arch coloured by direction alone, so it lies as far off as a
- * real landscape and slides behind the columns as one walks past.
+ * What lies beyond the Mona Lisa's loggia: her own country, taken from the
+ * painting (scripts/temple_landscape.py), so what one sees either side of the
+ * canvas is what goes on behind her. A pane behind the arch coloured by
+ * direction alone: it lies as far off as a real landscape and slides behind
+ * the columns as one walks past.
  */
 export function LoggiaView() {
-  const mat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: DIR_VERTEX,
-        fragmentShader: /* glsl */ `
+  const mat = useMemo(() => {
+    const map = new THREE.TextureLoader().load('models/temple/landscape.jpg');
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+    return new THREE.ShaderMaterial({
+      uniforms: { map: { value: map } },
+      vertexShader: DIR_VERTEX,
+      fragmentShader: /* glsl */ `
 varying vec3 vDir;
-${NOISE}
-// A ridge line's height at bearing a: jagged rock (rough) or rolling hills.
-float ridge( float a, float seed, float amp, float freq, float rough ) {
-  float n = fbm( vec2( a * freq + seed, seed * 1.7 ) );
-  // Weathered peaks: ridged noise at three sizes, rounded at the very top.
-  float j = 0.0, w = 0.55;
-  float x = a * freq * 1.6 + seed * 3.1;
-  for ( int k = 0; k < 3; k ++ ) {
-    float r = abs( 2.0 * vnoise( vec2( x, seed + float( k ) ) ) - 1.0 );
-    j += w * ( 1.0 - sqrt( r * r + 0.012 ) );
-    w *= 0.42; x *= 2.3;
-  }
-  return amp * mix( n, n * 0.4 + 0.75 * j, rough );
-}
+uniform sampler2D map;
 void main() {
-  vec3 d = normalize( vDir );
-  float a = atan( d.z, -d.x );
-  float h = d.y / length( d.xz );
-  // Sfumato sky: greenish gold at the horizon to a dusty blue.
-  vec3 mist = vec3( 0.30, 0.355, 0.27 );
-  vec3 c = mix( mist, vec3( 0.13, 0.215, 0.25 ), smoothstep( 0.1, 0.7, h ) );
-  c += 0.05 * ( fbm( vec2( a * 3.0, h * 9.0 ) ) - 0.5 );
-  float px = fwidth( h ) * 1.5 + 0.004;
-  // From the farthest, palest crags to the brown hills below.
-  for ( int i = 0; i < 6; i ++ ) {
-    float f = float( i );
-    float t = f / 5.0;
-    float base = mix( 0.0, -0.36, pow( t, 0.85 ) );
-    float r = base + ridge( a, 3.7 + f * 5.3, mix( 0.50, 0.20, t ), mix( 2.6, 2.2, t ), 1.0 - t );
-    vec3 col = mix( vec3( 0.085, 0.155, 0.155 ), vec3( 0.105, 0.072, 0.026 ), smoothstep( 0.15, 1.0, t ) );
-    float depth = r - h;
-    // Light down one flank of the rock, mist pooled at the foot of each range.
-    float relief = fbm( vec2( a * mix( 26.0, 9.0, t ) + f * 9.0, h * mix( 16.0, 9.0, t ) - a * 6.0 ) );
-    col *= 0.35 + 1.3 * relief;
-    col = mix( col, mist, mix( 0.38, 0.0, t ) + smoothstep( 0.05, 0.40, depth ) * mix( 0.5, 0.1, t ) );
-    c = mix( c, col, smoothstep( -px, px, depth ) );
-    if ( i == 3 ) {
-      // A still lake between the ranges, holding the sky.
-      float lake = smoothstep( 0.012, 0.0, abs( h + 0.13 + 0.01 * sin( a * 9.0 ) ) - 0.016 );
-      c = mix( c, vec3( 0.32, 0.38, 0.31 ), lake * 0.8 );
-    }
-  }
-  // The winding road.
-  float s = -0.17 - h;
-  if ( s > 0.0 ) {
-    float x = a - 0.16 - 0.16 * sin( 22.0 * pow( s, 0.62 ) ) * ( 0.25 + s * 1.6 );
-    float wd = 0.004 + 0.055 * s;
-    c = mix( c, vec3( 0.25, 0.165, 0.07 ), 0.75 * smoothstep( wd, wd * 0.5, abs( x ) ) * smoothstep( 0.0, 0.03, s ) );
-  }
-  gl_FragColor = vec4( c * 0.95, 1.0 );
+  float a = atan( -vDir.z, -vDir.x );
+  float h = vDir.y / length( vDir.xz );
+  // The painted far shore lies at eye level; bearing and height keep one scale.
+  vec2 uv = vec2( 0.5 + a / 3.3, 0.34 + h * 0.76 );
+  vec3 c = texture2D( map, clamp( uv, 0.002, 0.998 ) ).rgb;
+  // Daylight on it: the varnish's yellow eased, the distance a little blue.
+  c = c * vec3( 1.25, 1.35, 1.75 ) + vec3( 0.012, 0.02, 0.03 );
+  gl_FragColor = vec4( c, 1.0 );
 }`,
-      }),
-    [],
-  );
+    });
+  }, []);
   const geo = useMemo(() => {
     const g = new THREE.PlaneGeometry(12, 9);
     g.rotateY(Math.PI / 2);
@@ -164,7 +127,7 @@ void main() {
   vec3 c = mix( vec3( 1.25, 1.12, 0.82 ), vec3( 0.62, 0.68, 0.70 ), smoothstep( 0.4, 2.6, r + 0.8 * ( n - 0.5 ) ) );
   c *= 0.78 + 0.5 * m;
   c *= mix( 0.62, 1.0, smoothstep( -2.6, -0.4, p.y ) );
-  gl_FragColor = vec4( c, 1.0 );
+  gl_FragColor = vec4( c * vec3( 0.52, 0.46, 0.36 ), 1.0 );
 }`,
       }),
     [],
@@ -208,7 +171,7 @@ void main() {
   float a = f * f * smoothstep( 0.0, 3.0, length( vV ) );
   float s = 0.65 + 0.7 * fbm( vec2( vP.x + vP.z * 0.7, vP.y * 0.12 ) * 1.1 + uTime * 0.02 );
   a *= s * smoothstep( 16.0, 9.0, vP.y ) * ( 0.45 + 0.55 * smoothstep( 0.0, 5.0, vP.y ) );
-  gl_FragColor = vec4( vec3( 1.0, 0.86, 0.62 ) * a * 0.05, 1.0 );
+  gl_FragColor = vec4( vec3( 1.0, 0.86, 0.62 ) * a * 0.026, 1.0 );
 }`,
       transparent: true,
       blending: THREE.AdditiveBlending,

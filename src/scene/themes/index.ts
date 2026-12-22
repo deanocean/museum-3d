@@ -274,7 +274,7 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
         'sistine-madonna': { from: [0, 2.2, 2.6], intensity: 5, canvas: 0.6 },
         'birth-of-venus': { from: [0, 2.6, 2.6], intensity: 7, canvas: 0.56 },
         primavera: { from: [0, 2.6, 2.6], intensity: 7, canvas: 0.62 },
-        'school-of-athens': { from: [0, 1.5, 5], intensity: 0, canvas: 0.6 },
+        'school-of-athens': { from: [0, 1.5, 5], intensity: 0, canvas: 0.72 },
       },
     },
     label: 'light',

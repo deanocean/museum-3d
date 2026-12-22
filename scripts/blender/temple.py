@@ -220,7 +220,7 @@ def pilaster(pl, u, w=0.8, y0=0.0, y1=ENT0, d0=0.0, proj=PIL):
         r = pitch * 0.38
         for i in range(7):
             a = math.pi * i / 6
-            prof.append((c - r * math.cos(a), d0 + proj - 0.8 * r * math.sin(a)))
+            prof.append((c - r * math.cos(a), d0 + proj - 1.15 * r * math.sin(a)))
     prof += [(h - 0.06, d0 + proj), (h, d0 + proj), (h, d0)]
     lo, hi = y0 + base, y1 - cap
     for (a0, b0), (a1, b1) in zip(prof, prof[1:]):
@@ -602,7 +602,12 @@ def loggia(pl, u, line):
         c = pl.at(u + s * 0.82, 1.12, -0.34)
         column(c, 1.88, 0.085)
     # The impost beam over the columns, and small arches' haunches are left out: the big arch is open.
-    box(M_("marble", "vc"), pl.frame(u, 3.08, -0.34), 2.8, 0.17, 0.24)
+    mv = M_("marble", "vc")
+    box(mv, pl.frame(u, 3.05, -0.34), 2.8, 0.1, 0.2)
+    P2 = Plane(pl.at(0, 0, -0.24), pl.u, pl.n)
+    run(mv, wall_path(P2, u - 1.4, u + 1.4, []), [(0.0, 0.0), (0.02, 0.0), (0.02, 0.05), (0.035, 0.055), (0.035, 0.09), (0.05, 0.1), (0.075, 0.13), (0.08, 0.15), (0.08, 0.17), (0.0, 0.18)], side_of(P2), 3.0)
+    top = [pl.at(u - 1.4, 3.175, -0.45), pl.at(u + 1.4, 3.175, -0.45), pl.at(u + 1.4, 3.175, -0.2), pl.at(u - 1.4, 3.175, -0.2)]
+    mv.face([mv.vert(p) for p in top], [(0, 0)] * 4, UP)
 
 
 def column(c, h, r):
@@ -1161,6 +1166,24 @@ def light():
     o.rotation_euler = Vector(TB.to_blender(SUN_DIR)).to_track_quat("Z", "Y").to_euler()
     sc.collection.objects.link(o)
 
+    # Two shafts of the same sun into the nave, through the loggia's arch and the round window over the door
+    # (each its own lamp: the high sun of the dome would never reach in there).
+    for name, through, to, half, energy in (
+        ("loggia", V(-5.3, 3.1, -11.9), V(0.6, 0.0, -13.2), 7.5, 26000),
+        ("oculus", V(0, SP + 2.15, Z0 + 0.3), V(1.9, 0.0, -12.0), 5.6, 30000),
+    ):
+        d = (through - to).normalized()
+        sp = bpy.data.lights.new(name, "SPOT")
+        sp.energy = energy
+        sp.color = (1.0, 0.84, 0.6)
+        sp.spot_size = math.radians(2 * half)
+        sp.spot_blend = 0.1
+        sp.shadow_soft_size = 0.12
+        ob = bpy.data.objects.new(name, sp)
+        ob.location = TB.to_blender(through + d * 14)
+        ob.rotation_euler = Vector(TB.to_blender(d)).to_track_quat("Z", "Y").to_euler()
+        sc.collection.objects.link(ob)
+
     # What stands outside and shades or tints the light, never exported: the grove, the sea, the backs of the vaults.
     def slab(name, lo, hi, col):
         me = bpy.data.meshes.new(name)
@@ -1237,14 +1260,19 @@ def bake():
     print(f"baking {RES}px at {SAMPLES} samples", flush=True)
     TB.bake(lm, "IMAGE_TEXTURES", "all", image)
     px = np.array(image.pixels[:], dtype=np.float32).reshape(RES, RES, 4)
-    # Walls run on unlit behind the piers and mouldings set against them; filtering would draw that black out
-    # along every edge as a dotted line. What no light reaches takes its nearest lit neighbour's light.
+    px = TB.denoise(px, RES, OUT)[..., :3]
+    # Walls run on unlit behind the piers and mouldings set against them, and that black shows as a dotted line
+    # wherever their edges meet. By daylight nothing in sight is truly black: such texels take the nearest lit one.
     from scipy import ndimage
 
-    dead = px[..., :3].max(axis=2) < 2e-3
-    near = ndimage.distance_transform_edt(ndimage.binary_dilation(dead), return_distances=False, return_indices=True)
+    dead = ndimage.binary_dilation(px.max(axis=2) < 1.5e-3, iterations=2)
+    near = ndimage.distance_transform_edt(dead, return_distances=False, return_indices=True)
     px = px[near[0], near[1]]
-    px = TB.denoise(px, RES, OUT)[..., :3]
+    # Colour noise left in narrow strips reads as rust and moss: the hue is averaged over a wider patch than the light.
+    lum = px.max(axis=2)
+    soft = [ndimage.gaussian_filter(px[..., c], RES / 600) for c in range(3)]
+    hue = np.stack(soft, axis=2) / np.maximum(np.max(soft, axis=0), 1e-6)[..., None]
+    px = np.where((lum > 1e-4)[..., None], ndimage.median_filter(lum, 3)[..., None] * hue, px)
     print("baking vertices", flush=True)
     sc.cycles.samples = SAMPLES * 6
     TB.bake(vc, "VERTEX_COLORS", "all")
