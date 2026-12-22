@@ -121,7 +121,7 @@ function rideSwell(o: THREE.Object3D, b: { at: [number, number]; heading: number
   // A boat this long rides over the steepness: it takes only part of the slope.
   const pitch = Math.atan2(bow - stern, 2 * L) * 0.6;
   const roll = Math.atan2(swellAt(x - fz * W, z + fx * W) - swellAt(x + fz * W, z - fx * W), 2 * W) * 0.5;
-  o.position.set(x, SEA + 0.02 + 0.4 * Math.max(bow, stern, mid) + 0.2 * (bow + stern + mid), z);
+  o.position.set(x, SEA - 0.16 + 0.15 * Math.max(bow, stern, mid) + (0.85 * (bow + stern + mid)) / 3, z);
   o.rotation.set(pitch, b.heading, roll, "YXZ");
 }
 

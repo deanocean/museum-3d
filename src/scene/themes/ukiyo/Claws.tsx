@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { useMuseum } from '../../../state/store';
 import { SEA } from './FarWorld';
 import { SEA_CLOCK, swellGlsl } from './swell';
 
@@ -16,7 +17,7 @@ import { SEA_CLOCK, swellGlsl } from './swell';
 
 /** Crests in sight at once, claws along each, and the stretch of crest they cover (metres along it). */
 const CRESTS = 4;
-const SLOTS = 330;
+const SLOTS = 240;
 const ALONG = [-66, 40] as const;
 
 const vertex = /* glsl */ `
@@ -33,13 +34,13 @@ const vertex = /* glsl */ `
     float r2 = swHash(id * 5.3 + aSlot.z * 57.0 + 4.0);
     float r3 = swHash(id * 7.9 + aSlot.z * 23.0 + 9.0);
     // The crest of that wave at this place along it (swWave turned round), or a step down its front.
-    float u = 0.6 + mix(0.012, 0.035 + 0.06 * r3, aSlot.w);
+    float u = 0.6 + mix(0.008, 0.016 + 0.014 * r3, aSlot.w);
     vec2 p = SW_DIR * 27.0 * (id + u + clock - 0.7 * swNoise1(along * 0.03)) + vec2(-SW_DIR.y, SW_DIR.x) * along;
     vec3 root = vec3(p.x, uSea, p.y) + swell(p, uTime);
     float a = swWave(p, uTime).z;
     // In bunches: long claws together, then a stretch of short ones.
     float bunch = 0.45 + 0.75 * smoothstep(0.25, 0.75, swNoise1(along * 0.21 + id * 3.1));
-    float size = smoothstep(1.8, 5.5, a) * bunch * (0.7 + 0.9 * r1 * r1) * mix(2.15, 1.25, aSlot.w);
+    float size = smoothstep(1.8, 5.5, a) * bunch * (0.7 + 0.9 * r1 * r1) * mix(2.1, 1.5, aSlot.w);
     // The sea is flat again toward the rim of the world.
     size *= 1.0 - smoothstep(52.0, 60.0, length((modelMatrix * vec4(root, 1.0)).xz - cameraPosition.xz));
     // Forward with the wave, each turned a little its own way, nodding as it falls.
@@ -69,22 +70,26 @@ function clawGeometry() {
   const pos: number[] = [];
   const idx: number[] = [];
   type P = THREE.Vector3;
-  /** A finger from `at`, setting out at `up` radians, bending down by `curl` in all, turned `side` round the upright. */
-  const finger = (at: P, up: number, curl: number, side: number, len: number, r0: number, n: number, sides: number) => {
+  /** A finger from `at`, setting out at `up` radians, bending down by `curl` in all, turned `side` round the upright and `twist` further by its tip. */
+  const finger = (at: P, up: number, curl: number, side0: number, twist: number, len: number, r0: number, n: number, sides: number) => {
     const pts: P[] = [at.clone()];
     const angles: number[] = [];
+    const sides_: number[] = [];
     let th = up;
     for (let i = 1; i <= n; i++) {
       // It bends more and more toward the tip.
       th -= (curl * 2 * i) / (n * (n + 1));
       angles.push(th);
+      const side = side0 + twist * (i / n) * (i / n);
+      sides_.push(side);
       const d = new THREE.Vector3(Math.cos(th) * Math.cos(side), Math.sin(th), Math.cos(th) * Math.sin(side));
       pts.push(pts[i - 1].clone().addScaledVector(d, (len / n) * (1.25 - (0.5 * i) / n)));
     }
-    const across = new THREE.Vector3(-Math.sin(side), 0, Math.cos(side));
     const base = pos.length / 3;
     pts.forEach((p, i) => {
       const th_ = angles[Math.min(i, n - 1)];
+      const side = sides_[Math.min(i, n - 1)];
+      const across = new THREE.Vector3(-Math.sin(side), 0, Math.cos(side));
       const nrm = new THREE.Vector3(-Math.sin(th_) * Math.cos(side), Math.cos(th_), -Math.sin(th_) * Math.sin(side));
       const r = i === n ? 0.004 : r0 * (1 - 0.72 * (i / n));
       for (let k = 0; k < sides; k++) {
@@ -101,14 +106,16 @@ function clawGeometry() {
       }
     return { pts, angles };
   };
-  const stem = finger(new THREE.Vector3(-0.2, -0.08, 0), 0.6, 2.7, 0, 1.25, 0.2, 6, 5);
-  for (const [i, side, len, r, more] of [
-    [2, 0.75, 0.55, 0.1, 0.5],
-    [2, -0.95, 0.42, 0.085, 0.6],
-    [3, -0.45, 0.6, 0.095, 0.35],
-    [4, 0.6, 0.45, 0.075, 0.3],
+  const stem = finger(new THREE.Vector3(-0.2, -0.08, 0), 0.55, 2.3, 0, 0.35, 1.15, 0.135, 6, 5);
+  // Seen from in front each finger goes out to its side, falls, and hooks back in: his claws.
+  for (const [i, side, twist, len, r, more] of [
+    [1, 1.15, 1.7, 0.85, 0.085, 0.3],
+    [2, -1.2, -1.6, 0.75, 0.08, 0.5],
+    [3, 0.8, 1.9, 0.7, 0.07, 0.5],
+    [3, -0.7, -1.9, 0.62, 0.068, 0.4],
+    [5, 1.0, 1.5, 0.45, 0.05, 0.6],
   ] as const)
-    finger(stem.pts[i], stem.angles[i - 1] + more, 2.6, side, len, r, 4, 4);
+    finger(stem.pts[i], stem.angles[i - 1] + more, 2.5, side, twist, len, r, 5, 4);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
@@ -128,9 +135,11 @@ export function Claws() {
       const s = Math.sin((i + 7) * 12.9898) * 43758.5453;
       return s - Math.floor(s);
     };
-    for (let c = 0; c < CRESTS; c++)
-      for (let i = 0; i < SLOTS; i++) {
-        const k = (c * SLOTS + i) * 4;
+    // Scattered in order, so that drawing only the first of them (low quality) thins them evenly.
+    for (let j = 0; j < SLOTS; j++)
+      for (let c = 0; c < CRESTS; c++) {
+        const i = (j * 97) % SLOTS;
+        const k = (j * CRESTS + c) * 4;
         slots[k] = c;
         slots[k + 1] = ALONG[0] + ((ALONG[1] - ALONG[0]) * (i + 0.8 * rand(i))) / SLOTS;
         slots[k + 2] = rand(i + 1000);
@@ -153,6 +162,11 @@ export function Claws() {
     return { geometry: g, material: m };
   }, []);
   useEffect(() => () => (geometry.dispose(), material.dispose()), [geometry, material]);
+  // On a phone or a slow machine, half as many.
+  const quality = useMuseum((s) => s.quality);
+  useEffect(() => {
+    geometry.instanceCount = CRESTS * (quality === 'high' ? SLOTS : SLOTS / 2);
+  }, [geometry, quality]);
   useFrame(() => {
     material.uniforms.uTime.value = SEA_CLOCK.t;
   });

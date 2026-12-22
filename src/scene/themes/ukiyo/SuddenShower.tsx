@@ -270,7 +270,7 @@ const bankFragment = /* glsl */ `
     float dab = step(0.45, r1) * step(abs(fract(g.y) - 0.5), 0.1 + 0.2 * r1) * step(abs(fract(g.x) - 0.5), 0.15 + 0.3 * r1) * clump;
     float aa = 1.0 - smoothstep(0.35, 0.9, fwidth(g.y));
     ink = mix(ink, ink * 1.9 + 0.006, dab * aa * 0.6);
-    ink = mix(ink, vec3(0.016, 0.03, 0.06), wall);
+    ink = mix(ink, vec3(0.02, 0.041, 0.078), wall);
     ink = mix(ink, vec3(0.2, 0.23, 0.24) * (0.7 + 0.6 * hash11(floor(s / 11.5) * 6.1)), roof);
     // Wiped paler where it meets the water.
     ink = mix(ink, uHaze * 0.55, (1.0 - smoothstep(0.0, 0.5, y)) * 0.25 * (1.0 - roof));

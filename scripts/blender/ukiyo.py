@@ -569,7 +569,7 @@ class Tree:
         self.bark, self.r = bark, rng_
         self.twigs = []
 
-    def limb(self, start, direction, length, radius, depth, segs=None, flare=False):
+    def limb(self, start, direction, length, radius, depth, segs=None, flare=False, side=False):
         r = self.r
         segs = segs or max(3, int(length / 0.45))
         pts, radii = [start], [radius]
@@ -585,15 +585,20 @@ class Tree:
             pts.append(p)
             radii.append(radius * (1 - 0.75 * t) + 0.004)
         # Out of the old trunk a limb swells at its foot, as if drawn up out of it.
-        # Any other starts thin inside the wood it leaves, so no sawn end shows at the joint.
-        foot = [start.lerp(pts[1], 0.3), start.lerp(pts[1], 0.62)] if flare else [start.lerp(pts[1], 0.16)]
-        root = [radius * 1.7, radius * 1.45, radius * 1.1] if flare else [radius * 0.35, radius * 0.97]
-        tube(self.bark, [start] + foot + pts[1:], root[: len(foot) + 1] + radii[1:], sides=9 if radius > 0.06 else 5, cap_end=True, cap_start=flare)
+        foot, root = [], [radius]
+        if flare:
+            foot, root = [start.lerp(pts[1], 0.3), start.lerp(pts[1], 0.62)], [radius * 1.7, radius * 1.45, radius * 1.1]
+        elif side:
+            # A branch off the side of another swells into it like a collar; no sawn end at the joint.
+            seg = (pts[1] - start).length
+            foot = [start.lerp(pts[1], min(0.8, k * radius / seg) * f) for k, f in ((2.0, 0.8), (3.0, 0.9), (4.6, 1.0))]
+            root = [radius * 1.62, radius * 1.6, radius * 1.24, radius * 1.03]
+        tube(self.bark, [start] + foot + pts[1:], root[: len(foot) + 1] + radii[1:], sides=9 if radius > 0.06 else 5, cap_end=True, cap_start=True)
         if depth > 0:
             for i in range(1, len(pts) - 1):
                 if r.random() < 0.55:
                     side = V(r.uniform(-1, 1), r.uniform(0.0, 0.9), r.uniform(-1, 1))
-                    self.limb(pts[i], (d * 0.4 + side).normalized(), length * r.uniform(0.45, 0.7), radii[i] * 0.6, depth - 1)
+                    self.limb(pts[i], (d * 0.4 + side).normalized(), length * r.uniform(0.45, 0.7), radii[i] * 0.58, depth - 1, side=True)
             self.limb(pts[-1], (d + V(r.uniform(-0.35, 0.35), 0.25, r.uniform(-0.35, 0.35))).normalized(), length * 0.7, radii[-1], depth - 1)
         else:
             self.twigs.append((pts, radii))

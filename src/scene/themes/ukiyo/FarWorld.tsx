@@ -56,7 +56,9 @@ const skyFragment = /* glsl */ `
     // Drifts: a slow noise taken round the sky (seamless), sloping a little, decides where flakes gather.
     float drift = vnoise(ring0 * 0.11 + vec2(p.y * 0.09, p.y * 0.05)) * 0.65 + vnoise(ring0 * 0.31 - p.y * 0.17) * 0.35;
     // Left of the mountain the drifts close up, bank over bank, as on the sheet.
-    float left = smoothstep(-1.15, -1.45, ang0) * smoothstep(-3.05, -2.5, ang0);
+    // (By the true bearing, and gone again before due west, where the azimuth jumps.)
+    float bearing = atan(vDir.z, vDir.x);
+    float left = smoothstep(-1.15, -1.45, bearing) * smoothstep(-3.0, -2.5, bearing);
     float gather = max(smoothstep(0.4, 0.62, drift), left * smoothstep(0.16, 0.42, drift));
     for (int o = 0; o < 2; o++) {
       vec2 q = p + vec2(float(o) * 0.37, float(o) * 0.5);
@@ -236,10 +238,10 @@ export const seaFragment = /* glsl */ `
       vec2 d = p - uHulls[i].xy;
       float c = cos(uHulls[i].z), s = sin(uHulls[i].z);
       vec2 b = vec2(d.x * c - d.y * s, d.x * s + d.y * c);
-      if (y < uHulls[i].w - b.y * uHullPitch[i]) continue;
       float t = (4.3 - b.y) / 8.6;
       if (t < 0.01 || t > 1.02) continue;
-      float half_ = 0.95 * (1.0 - pow(max(0.0, (t - 0.45) / 0.55), 2.1)) * (0.72 + 0.28 * smoothstep(0.0, 0.3, t));
+      float half_ = 0.95 * (1.0 - pow(clamp((t - 0.45) / 0.55, 0.0, 1.0), 2.1)) * (0.72 + 0.28 * smoothstep(0.0, 0.3, t));
+      if (y < uHulls[i].w - b.y * uHullPitch[i]) continue;
       if (abs(b.x) < half_ * 0.85) return true;
     }
     return false;
@@ -290,7 +292,7 @@ export const seaFragment = /* glsl */ `
         float swd = fwidth(sx);
         float si = floor(sx);
         // Each stripe swells in the hollow and is wiped out at its ends.
-        float wide = (0.05 + 0.4 * hash12(vec2(si, seed))) * smoothstep(0.02, 0.3, h) * (1.0 - 0.45 * smoothstep(0.55, 1.0, h)) * smoothstep(1.4, 2.8, a) * smoothstep(0.25, 1.1, a * h);
+        float wide = (0.05 + 0.4 * hash12(vec2(si, seed))) * smoothstep(0.02, 0.3, h) * (1.0 - 0.45 * smoothstep(0.55, 1.0, h)) * smoothstep(1.4, 2.8, a) * smoothstep(0.6, 1.8, a * h);
         float stripe = 1.0 - smoothstep(wide - swd, wide + swd, abs(sf - 0.5) * 1.0);
         float sLine = 1.0 - smoothstep(swd * 0.8, swd * 1.8, abs(abs(sf - 0.5) - wide));
         float sFade = 1.0 - smoothstep(0.25, 0.6, swd);
@@ -301,7 +303,7 @@ export const seaFragment = /* glsl */ `
         col = mix(col, body, big * smoothstep(0.03, 0.12, h));
 
         // Foam: the lip's white, clawed down the front, only a narrow scalloped edge behind.
-        float grow = smoothstep(1.2, 4.5, a);
+        float grow = smoothstep(1.7, 4.5, a);
         // In some places only a scalloped edge, in others a great claw; every finger bends to one side as it falls.
         float runs = smoothstep(0.3, 0.75, vnoise(vec2(along * 0.17, seed + 1.7)));
         float hook = along - 0.16 * down * down;
