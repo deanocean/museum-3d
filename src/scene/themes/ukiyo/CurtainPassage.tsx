@@ -275,7 +275,7 @@ export function CurtainPassage({ passage }: { passage: Passage }) {
         // The last layer's sea face stands in the open day: lit as fully as the print world around it.
         m.uniforms.uThroughSea.value.copy(m.uniforms.uLightSea.value);
         if (li === LAYERS.length - 1) {
-          m.uniforms.uLightSea.value.setRGB(3.0, 2.95, 2.8);
+          m.uniforms.uLightSea.value.setRGB(1.0, 0.97, 0.9);
           m.uniforms.uThroughSea.value.setRGB(0.55, 0.78, 1.15);
         }
         // The breeze off the sea: the last layers move most.

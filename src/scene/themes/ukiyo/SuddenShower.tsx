@@ -245,10 +245,10 @@ const bankFragment = /* glsl */ `
       float per = 11.5;
       float i = floor(s / per);
       float at = (i + 0.5 + 0.35 * (hash11(i * 2.3 + 1.0) - 0.5)) * per;
-      float has = step(0.38, hash11(i * 4.7 + 2.0));
+      float has = step(0.5, hash11(i * 4.7 + 2.0));
       float d = abs(s - at);
       // Broad and low, a small raised ridge over a wide skirt, printed as one pale shape.
-      float big = 0.8 + 0.5 * hash11(i * 9.1);
+      float big = 0.45 + 0.75 * hash11(i * 9.1);
       float upper = mix(2.05, 1.5, d / (1.1 * big));
       float skirt = mix(1.56, 1.1, d / (2.5 * big));
       roof = has * max(step(d, 1.1 * big) * step(y, upper) * step(1.5, y), step(d, 2.5 * big) * step(y, skirt) * step(max(1.1, skirt - 0.42), y));
@@ -271,13 +271,16 @@ const bankFragment = /* glsl */ `
     float aa = 1.0 - smoothstep(0.35, 0.9, fwidth(g.y));
     ink = mix(ink, ink * 1.9 + 0.006, dab * aa * 0.6);
     ink = mix(ink, vec3(0.016, 0.03, 0.06), wall);
-    ink = mix(ink, vec3(0.76, 0.7, 0.58), roof);
+    ink = mix(ink, vec3(0.4, 0.42, 0.4) * (0.7 + 0.6 * hash11(floor(s / 11.5) * 6.1)), roof);
     // Wiped paler where it meets the water.
     ink = mix(ink, uHaze * 0.55, (1.0 - smoothstep(0.0, 0.5, y)) * 0.25 * (1.0 - roof));
     // Under the other stations' skies it is only a low shore in the haze.
-    float clear_ = mix(0.3, 0.94 - 0.16 * uLayer, uStorm);
+    float clear_ = 0.94 - 0.16 * uLayer;
+    // There: blue-green hills, wiped away downward into mist lying on the water.
+    float ridge = smoothstep(0.15, 1.0, y / max(top * ends, 0.6));
+    clear_ = mix(ridge * (0.62 - 0.2 * uLayer), clear_, uStorm);
     clear_ *= 1.0 - smoothstep(58.0, 72.0, vDist);
-    vec3 calm = mix(uHaze, vec3(0.13, 0.2, 0.26), 0.9);
+    vec3 calm = vec3(0.1, 0.23, 0.3);
     gl_FragColor = vec4(mix(uHaze, mix(calm, ink, uStorm), clear_), 1.0);
   }
 `;

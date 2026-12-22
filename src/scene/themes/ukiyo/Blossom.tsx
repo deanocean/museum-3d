@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { fresh } from '../../../lib/fresh';
+import { COVERS_INK } from '../../post/Woodblock';
 
 /**
  * The island's plum flowers, each one drawn: paper-white petals inside an ink line, green-gold stamens,
@@ -68,7 +69,7 @@ export function Blossom() {
         fragmentShader: fragment,
         uniforms: { uMap: { value: map } },
         // Drawn after the grove's cards behind them, leaving no depth (their own ink line is enough).
-        transparent: true,
+        ...COVERS_INK,
         depthWrite: false,
         side: THREE.DoubleSide,
         fog: false,

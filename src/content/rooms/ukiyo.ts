@@ -217,6 +217,13 @@ export const ukiyo: RoomDef = {
         [LAGOON[2], LAGOON[3]],
       ],
     },
+    // On the landing: the two stone lanterns, the basin, the old pine (themes/ukiyo/Landing.tsx places these).
+    ...([
+      [-4.95, -6.55, 0.35],
+      [4.7, -6.2, 0.35],
+      [4.25, -1.9, 0.4],
+      [-5.05, -1.2, 0.25],
+    ] as const).map(([x, z, r]) => ({ kind: 'furniture' as const, outline: [[x - r, z - r], [x - r, z + r], [x + r, z + r], [x + r, z - r]] as Vec2[] })),
     // An oiled-paper umbrella left open on the bridge's bay.
     { kind: 'furniture', outline: [[6.35, -18.35], [6.35, -17.0], [7.5, -17.0], [7.5, -18.35]] },
     // The plum island (scripts/blender/ukiyo.py places these; keep the two in step).

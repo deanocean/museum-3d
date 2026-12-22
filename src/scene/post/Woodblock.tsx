@@ -77,6 +77,8 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   float ink = line * mix(0.95, 0.6, smoothstep(12.0, 60.0, dist));
   // In the evening mist the far world has no key block, only colour (mist and trees painted before it leave no depth to hide its lines).
   ink *= 1.0 - uMist * smoothstep(24.0, 32.0, dist);
+  // Nor has anything behind soft things that leave no depth (COVERS_INK): they have worn the picture's alpha down.
+  ink *= smoothstep(0.35, 0.95, inputColor.a);
   col = mix(col, uInk, ink * s);
 
   // Paper: fibres, grain and the baren's mottling, as variation only (the colours keep their value).
@@ -86,13 +88,27 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   float fibre = smoothstep(0.72, 0.9, vnoise(fq + vnoise(px / 60.0) * 3.0));
   col *= 1.0 + s * ((mott - 0.5) * 0.06 + grain * 0.028 + fibre * 0.035);
 
-  outputColor = vec4(max(col, vec3(0.0)), inputColor.a);
+  outputColor = vec4(max(col, vec3(0.0)), mix(inputColor.a, 1.0, s));
 }
 `;
 
 // three's ACESFilmicToneMapping matrices (as written there, column-major), inverted once here.
 const OUT = new THREE.Matrix3().set(1.60475, -0.53108, -0.07367, -0.10208, 1.10813, -0.00605, -0.00327, -0.07276, 1.07602);
 const IN = new THREE.Matrix3().set(0.59719, 0.35458, 0.04823, 0.076, 0.90834, 0.01566, 0.0284, 0.13383, 0.83777);
+
+/**
+ * Blending for soft things that leave no depth (mist, painted trees, petals): laid over the picture as
+ * usual, but each also takes its cover out of the picture's alpha, so the key block does not draw the
+ * lines of what lies behind over it.
+ */
+export const COVERS_INK = {
+  transparent: true,
+  blending: THREE.CustomBlending,
+  blendSrc: THREE.SrcAlphaFactor,
+  blendDst: THREE.OneMinusSrcAlphaFactor,
+  blendSrcAlpha: THREE.ZeroFactor,
+  blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+} as const;
 
 /** How misty the far world is (themes/ukiyo/look.ts sets it), 0..1. */
 export const PRINT_MIST = new THREE.Uniform(0);

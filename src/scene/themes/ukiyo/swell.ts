@@ -33,7 +33,8 @@ export const swellGlsl = /* glsl */ `
     float along = dot(p, vec2(-SW_DIR.y, SW_DIR.x));
     float U = dot(p, SW_DIR) / ${LAMBDA.toFixed(1)} - t * ${RATE} + 0.7 * swNoise1(along * 0.03);
     float id = floor(U);
-    float runs = 0.12 + 0.88 * smoothstep(0.2, 0.8, swNoise1(along * 0.05 + swHash(id) * 57.0));
+    // Not one long wall: each roller heaps up here and there into a great wave, and sinks between.
+    float runs = 0.1 + 0.9 * smoothstep(0.3, 0.78, swNoise1(along * 0.062 + swHash(id) * 57.0));
     return vec4(id, U - id, ${HEIGHT.toFixed(1)} * swOpen(p) * runs, along);
   }
 
@@ -48,7 +49,7 @@ export const swellGlsl = /* glsl */ `
     vec4 w = swWave(p, t);
     float h = swProfile(w.y);
     // The crest runs ahead of its foot, the more the bigger the wave.
-    float lean = max(w.z - 1.2, 0.0) * 0.85 * pow(h, 2.4);
+    float lean = max(w.z - 1.2, 0.0) * 1.0 * pow(h, 3.0);
     float chop = 0.12 * swOpen(p) * sin(dot(p, vec2(0.707, -0.707)) * 0.7 - t * 1.5);
     return vec3(SW_DIR.x * lean, w.z * h + chop, SW_DIR.y * lean);
   }
@@ -79,7 +80,7 @@ export function swellAt(x: number, z: number, t = SEA_CLOCK.t): number {
   const U = (x * DIR[0] + z * DIR[1]) / LAMBDA - t * RATE + 0.7 * noise1(along * 0.03);
   const id = Math.floor(U);
   const u = U - id;
-  const a = HEIGHT * open * (0.12 + 0.88 * smooth(0.2, 0.8, noise1(along * 0.05 + hash(id) * 57)));
+  const a = HEIGHT * open * (0.1 + 0.9 * smooth(0.3, 0.78, noise1(along * 0.062 + hash(id) * 57)));
   const h = u < CREST ? Math.pow(u / CREST, 1.9) : Math.pow((1 - u) / (1 - CREST), 2.3);
   return a * h + 0.12 * open * Math.sin((x - z) * 0.707 * 0.7 - t * 1.5);
 }

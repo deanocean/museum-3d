@@ -426,7 +426,7 @@ class Ambience {
     };
     const swellOut = out(1);
     const layer: FloatingSound = {
-      gain, muffle, level: 0, sea: out(0.5), rain: out(0), swell: swellOut,
+      gain, muffle, level: 0, sea: out(0.7), rain: out(0), swell: swellOut,
       phrases: [], steps: [], storm: 0, surf: 0, earth: false, lastStep: -1, loading: false,
     };
 
@@ -619,8 +619,8 @@ class Ambience {
     sh.storm = storm;
     sh.surf = surf;
     const t = this.ctx.currentTime;
-    sh.rain.gain.setTargetAtTime(0.85 * storm, t, 0.5);
-    sh.sea.gain.setTargetAtTime((0.5 + 0.55 * surf) * (1 - 0.55 * storm) * (earth ? 0.6 : 1), t, 0.6);
+    sh.rain.gain.setTargetAtTime(1.1 * storm, t, 0.5);
+    sh.sea.gain.setTargetAtTime((0.7 + 0.7 * surf) * (1 - 0.55 * storm) * (earth ? 0.6 : 1), t, 0.6);
   }
 
   /** A step on the open boards (dry, a little hollow), or a soft one on the garden's packed earth. */

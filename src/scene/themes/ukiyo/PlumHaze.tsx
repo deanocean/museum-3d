@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { fresh } from '../../../lib/fresh';
+import { COVERS_INK } from '../../post/Woodblock';
 import { LOOK } from './look';
 
 /**
@@ -25,7 +26,21 @@ function rng(seed: number) {
   };
 }
 
+/**
+ * Where mist may lie: a band over the island's edges (room-local plan), thinning out over the lawn on
+ * one side and before the open water on the other, and never down the sea wall.
+ */
+const ashore = /* glsl */ `
+  float ashore(vec3 p) {
+    float sea = smoothstep(-14.5, -13.4, p.x) * (1.0 - smoothstep(8.6, 9.6, p.x)) * (1.0 - smoothstep(-39.5, -36.0, p.z));
+    float lawn = max(max(1.0 - smoothstep(-13.4, -12.2, p.x), smoothstep(7.2, 8.4, p.x)), 1.0 - smoothstep(-44.8, -43.9, p.z));
+    return sea * lawn * smoothstep(-0.25, 0.1, p.y);
+  }
+`;
+
 const cardVertex = /* glsl */ `
+  uniform mat4 uToLocal;
+  varying vec3 vP;
   varying vec2 vUv;
   varying float vSeed;
   varying float vY;
@@ -33,6 +48,7 @@ const cardVertex = /* glsl */ `
     vUv = uv;
     vec4 w = modelMatrix * vec4(position, 1.0);
     vY = w.y;
+    vP = (uToLocal * w).xyz;
     vSeed = modelMatrix[3].x * 1.7 + modelMatrix[3].z * 2.3;
     gl_Position = projectionMatrix * viewMatrix * w;
   }
@@ -45,13 +61,15 @@ const cardFragment = /* glsl */ `
   varying vec2 vUv;
   varying float vSeed;
   varying float vY;
+  varying vec3 vP;
+  ${ashore}
   void main() {
     vec4 t = texture2D(uMap, vUv);
     vec3 tree = mix(t.rgb, uHaze, uFar);
     // The mist over its foot: level, its upper edge wandering, wiped out toward the card's sides.
     float edge = uMist * (0.75 + 0.25 * sin(vUv.x * 7.0 + vSeed) + 0.12 * sin(vUv.x * 17.0 + vSeed * 2.0));
     float sides = smoothstep(0.0, 0.22, min(vUv.x, 1.0 - vUv.x));
-    float mist = (1.0 - smoothstep(edge * 0.35, edge, vY)) * sides * 0.85;
+    float mist = (1.0 - smoothstep(edge * 0.35, edge, vY)) * sides * 0.85 * ashore(vP);
     float a = max(t.a, mist);
     if (a < 0.02) discard;
     gl_FragColor = vec4(mix(tree, uHaze, mist * mix(0.75, 1.0, 1.0 - t.a)), a);
@@ -59,19 +77,25 @@ const cardFragment = /* glsl */ `
 `;
 
 const bankVertex = /* glsl */ `
+  uniform mat4 uToLocal;
   varying vec2 vUv;
+  varying vec3 vP;
   void main() {
     vUv = uv;
+    vP = (uToLocal * modelMatrix * vec4(position, 1.0)).xyz;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
 const bankFragment = /* glsl */ `
   uniform vec3 uHaze;
   varying vec2 vUv;
+  varying vec3 vP;
   void main() {
     float x = vUv.x;
-    float top = 0.72 + 0.14 * sin(x * 9.0) + 0.08 * sin(x * 23.0 + 1.0);
-    float a = (1.0 - smoothstep(top * 0.45, top, vUv.y)) * smoothstep(0.0, 0.12, min(x, 1.0 - x));
+    // A long tongue of mist (suyari-gasumi): it thins to a low point at either end, clear of the sea wall.
+    float taper = smoothstep(0.0, 0.4, min(x, 1.0 - x));
+    float top = (0.72 + 0.14 * sin(x * 9.0) + 0.08 * sin(x * 23.0 + 1.0)) * (0.3 + 0.7 * taper);
+    float a = (1.0 - smoothstep(top * 0.45, top, vUv.y)) * smoothstep(0.0, 0.3, min(x, 1.0 - x)) * smoothstep(-0.3, 0.15, vP.y);
     if (a < 0.02) discard;
     gl_FragColor = vec4(uHaze, a);
   }
@@ -100,6 +124,7 @@ const MIST_BANKS: readonly (readonly [number, number, number, number, number])[]
 
 export function PlumHaze() {
   const world = useMemo(() => {
+    const toLocal = { value: new THREE.Matrix4() };
     const loader = new THREE.TextureLoader();
     const textures = PICTURES.map((p) => {
       const t = loader.load(fresh(p));
@@ -111,7 +136,7 @@ export function PlumHaze() {
     const materials = new Map<string, THREE.ShaderMaterial>();
     // No depth from either: the ink pass would ring every twig again (they are drawn with their ink), and
     // the mist has no edge. Drawn after the solid things, back to front.
-    const soft = { transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false } as const;
+    const soft = { ...COVERS_INK, depthWrite: false, side: THREE.DoubleSide, fog: false } as const;
     const mat = (v: number, far: number) => {
       const key = `${v}:${far}`;
       let m = materials.get(key);
@@ -119,7 +144,7 @@ export function PlumHaze() {
         m = new THREE.ShaderMaterial({
           vertexShader: cardVertex,
           fragmentShader: cardFragment,
-          uniforms: { uMap: { value: textures[v] }, uFar: { value: far }, uMist: { value: 0.7 + 1.5 * far }, uHaze: { value: LOOK.horizon } },
+          uniforms: { uMap: { value: textures[v] }, uFar: { value: far }, uMist: { value: 0.7 + 1.5 * far }, uHaze: { value: LOOK.horizon }, uToLocal: toLocal },
           ...soft,
         });
         materials.set(key, m);
@@ -145,7 +170,7 @@ export function PlumHaze() {
         cards.push({ pos: [x, -far * 1.1, z], scale: [k * flip, k, k], mat: mat(v, far) });
       }
     });
-    const mist = new THREE.ShaderMaterial({ vertexShader: bankVertex, fragmentShader: bankFragment, uniforms: { uHaze: { value: LOOK.horizon } }, ...soft });
+    const mist = new THREE.ShaderMaterial({ vertexShader: bankVertex, fragmentShader: bankFragment, uniforms: { uHaze: { value: LOOK.horizon }, uToLocal: toLocal }, ...soft });
     const banks = MIST_BANKS.map(([x0, z0, x1, z1, h]) => {
       const L = Math.hypot(x1 - x0, z1 - z0);
       return {
@@ -154,7 +179,7 @@ export function PlumHaze() {
         yaw: Math.atan2(-(z1 - z0), x1 - x0),
       };
     });
-    return { textures, plane, materials, cards, mist, banks };
+    return { textures, plane, materials, cards, mist, banks, toLocal };
   }, []);
   useEffect(
     () => () => {
@@ -173,6 +198,7 @@ export function PlumHaze() {
   useFrame(({ camera }) => {
     const g = group.current;
     if (!g) return;
+    if (g.parent?.parent) world.toLocal.value.copy(g.parent.parent.matrixWorld).invert();
     g.worldToLocal(camera.getWorldPosition(eye));
     for (const m of g.children) m.rotation.y = Math.atan2(eye.x - m.position.x, eye.z - m.position.z);
   });

@@ -243,8 +243,8 @@ def boat(hull, inside, trim):
     def station(t):
         """t 0 stern .. 1 stem: half-beam, gunwale height, keel height."""
         half = W / 2 * (1 - max(0.0, (t - 0.45) / 0.55) ** 2.1) * (0.72 + 0.28 * smooth(0, 0.3, t))
-        sheer = 0.52 + 0.95 * max(0.0, (t - 0.45) / 0.55) ** 2.4 + 0.14 * (1 - t) ** 3
-        keel = -0.12 + 0.95 * max(0.0, (t - 0.62) / 0.38) ** 2.2
+        sheer = 0.6 + 0.95 * max(0.0, (t - 0.45) / 0.55) ** 2.4 + 0.14 * (1 - t) ** 3
+        keel = -0.3 + 1.13 * max(0.0, (t - 0.62) / 0.38) ** 2.2
         return max(half, 0.035), sheer, keel
 
     out, inn, gun_o, gun_i = [], [], [], []
@@ -257,7 +257,7 @@ def boat(hull, inside, trim):
         sec = [(-half, sheer, -rake), (-half * 0.8, lerp(keel, sheer, 0.42), -rake * 0.4), (-half * 0.3, keel, 0), (half * 0.3, keel, 0), (half * 0.8, lerp(keel, sheer, 0.42), -rake * 0.4), (half, sheer, -rake)]
         out.append([hull.vert((x, y, z + dz)) for x, y, dz in sec])
         k = max(0.0, 1 - 0.06 / half)
-        floor = max(keel + 0.1, 0.02)
+        floor = max(keel + 0.1, 0.24)  # above the water even as she pitches
         ins = [(-half * k, sheer - 0.02, -rake), (-half * 0.78 * k, lerp(floor, sheer, 0.4), -rake * 0.4), (-half * 0.3 * k, floor, 0), (half * 0.3 * k, floor, 0), (half * 0.78 * k, lerp(floor, sheer, 0.4), -rake * 0.4), (half * k, sheer - 0.02, -rake)]
         inn.append([inside.vert((x, y, z + dz)) for x, y, dz in ins])
         for side, rows in ((-1, gun_o), (1, gun_i)):
@@ -269,8 +269,11 @@ def boat(hull, inside, trim):
         strip(inside, a_, b_)
     for rows in (gun_o, gun_i):
         for a_, b_ in zip(rows, rows[1:]):
-            strip(trim, a_, b_)
-            strip(trim, a_, b_, flip=True)
+            # A closed bar, wound once: doubled faces are thrown away at random and leave it notched.
+            flip = rows is gun_i
+            for k in range(4):
+                k1 = (k + 1) % 4
+                trim.face(*((a_[k], b_[k], b_[k1], a_[k1]) if flip else (a_[k1], b_[k1], b_[k], a_[k])))
     hull.face(*out[0])
     hull.face(*reversed(out[0]))
     X, Z = V(1, 0, 0), V(0, 0, 1)
@@ -522,7 +525,11 @@ def island_ground():
     wall(x1, z0, x1, z1, (1, 0))
     for a, b in [(x0, -12.0), (-9.4, 2.5), (5.5, x1)]:
         wall(a, z1, b, z1, (0, 1))
-    # Sides under the grass (seen between the stones), dark.
+    # Behind the stones, solid ground: no sea between them; and a quoin at each corner.
+    box(stone, V((x0 + x1) / 2, (SEA - 0.45) / 2, (z0 + z1) / 2), V(1, 0, 0), V(0, 0, 1), x1 - x0 - 0.02, 0.55 - SEA - 0.2, z1 - z0 - 0.02)
+    for cx in (x0, x1):
+        for cz in (z0, z1):
+            box(stone, V(cx, (SEA - 0.4) / 2, cz), V(1, 0, 0), V(0, 0, 1), 0.62, -SEA + 0.36, 0.62)
     build("island-grass", grass)
     build("island-path", path, smooth_shade=False)
     build("island-stone", stone, smooth_shade=False)
@@ -579,7 +586,7 @@ class Tree:
             radii.append(radius * (1 - 0.75 * t) + 0.004)
         # Out of the old trunk a limb swells at its foot, as if drawn up out of it.
         foot = [start.lerp(pts[1], 0.3), start.lerp(pts[1], 0.62)] if flare else []
-        tube(self.bark, [start] + foot + pts[1:], [radius * 2.6, radius * 1.55, radius * 1.1][: len(foot) + 1] + radii[1:] if flare else radii, sides=9 if radius > 0.06 else 5, cap_end=True)
+        tube(self.bark, [start] + foot + pts[1:], [radius * 1.7, radius * 1.45, radius * 1.1][: len(foot) + 1] + radii[1:] if flare else radii, sides=9 if radius > 0.06 else 5, cap_end=True, cap_start=flare)
         if depth > 0:
             for i in range(1, len(pts) - 1):
                 if r.random() < 0.55:
@@ -664,7 +671,14 @@ def dragon_plum(t, props):
         path_.append(V(x + w, y, z - w))
     n = len(path_)
     radii = [0.44 - 0.27 * (i / (n - 1)) ** 0.8 + 0.06 * math.sin(i * 0.9) * math.sin(i * 0.37) for i in range(n)]
-    tube(t.bark, path_, radii, sides=10, cap_start=True)
+    rows = tube(t.bark, path_, radii, sides=11, cap_start=True)
+    # Not a pipe: ribs and hollows run along it, and it is cut in planes.
+    for i, row in enumerate(rows):
+        for k, vi in enumerate(row):
+            v = t.bark.v[vi]
+            off = v - path_[i]
+            rib = 0.16 * math.sin(k * 2.3 + i * 0.12) + 0.3 * noise.noise(V(v.x * 2.4, v.y * 2.4, v.z * 2.4)) + 0.12 * noise.noise(V(v.x * 6, v.y * 6, v.z * 6))
+            t.bark.v[vi] = path_[i] + off * (1 + rib)
     # Roots where it leaves the ground and where it sets down again: long toes gripping the turf.
     for c, rr, n_toe in [(V(-0.95, 0.0, -43.6), 0.34, 7), (V(-6.25, 0.0, -35.55), 0.24, 6)]:
         for k in range(n_toe):

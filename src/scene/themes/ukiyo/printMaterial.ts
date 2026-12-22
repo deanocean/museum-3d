@@ -96,8 +96,18 @@ const fragment = /* glsl */ `
     if (uWipe.w > 0.5) {
       vec3 toEye = normalize(cameraPosition - vW);
       float turned = 1.0 - abs(dot(n, toEye));
-      float under = smoothstep(0.25, -0.75, n.y + 0.25 * (vnoise(vW.xz * 1.7 + vW.y) - 0.5));
-      col = mix(uColor, uWipe.rgb, clamp(under * 0.9 + 0.45 * smoothstep(0.55, 1.0, turned), 0.0, 1.0));
+      float rough = vnoise(vec2(vW.x + vW.z, vW.y) * 5.0) - 0.5;
+      // The underside's block has a cut edge, ragged as bark; only below it is the colour wiped.
+      float dy = n.y + 0.35 * rough;
+      float under = 0.62 * smoothstep(-0.2, -0.26, dy) + 0.33 * smoothstep(-0.3, -0.8, dy);
+      col = mix(uColor, uWipe.rgb, clamp(under + 0.35 * smoothstep(0.72, 0.8, turned + 0.2 * rough), 0.0, 1.0));
+      // Old bark: scales and scars cut dark into the grey, longer than they are wide.
+      vec2 q = abs(n.y) > 0.7 ? vW.xz : vec2(vW.x * n.z - vW.z * n.x, vW.y);
+      float scar = vnoise(q * vec2(9.0, 4.0) + 3.0) * 0.65 + vnoise(q * vec2(21.0, 9.0)) * 0.35;
+      float sw = fwidth(scar);
+      float fine = 1.0 - smoothstep(0.08, 0.25, sw);
+      col = mix(col, uWipe.rgb, 0.55 * smoothstep(0.66 - sw, 0.66 + sw, scar) * fine);
+      col = mix(col, uColor * 1.35, 0.5 * smoothstep(0.3 + sw, 0.3 - sw, scar) * fine);
     }
 
     if (uFade.z > 0.5) {

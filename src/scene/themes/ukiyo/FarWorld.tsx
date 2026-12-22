@@ -55,20 +55,22 @@ const skyFragment = /* glsl */ `
     vec2 ring0 = vec2(cos(ang0), sin(ang0)) * (CIRCLE / 6.28318);
     // Drifts: a slow noise taken round the sky (seamless), sloping a little, decides where flakes gather.
     float drift = vnoise(ring0 * 0.11 + vec2(p.y * 0.09, p.y * 0.05)) * 0.65 + vnoise(ring0 * 0.31 - p.y * 0.17) * 0.35;
-    float gather = smoothstep(0.4, 0.66, drift);
+    // Left of the mountain the drifts close up, bank over bank, as on the sheet.
+    float left = smoothstep(-1.15, -1.45, ang0) * smoothstep(-3.05, -2.5, ang0);
+    float gather = max(smoothstep(0.4, 0.62, drift), left * smoothstep(0.16, 0.42, drift));
     for (int o = 0; o < 2; o++) {
       vec2 q = p + vec2(float(o) * 0.37, float(o) * 0.5);
       float row = floor(q.y);
       float fy = fract(q.y);
       // A whole number of flakes round the sky in every row, so the dome has no seam.
-      float n = floor(CIRCLE / (1.1 + 1.6 * hash11(row * 1.9 + float(o) * 5.0)));
+      float n = floor(CIRCLE / (1.8 + 2.6 * hash11(row * 1.9 + float(o) * 5.0)));
       float per = CIRCLE / n;
       float x = q.x + hash11(row * 3.7 + float(o)) * CIRCLE;
       float cell = mod(floor(x / per), n);
       float fx = fract(x / per);
       float r = hash12(vec2(cell, row + float(o) * 17.0));
       float r2 = hash12(vec2(cell * 1.3 + 4.0, row * 0.7 + float(o)));
-      float len = 0.35 + 0.6 * r;
+      float len = 0.45 + 0.52 * r;
       float start = 0.5 * (1.0 - len) + (r2 - 0.5) * (1.0 - len) * 0.8;
       // Ragged edges from noise taken round a circle, so it too closes without a seam.
       float ang = x / CIRCLE * 6.28318;
@@ -77,7 +79,7 @@ const skyFragment = /* glsl */ `
       float u = clamp((fx - start) / len, 0.0, 1.0);
       float inX = smoothstep(start - 0.008, start + 0.008, fx + (rag - 0.35) * 0.3) * (1.0 - smoothstep(start + len - 0.008, start + len + 0.008, fx - (rag - 0.35) * 0.3));
       // Lens and puffs: thickest a little off-centre, a scallop of 2 to 4 puffs along the top.
-      float puffs = 2.0 + floor(r2 * 3.0);
+      float puffs = 3.0 + floor(r2 * 5.0);
       float lens = pow(sin(3.14159 * pow(u, 0.8 + 0.5 * r2)), 0.6);
       float scallop = 0.75 + 0.25 * abs(sin(u * puffs * 3.14159));
       float th = (0.13 + 0.15 * hash12(vec2(cell * 2.1, row + 0.5))) * lens * scallop;
@@ -264,12 +266,12 @@ export const seaFragment = /* glsl */ `
         vec3 body = mix(uNear * 0.62, uNear * 0.9, smoothstep(0.0, 0.8, h));
         float bend = along + (front ? 1.0 : 0.6) * 2.6 * h * h + 0.6 * vnoise(vec2(along * 0.25, seed));
         float per = 1.5;
-        float sx = bend / per + 0.25 * sin(bend * 0.7 + seed);
+        float sx = bend / per + 1.3 * vnoise(vec2(bend * 0.3, seed + 4.0));
         float sf = fract(sx);
         float swd = fwidth(sx);
         float si = floor(sx);
         // Each stripe swells in the hollow and is wiped out at its ends.
-        float wide = (0.16 + 0.26 * hash12(vec2(si, seed))) * smoothstep(0.02, 0.3, h) * (1.0 - 0.45 * smoothstep(0.55, 1.0, h)) * smoothstep(1.0, 2.6, a);
+        float wide = (0.05 + 0.4 * hash12(vec2(si, seed))) * smoothstep(0.02, 0.3, h) * (1.0 - 0.45 * smoothstep(0.55, 1.0, h)) * smoothstep(1.0, 2.6, a);
         float stripe = 1.0 - smoothstep(wide - swd, wide + swd, abs(sf - 0.5) * 1.0);
         float sLine = 1.0 - smoothstep(swd * 0.8, swd * 1.8, abs(abs(sf - 0.5) - wide));
         float sFade = 1.0 - smoothstep(0.25, 0.6, swd);
@@ -281,8 +283,11 @@ export const seaFragment = /* glsl */ `
 
         // Foam: the lip's white, clawed down the front, only a narrow scalloped edge behind.
         float grow = smoothstep(1.2, 4.5, a);
+        // In some places only a scalloped edge, in others a great claw; every finger bends to one side as it falls.
+        float runs = smoothstep(0.3, 0.75, vnoise(vec2(along * 0.17, seed + 1.7)));
+        float hook = along - 0.16 * down * down;
         float reach = front
-          ? grow * (0.35 + 2.6 * claws(along, 1.9, seed) + 1.0 * claws(along + 5.0, 0.62, seed + 3.0))
+          ? grow * (0.3 + (0.5 + 3.4 * runs) * claws(hook, 2.5, seed) + (0.35 + 1.1 * runs) * claws(hook + 5.0, 0.85, seed + 3.0) + 0.4 * claws(hook * 1.0 - 0.3 * down, 0.3, seed + 6.0))
           : grow * (0.25 + 0.55 * claws(along, 1.1, seed + 9.0));
         float dw = max(fwidth(down), 0.015);
         float edge = down - reach;
@@ -389,11 +394,11 @@ const fujiFragment = /* glsl */ `
     vec3 col = mix(blue, red, uRed);
 
     // Snow: the crater rim, and runnels down the gullies, each wandering, pointed at its lower end; a few fork.
-    float N = 40.0;
+    float N = 30.0;
     float a = az / 6.28318 * N + (vnoise(vec2(az * 3.0, h * 7.0)) - 0.5) * 0.5;
     float ci = floor(a);
-    float fa = fract(a) - 0.5 - (hash11(ci * 1.3) - 0.5) * 0.35;
-    float len = mix(0.1, 0.42, pow(hash11(ci * 7.1 + 2.0), 1.3)) * mix(1.3, 1.0, uRed);
+    float fa = fract(a) - 0.5 - (hash11(ci * 1.3) - 0.5) * 0.6;
+    float len = mix(0.05, 0.46, pow(hash11(ci * 7.1 + 2.0), 1.8)) * mix(1.3, 1.0, uRed);
     float t = (h - (0.985 - len)) / len;
     float width = (0.12 + 0.7 * t * t + 0.16 * hash11(ci * 5.3)) * (0.6 + 0.8 * vnoise(vec2(ci * 3.0, h * 24.0)));
     float streak = step(0.0, t) * (1.0 - smoothstep(width * 0.42, width * 0.5, abs(fa)));
@@ -421,11 +426,21 @@ function fujiGeometry() {
   const n = 48;
   for (let i = 0; i <= n; i++) {
     const y = i / n;
-    const r = 0.055 + 0.945 * Math.pow(1 - y, 1.9);
+    const r = 0.034 + 0.966 * Math.pow(1 - y, 1.78);
     pts.push(new THREE.Vector2(r, y * 0.985));
   }
-  pts.push(new THREE.Vector2(0.03, 1.0), new THREE.Vector2(0, 0.995));
-  return new THREE.LatheGeometry(pts, 128);
+  pts.push(new THREE.Vector2(0.018, 0.994), new THREE.Vector2(0, 0.985));
+  const g = new THREE.LatheGeometry(pts, 128);
+  // The rim is not level: a peak either side of a notch, as he cuts it.
+  const p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i);
+    if (y < 0.93) continue;
+    const x = p.getX(i) / 0.034;
+    p.setY(i, y + ((y - 0.93) / 0.055) * (0.014 * Math.cos(x * 4.2 + 0.7) - 0.012 * x));
+  }
+  p.needsUpdate = true;
+  return g;
 }
 
 // ---------------------------------------------------------------------------

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { loadGltf } from "../../../lib/loadGltf";
 import { useMuseum } from "../../../state/store";
+import { COVERS_INK } from "../../post/Woodblock";
 import { SEA } from "./FarWorld";
 import { swellAt } from "./swell";
 import { printMaterial } from "./printMaterial";
@@ -52,7 +53,7 @@ function flat(color: string): THREE.ShaderMaterial {
     side: THREE.DoubleSide,
     depthWrite: false,
     // Transparent (though opaque), so it is drawn after everything that hides it.
-    transparent: true,
+    ...COVERS_INK,
   });
 }
 
@@ -69,7 +70,7 @@ const BLOCKS: Record<string, () => THREE.Material> = {
   "bridge-cap": () => printMaterial({ color: "#5a4a44", shade: "#463a38" }),
   "bridge-timber": () =>
     printMaterial({ color: "#8b8175", shade: "#655d58", grain: 0.7, grainAxis: "y", grainScale: 16 }),
-  "umbrella-paper": () => printMaterial({ color: "#3d4a55", shade: "#2c3640", side: THREE.DoubleSide }),
+  "umbrella-paper": () => printMaterial({ color: "#cfa75e", shade: "#9c7a42", side: THREE.DoubleSide }),
   "umbrella-ribs": () => printMaterial({ color: "#1f2126", shade: "#17181c" }),
   raft: () => printMaterial({ color: "#c08a5e", shade: "#8f6547" }),
   // The plum island at dusk.
@@ -119,7 +120,7 @@ function rideSwell(o: THREE.Object3D, b: { at: [number, number]; heading: number
   // A boat this long rides over the steepness: it takes only part of the slope.
   const pitch = Math.atan2(bow - stern, 2 * L) * 0.6;
   const roll = Math.atan2(swellAt(x - fz * W, z + fx * W) - swellAt(x + fz * W, z - fx * W), 2 * W) * 0.5;
-  o.position.set(x, SEA - 0.05 + (bow + stern + swellAt(x, z)) / 3, z);
+  o.position.set(x, SEA + 0.06 + (bow + stern + swellAt(x, z)) / 3, z);
   o.rotation.set(pitch, b.heading, roll, "YXZ");
 }
 
