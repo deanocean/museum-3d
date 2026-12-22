@@ -107,6 +107,8 @@ export interface StationLook {
   fuji: { scale: number; red: number };
   /** The open sea, near the walk and out at the horizon. */
   sea: [string, string];
+  /** Evening mist: the far world's ink lines are lost in it, 0..1. */
+  mist?: number;
   /** The sudden shower: rain, black cloud, everything far gone to shadow, 0..1. */
   storm: number;
 }
@@ -145,7 +147,7 @@ export const STATIONS: readonly Station[] = [
     name: '站 P　梅之島・龜戶梅屋舖（早春黃昏）',
     at: [-10.2, -35.6],
     ground: [-14, -46, 9, -34.5],
-    look: { sky: ['#3f5873', '#e9a98b', '#f3ead4'], clouds: 0, fuji: { scale: 1, red: 0.15 }, sea: ['#3a6a9c', '#27497c'], storm: 0 },
+    look: { sky: ['#3f5873', '#e9a98b', '#f3ead4'], clouds: 0, fuji: { scale: 1, red: 0.15 }, sea: ['#3a6a9c', '#27497c'], mist: 1, storm: 0 },
     paintingId: 'plum-kameido',
   },
   {

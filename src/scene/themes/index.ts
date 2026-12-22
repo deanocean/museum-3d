@@ -267,9 +267,15 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     printSurface: true,
     canvasFog: false,
     environment: { zenith: '#b9c6d6', horizon: '#efe3c8', ground: '#2a4a74', intensity: 0.6 },
-    // Skeleton: borrowed beds; the sea, wind chimes and wooden boards come later.
+    // No bed of its own: the sea, the rain and the rest rise through the cloth (ambience.setShore, setFloatingWorld).
     ambience: 'quiet',
-    footsteps: 'stone',
+    footsteps: 'boardwalk',
+    // Each station's weather has shaders of its own: draw them once behind the loading screen.
+    warmViews: [
+      [0, -2.5, 0, 0.05],
+      [4, -20, -1.4, 0.02],
+      [-10.2, -35.4, -1.35, 0.08],
+    ],
     // Mutated every frame by the theme: the haze takes each station's horizon colour.
     fog: UKIYO_FOG,
     isolated: true,

@@ -1,11 +1,13 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
+import { ambience } from '../../../audio/ambience';
 import { DECKS, LAGOON, STATIONS, bridgeY } from '../../../content/rooms/ukiyo';
+import { Blossom } from './Blossom';
 import { FarWorld, SEA, seaMaterial } from './FarWorld';
 import { Gatehouse } from './Gatehouse';
 import { Deck, FlatStone, Ferry, Landing } from './Landing';
-import { LOOK, blendLook } from './look';
+import { LOOK, SURF, blendLook } from './look';
 import { PRINT_LIGHT } from './printMaterial';
 import { ScrollMount } from './ScrollMount';
 import { FallingPetals, UkiyoModels } from './models';
@@ -16,6 +18,7 @@ import type { Vec2 } from '../../../content/types';
 import { toLocal } from '../../../lib/geometry';
 import { useMuseum } from '../../../state/store';
 import { WORLD } from '../../../world/world';
+import { PRINT_MIST } from '../../post/Woodblock';
 import type { ThemeProps } from '../types';
 
 /**
@@ -43,10 +46,12 @@ export function UkiyoTheme({ room }: ThemeProps) {
   }, [placement.rotation]);
 
   useFrame(({ camera }, delta) => {
+    PRINT_MIST.value = LOOK.mist.value;
     const s = useMuseum.getState();
     const inside = s.insideRoom && s.currentRoomId === def.id;
     eye.current = toLocal([camera.position.x, camera.position.z], placement);
     blendLook(inside ? eye.current : STATIONS[0].at, inside ? 1 - Math.exp(-delta * 1.5) : 1);
+    if (inside) ambience.setFloatingWorld(LOOK.storm.value, SURF.value, eye.current[1] < DECKS.island[3]);
   });
 
   return (
@@ -62,6 +67,7 @@ export function UkiyoTheme({ room }: ThemeProps) {
       <Landing />
       <UkiyoModels />
       <FallingPetals />
+      <Blossom />
       <PlumHaze />
       <SuddenShower />
       <Spray />

@@ -39,7 +39,7 @@ function flat(color: string): THREE.ShaderMaterial {
       #include <fog_pars_fragment>
       void main() {
         // Gone within a step of the eye, so no petal or fleck lands on the lens as a big white blot.
-        float a = smoothstep(0.7, 1.8, vDepth);
+        float a = smoothstep(1.3, 2.6, vDepth);
         if (a < 0.02) discard;
         gl_FragColor = vec4(uColor, a);
         #include <fog_fragment>
@@ -78,21 +78,13 @@ const BLOCKS: Record<string, () => THREE.Material> = {
   "island-path": () => printMaterial({ color: "#dcc79d", shade: "#b8a581" }),
   "island-stone": () => printMaterial({ color: "#8d897b", shade: "#66645c" }),
   // The old plum's bark: his flat charcoal grey.
-  "plum-bark": () => printMaterial({ color: "#5d5a55", shade: "#3e3c39" }),
-  "plum-blossom": () => flat("#f8f2ea"),
-  "plum-blossom-red": () => flat("#d65a6c"),
+  "plum-bark": () =>
+    printMaterial({ color: "#6a6661", wipe: "#23211f" }),
+  "island-turf": () => flat("#2f6b54"),
   "plum-prop": () => printMaterial({ color: "#8f7048", shade: "#6a5236" }),
   fence: () => printMaterial({ color: "#b8a368", shade: "#8a7a4e" }),
   "teahouse-wood": () => printMaterial({ color: "#5e4433", shade: "#433026" }),
-  "teahouse-roof": () =>
-    printMaterial({
-      color: "#8a7550",
-      shade: "#64553a",
-      grain: 0.7,
-      grainAxis: "y",
-      grainScale: 30,
-      side: THREE.DoubleSide,
-    }),
+  "teahouse-roof": () => printMaterial({ color: "#a58d5e", shade: "#7d6a47", side: THREE.DoubleSide }),
   "teahouse-reed": () =>
     printMaterial({
       color: "#c9b384",
@@ -210,8 +202,7 @@ export function FallingPetals() {
     return new THREE.ShapeGeometry(s, 5);
   }, []);
   const material = useMemo(() => {
-    const m = BLOCKS["plum-blossom"]();
-    return m;
+    return flat("#f8f2ea");
   }, []);
   useEffect(() => () => geometry.dispose(), [geometry]);
   const state = useMemo(

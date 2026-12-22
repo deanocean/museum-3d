@@ -544,32 +544,25 @@ def box(m, c, t, o, w, h, d):
     q(1, 5, 7, 3)
 
 
-def flower(m, c, n, r, rng_, petals=5):
-    """A plum flower: five round petals about a centre, facing n."""
-    n = n.normalized()
-    a = n.cross(V(0, 1, 0) if abs(n.y) < 0.9 else V(1, 0, 0)).normalized()
-    b = n.cross(a)
-    centre = m.vert(c + n * 0.004)
-    rot = rng_.uniform(0, 6.3)
-    ring = []
-    k = petals * 3
-    for i in range(k):
-        ang = rot + 2 * math.pi * i / k
-        lobe = 0.8 + 0.2 * abs(math.cos(ang * petals / 2))
-        ring.append(m.vert(c + (a * math.cos(ang) + b * math.sin(ang)) * r * lobe))
-    for i in range(k):
-        m.face(centre, ring[i], ring[(i + 1) % k])
+# Every flower and bud on the island, [x, y, z, size, kind]: the page prints each as a small drawn
+# sprite (themes/ukiyo/Blossom.tsx; kinds as in scripts/ukiyo-art/draw_plum.py's sheet:
+# 0 full face, 1 from the side, 2 half open, 3 red bud). Written to blossom.json.
+FLOWERS = []
+
+
+def flower(c, size, kind):
+    FLOWERS.append([round(c.x, 3), round(c.y, 3), round(c.z, 3), round(size, 3), kind])
 
 
 class Tree:
     """A plum: an old, angular trunk, branches that change direction at every knot, and
     straight young whips standing up from them, the blossom along the whips and spurs."""
 
-    def __init__(self, bark, white, red, rng_, red_share=0.0):
-        self.bark, self.white, self.red, self.r, self.red_share = bark, white, red, rng_, red_share
+    def __init__(self, bark, rng_):
+        self.bark, self.r = bark, rng_
         self.twigs = []
 
-    def limb(self, start, direction, length, radius, depth, segs=None):
+    def limb(self, start, direction, length, radius, depth, segs=None, flare=False):
         r = self.r
         segs = segs or max(3, int(length / 0.45))
         pts, radii = [start], [radius]
@@ -584,13 +577,15 @@ class Tree:
             p = p + d * (length / segs)
             pts.append(p)
             radii.append(radius * (1 - 0.75 * t) + 0.004)
-        tube(self.bark, pts, radii, sides=7 if radius > 0.06 else 5, cap_end=True)
+        # Out of the old trunk a limb swells at its foot, as if drawn up out of it.
+        foot = [start.lerp(pts[1], 0.3), start.lerp(pts[1], 0.62)] if flare else []
+        tube(self.bark, [start] + foot + pts[1:], [radius * 2.6, radius * 1.55, radius * 1.1][: len(foot) + 1] + radii[1:] if flare else radii, sides=9 if radius > 0.06 else 5, cap_end=True)
         if depth > 0:
             for i in range(1, len(pts) - 1):
                 if r.random() < 0.55:
                     side = V(r.uniform(-1, 1), r.uniform(0.0, 0.9), r.uniform(-1, 1))
                     self.limb(pts[i], (d * 0.4 + side).normalized(), length * r.uniform(0.45, 0.7), radii[i] * 0.6, depth - 1)
-            self.limb(pts[-1], (d + V(r.uniform(-0.5, 0.5), 0.3, r.uniform(-0.5, 0.5))).normalized(), length * 0.6, radii[-1] * 0.9, depth - 1)
+            self.limb(pts[-1], (d + V(r.uniform(-0.35, 0.35), 0.25, r.uniform(-0.35, 0.35))).normalized(), length * 0.7, radii[-1], depth - 1)
         else:
             self.twigs.append((pts, radii))
         # Whips: thin, dead straight, nearly upright.
@@ -604,17 +599,23 @@ class Tree:
                     tube(self.bark, w_pts, [0.018 * (1 - k / 5) + 0.004 for k in range(5)], sides=4)
                     self.twigs.append((w_pts, None))
 
-    def blossom(self, density=26):
+    def blossom(self, density, size, buds=1.4, keep=None):
+        """Flowers and red buds along the young wood: `density` flowers a metre, `buds` buds to each."""
         r = self.r
         for pts, _ in self.twigs:
             L = sum((b - a).length for a, b in zip(pts, pts[1:]))
-            n = int(L * density)
-            for _ in range(n):
-                k = r.randint(0, len(pts) - 2)
-                q = pts[k].lerp(pts[k + 1], r.random()) + V(r.uniform(-0.06, 0.06), r.uniform(-0.04, 0.06), r.uniform(-0.06, 0.06))
-                m = self.red if r.random() < self.red_share else self.white
-                facing = V(r.uniform(-1, 1), r.uniform(-0.2, 1), r.uniform(-1, 1))
-                flower(m, q, facing, r.uniform(0.04, 0.065), r)
+            for kind_of, n in (("flower", L * density), ("bud", L * density * buds)):
+                n = int(n) + (r.random() < n % 1)
+                for _ in range(n):
+                    k = r.randint(0, len(pts) - 2)
+                    q = pts[k].lerp(pts[k + 1], r.random())
+                    spur = V(r.uniform(-1, 1), r.uniform(-0.4, 0.8), r.uniform(-1, 1)).normalized()
+                    if keep and not keep(q):
+                        continue
+                    if kind_of == "bud":
+                        flower(q + spur * size * 0.32, size * 0.42, 3)
+                    else:
+                        flower(q + spur * size * 0.42, size * r.uniform(0.8, 1.15), r.choice((0, 0, 0, 1, 1, 2)))
 
 
 def plum_tree(t, at, height, spread, seed):
@@ -631,7 +632,11 @@ def plum_tree(t, at, height, spread, seed):
         pts.append(p)
     rad = 0.16 * height / 4
     tube(t.bark, pts, [rad * (1.25 - 0.35 * i / 4) for i in range(5)], sides=8, cap_end=True)
-    blob(t.bark, base + V(0, 0.04, 0), rad * 1.9, sy=0.4, detail=0)
+    for k in range(5):
+        a = 2 * math.pi * k / 5 + r.uniform(-0.4, 0.4)
+        out = V(math.cos(a), 0, math.sin(a))
+        L = rad * r.uniform(2.4, 3.6)
+        tube(t.bark, [base + out * rad * 0.3 + V(0, rad * 1.6, 0), base + out * rad * 1.1 + V(0, rad * 0.5, 0), base + out * L + V(0, -0.06, 0)], [rad * 0.55, rad * 0.45, rad * 0.12], sides=6)
     for i in (1, 2, 3):
         if r.random() < 0.7:
             side = V(r.uniform(-1, 1), 0, r.uniform(-1, 1)).normalized()
@@ -648,8 +653,8 @@ def dragon_plum(t, props):
     r = random.Random(1857)
     t.r = r
     ctrl = [
-        (-1.0, 0.0, -43.6), (-1.6, 0.7, -43.3), (-2.8, 0.85, -42.6), (-4.4, 0.7, -42.2), (-5.8, 0.95, -41.6),
-        (-6.9, 1.6, -40.6), (-7.5, 2.45, -39.2), (-7.3, 2.6, -38.0), (-6.8, 2.1, -36.9), (-6.4, 1.1, -36.1), (-6.2, 0.15, -35.5),
+        (-0.8, -0.35, -43.7), (-1.0, 0.1, -43.6), (-1.6, 0.7, -43.3), (-2.8, 0.85, -42.6), (-4.4, 0.7, -42.2), (-5.8, 0.95, -41.6),
+        (-6.9, 1.6, -40.6), (-7.5, 2.45, -39.2), (-7.3, 2.6, -38.0), (-6.8, 2.1, -36.9), (-6.4, 1.15, -36.1), (-6.25, 0.2, -35.6), (-6.2, -0.35, -35.4),
     ]
     pts2 = catmull([(c[0], c[2]) for c in ctrl], 6)
     ys = catmull([(i, c[1]) for i, c in enumerate(ctrl)], 6)
@@ -660,19 +665,39 @@ def dragon_plum(t, props):
     n = len(path_)
     radii = [0.44 - 0.27 * (i / (n - 1)) ** 0.8 + 0.06 * math.sin(i * 0.9) * math.sin(i * 0.37) for i in range(n)]
     tube(t.bark, path_, radii, sides=10, cap_start=True)
-    # A root flare where it leaves the ground and where it sets down again.
-    for c, rr in [(path_[0], 0.55), (path_[-1], 0.36)]:
-        blob(t.bark, c + V(0, 0.05, 0), rr, sy=0.45, detail=1)
-    # Knots and burrs along the old back.
-    for i in range(2, n - 2, 3):
-        if r.random() < 0.6:
-            side = V(r.uniform(-1, 1), r.uniform(-0.2, 0.8), r.uniform(-1, 1)).normalized()
-            blob(t.bark, path_[i] + side * radii[i] * 0.85, radii[i] * r.uniform(0.3, 0.5), sy=0.75, detail=0)
+    # Roots where it leaves the ground and where it sets down again: long toes gripping the turf.
+    for c, rr, n_toe in [(V(-0.95, 0.0, -43.6), 0.34, 7), (V(-6.25, 0.0, -35.55), 0.24, 6)]:
+        for k in range(n_toe):
+            a = 2 * math.pi * k / n_toe + r.uniform(-0.3, 0.3)
+            out = V(math.cos(a), 0, math.sin(a))
+            L = rr * r.uniform(2.0, 3.4)
+            bend = V(-out.z, 0, out.x) * r.uniform(-0.25, 0.25) * L
+            tube(t.bark, [c + out * rr * 0.2 + V(0, rr * 1.5, 0), c + out * rr * 0.95 + V(0, rr * 0.55, 0), c + out * L * 0.6 + bend * 0.5 + V(0, 0.07, 0), c + out * L + bend + V(0, -0.08, 0)],
+                 [rr * 0.5, rr * 0.42, rr * 0.26, rr * 0.1], sides=7)
+    # Short dead spurs all along the old back, as he cuts them, and a knot here and there.
+    for i in range(3, n - 5):
+        for _ in range(2):
+            if r.random() < 0.45:
+                side = V(r.uniform(-1, 1), r.uniform(-0.1, 1.0), r.uniform(-1, 1)).normalized()
+                root = path_[i] + side * radii[i] * 0.7
+                L = r.uniform(0.1, 0.24)
+                tube(t.bark, [root, root + side * (radii[i] * 0.3 + L)], [0.035, 0.012], sides=5)
+        if i % 5 == 0:
+            side = V(r.uniform(-1, 1), r.uniform(0.2, 0.9), r.uniform(-1, 1)).normalized()
+            blob(t.bark, path_[i] + side * radii[i] * 0.72, radii[i] * r.uniform(0.32, 0.45), sy=0.85, detail=1)
     # Limbs rising from its back, and whips.
     for i in range(3, n - 4, 4):
         if r.random() < 0.85:
             up = V(r.uniform(-0.6, 0.6), 1.0, r.uniform(-0.6, 0.6)).normalized()
-            t.limb(path_[i], up, r.uniform(1.4, 2.4), radii[i] * 0.45, 2)
+            t.limb(path_[i], up, r.uniform(1.4, 2.4), radii[i] * 0.36, 2, flare=True)
+    # The long shoots standing dead straight out of the old wood, right up out of the picture.
+    for i in (9, 13, 16, 22, 27, 31, 35, 39, 44):
+        base = path_[min(i, n - 8)]
+        d = V(r.uniform(-0.16, 0.16), 1.0, r.uniform(-0.16, 0.16)).normalized()
+        L = r.uniform(2.6, 4.2)
+        pts = [base + d * (L * k / 8) for k in range(9)]
+        tube(t.bark, [base, base + d * 0.16, base + d * 0.32] + pts[1:], [0.13, 0.075, 0.052] + [0.045 * (1 - k / 11) + 0.006 for k in range(1, 9)], sides=6)
+        t.twigs.append((pts[2:], None))
     # Props: forked poles wherever the old wood hangs low enough to need them (never on the path).
     last = None
     for i in range(4, n - 3):
@@ -682,12 +707,12 @@ def dragon_plum(t, props):
         if last is not None and (c - last).length < 1.3:
             continue
         last = c
-        top = c - V(0, radii[i] * 0.85, 0)
+        top = c - V(0, radii[i] * 1.0, 0)
         foot = V(c.x + r.uniform(-0.12, 0.12), 0.0, c.z + r.uniform(-0.12, 0.12))
         tube(props, [foot, foot.lerp(top, 0.5), top], [0.055, 0.05, 0.045], sides=6, cap_end=False, cap_start=True)
+        # A short cross-piece bound under the old wood.
         across = (path_[i + 1] - path_[i - 1]).cross(V(0, 1, 0)).normalized()
-        for sgn in (-1, 1):
-            tube(props, [top, top + across * (0.2 * sgn) + V(0, 0.2, 0)], [0.04, 0.032], sides=5)
+        tube(props, [top - across * 0.2, top + across * 0.2], [0.045, 0.045], sides=6, cap_start=True)
         PROPS.append((round(foot.x, 2), round(foot.z, 2)))
 
 
@@ -741,58 +766,82 @@ def teahouse(parts, cx, cz):
     for sx in (-0.85, 0.85):
         for sz in (0.45, 0.85):
             box(wood, V(cx + sx, 0.2, z1 + sz), X, Z, 0.07, 0.4, 0.07)
-    # Hipped roof: eaves 0.6 out, ridge along x.
-    e = 1.0
-    ry = h + 1.35
-    ex0, ex1, ez0, ez1 = x0 - e, x1 + e, z0 - e, z1 + e
-    eave_y = h - 0.05
-    a0, a1 = roof.vert(V(cx - w / 4, ry, cz)), roof.vert(V(cx + w / 4, ry, cz))
-    c = [roof.vert(V(ex0, eave_y, ez0)), roof.vert(V(ex1, eave_y, ez0)), roof.vert(V(ex1, eave_y, ez1)), roof.vert(V(ex0, eave_y, ez1))]
-    roof.face(c[3], c[2], a1, a0)  # south slope
-    roof.face(c[1], c[0], a0, a1)  # north slope
-    roof.face(c[0], c[3], a0)  # west hip
-    roof.face(c[2], c[1], a1)  # east hip
-    # The roof's thickness at the eaves (seen from below).
-    th = 0.28   # thatch, thick at the eaves
-    under = [roof.vert(V(ex0, eave_y - th, ez0)), roof.vert(V(ex1, eave_y - th, ez0)), roof.vert(V(ex1, eave_y - th, ez1)), roof.vert(V(ex0, eave_y - th, ez1))]
-    for i in range(4):
-        roof.face(c[i], under[i], under[(i + 1) % 4], c[(i + 1) % 4])
-    roof.face(under[0], under[3], under[2], under[1])
+    # A thatched, hipped roof: courses of reed laid one over the next, each standing out a little over the
+    # one above it, thick at the eaves, and a bound ridge with crossed poles.
+    e, eave_y, ry = 0.85, h - 0.02, h + 1.4
+    n = 6
+
+    def ring(t, out=0.0):
+        """Corners of the roof at height t (0 eaves .. 1 ridge); the slope sags a little, as thatch does."""
+        k = (1 - t) ** 1.12
+        hx, hz = lerp(w / 4, w / 2 + e, k) + out, lerp(0.05, d / 2 + e, k) + out
+        return [(cx - hx, cz + hz), (cx + hx, cz + hz), (cx + hx, cz - hz), (cx - hx, cz - hz)]
+
+    prev = None
+    for c in range(n):
+        y0, y1 = lerp(eave_y, ry, c / n), lerp(eave_y, ry, (c + 1) / n)
+        lo = [roof.vert(V(x, y0, z)) for x, z in ring(c / n, 0.05)]
+        lip = [roof.vert(V(x, y0 - (0.26 if c == 0 else 0.07), z)) for x, z in ring(c / n, 0.02)]
+        hi = [roof.vert(V(x, y1, z)) for x, z in ring((c + 1) / n, 0.0)]
+        for i in range(4):
+            j = (i + 1) % 4
+            roof.face(lo[i], lo[j], hi[j], hi[i])
+            roof.face(lip[i], lip[j], lo[j], lo[i])
+        if c == 0:
+            roof.face(lip[3], lip[2], lip[1], lip[0])
+        prev = hi
+    roof.face(*prev)
+    tube(roof, [V(cx - w / 4 - 0.28, ry + 0.02, cz), V(cx, ry + 0.05, cz), V(cx + w / 4 + 0.28, ry + 0.02, cz)], [0.15, 0.13, 0.15], sides=9, cap_start=True)
+    for x in (-0.75, -0.25, 0.25, 0.75):
+        for sg in (-1, 1):
+            tube(wood, [V(cx + x, ry - 0.22, cz + sg * 0.3), V(cx + x, ry + 0.34, cz - sg * 0.14)], [0.03, 0.026], sides=5, cap_start=True)
     # A red paper lantern at the eave's corner.
     blob(lamp, V(x1 + 0.1, h - 0.6, z1 + 0.15), 0.2, sy=1.35, detail=1)
     tube(wood, [V(x1 + 0.1, h - 0.3, z1 + 0.15), V(x1 + 0.1, h - 0.33, z1 + 0.15)], [0.01, 0.01], sides=4)
 
 
+def turf(m, r):
+    """Tufts of grass, a few short strokes together, scattered on the lawn as he dots his ground."""
+    x0, z0, x1, z1 = ISLAND
+    placed = 0
+    while placed < 260:
+        x, z = r.uniform(x0 + 0.4, x1 - 0.4), r.uniform(z0 + 0.6, z1 - 0.3)
+        if path_dist(x, z) < PATH_W / 2 + 0.25 or noise.noise(V(x * 0.45, 3.0, z * 0.45)) < -0.05:
+            continue
+        placed += 1
+        for k in range(r.randint(3, 6)):
+            c = V(x + (k - 2.5) * 0.06 + r.uniform(-0.015, 0.015), 0.0, z + r.uniform(-0.05, 0.05))
+            h = r.uniform(0.05, 0.11)
+            a = r.uniform(-0.5, 0.5)
+            w = V(math.cos(a), 0, math.sin(a)) * 0.011
+            tip = c + V(r.uniform(-0.02, 0.02), h, 0)
+            v = [m.vert(c - w), m.vert(c + w), m.vert(tip)]
+            m.face(v[0], v[1], v[2])
+
+
 def plum_island():
     island_ground()
-    bark, white, red, props = Mesh(), Mesh(), Mesh(), Mesh()
-    t = Tree(bark, white, red, rng, red_share=0.0)
+    bark, props, grass = Mesh(), Mesh(), Mesh()
+    turf(grass, random.Random(5))
+    build("island-turf", grass, smooth_shade=False)
+    t = Tree(bark, rng)
     dragon_plum(t, props)
-    t.blossom(density=20)
-    # The grove (x, z, height, spread, red share): south of the path, then behind the fence.
+    # Few flowers on the old tree, and large: each one is to be looked at. None in the walker's face.
+    t.blossom(density=2.6, size=0.17, buds=1.6, keep=lambda q: q.y > 2.05 or path_dist(q.x, q.z) > PATH_W / 2 + 0.3)
+    # The grove (x, z, height, spread): south of the path, then behind the fence.
     grove = [
-        (-3.6, -35.6, 3.6, 0.9, 0.1), (0.2, -36.1, 3.3, 1.0, 0.1), (7.3, -37.2, 3.9, 0.8, 0.1),
-        (-10.0, -43.6, 3.4, 0.9, 0.1), (-6.8, -44.6, 3.0, 1.0, 0.1), (-3.2, -45.0, 3.5, 0.8, 0.1),
-        (1.0, -45.3, 3.2, 0.9, 0.1), (6.4, -41.0, 3.0, 0.8, 0.1),
+        (-3.6, -35.6, 3.6, 0.9), (0.2, -36.1, 3.3, 1.0), (7.3, -37.2, 3.9, 0.8),
+        (-10.0, -43.6, 3.4, 0.9), (-6.8, -44.6, 3.0, 1.0), (-3.2, -45.0, 3.5, 0.8),
+        (1.0, -45.3, 3.2, 0.9), (6.4, -41.0, 3.0, 0.8),
     ]
-    for k, (x, z, hgt, spr, rs) in enumerate(grove):
-        tt = Tree(bark, white, red, rng, red_share=rs)
+    for k, (x, z, hgt, spr) in enumerate(grove):
+        tt = Tree(bark, rng)
         plum_tree(tt, (x, z), hgt, spr, seed=300 + k)
-        tt.blossom(density=22)
-    # Fallen petals on the grass under the trees.
-    r = random.Random(77)
-    for (x, z, hgt, spr, rs) in grove + [(-5.0, -41.0, 3.0, 1.2, 0.0)]:
-        for _ in range(40):
-            a, d = r.uniform(0, 6.3), r.uniform(0, 1.9) ** 1.2
-            px, pz = x + math.cos(a) * d, z + math.sin(a) * d
-            if not (ISLAND[0] + 0.3 < px < ISLAND[2] - 0.3 and ISLAND[1] + 0.3 < pz < ISLAND[3] - 0.3):
-                continue
-            m = red if r.random() < rs else white
-            flower(m, V(px, 0.03, pz), V(r.uniform(-0.2, 0.2), 1, r.uniform(-0.2, 0.2)), r.uniform(0.03, 0.05), r)
-    # (The rows of blossoming trees closing the island's edges are painted cards: themes/ukiyo/PlumHaze.tsx.)
+        tt.blossom(density=8.5, size=0.125, buds=0.9)
+    with open(os.path.join(OUT, "blossom.json"), "w") as f:
+        json.dump([v for fl in FLOWERS for v in fl], f, separators=(",", ":"))
+    print(f"  blossom.json: {len(FLOWERS)} flowers and buds")
     build("plum-bark", bark)
-    build("plum-blossom", white)
-    build("plum-blossom-red", red)
     build("plum-prop", props)
     print("  props at", PROPS)
 

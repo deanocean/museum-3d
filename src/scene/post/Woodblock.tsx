@@ -22,6 +22,7 @@ import { useMuseum } from '../../state/store';
 const fragment = /* glsl */ `
 uniform float uStrength;
 uniform float uScale;
+uniform float uMist;
 uniform vec3 uInk;
 uniform mat3 uOutInv;
 uniform mat3 uInInv;
@@ -74,6 +75,8 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   line = max(line * own, smoothstep(0.25, 0.6, rel) * 0.6);
   float dist = 1.0 / c;
   float ink = line * mix(0.95, 0.6, smoothstep(12.0, 60.0, dist));
+  // In the evening mist the far world has no key block, only colour (mist and trees painted before it leave no depth to hide its lines).
+  ink *= 1.0 - uMist * smoothstep(24.0, 32.0, dist);
   col = mix(col, uInk, ink * s);
 
   // Paper: fibres, grain and the baren's mottling, as variation only (the colours keep their value).
@@ -91,6 +94,9 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
 const OUT = new THREE.Matrix3().set(1.60475, -0.53108, -0.07367, -0.10208, 1.10813, -0.00605, -0.00327, -0.07276, 1.07602);
 const IN = new THREE.Matrix3().set(0.59719, 0.35458, 0.04823, 0.076, 0.90834, 0.01566, 0.0284, 0.13383, 0.83777);
 
+/** How misty the far world is (themes/ukiyo/look.ts sets it), 0..1. */
+export const PRINT_MIST = new THREE.Uniform(0);
+
 class WoodblockEffect extends Effect {
   constructor() {
     super('WoodblockEffect', fragment, {
@@ -99,6 +105,7 @@ class WoodblockEffect extends Effect {
       uniforms: new Map<string, THREE.Uniform>([
         ['uStrength', new THREE.Uniform(0)],
         ['uScale', new THREE.Uniform(1)],
+        ['uMist', PRINT_MIST],
         ['uInk', new THREE.Uniform(new THREE.Color('#1c1f2c'))],
         ['uOutInv', new THREE.Uniform(OUT.clone().invert())],
         ['uInInv', new THREE.Uniform(IN.clone().invert())],
