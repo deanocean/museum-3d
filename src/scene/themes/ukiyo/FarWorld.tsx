@@ -48,16 +48,20 @@ const skyFragment = /* glsl */ `
   // Mackerel clouds, as in Red Fuji: long flakes, flat underneath and bumpy on top, laid bank over bank with
   // only a crooked line of blue between them; crowded left of the mountain, open here and there elsewhere.
   const float CIRCLE = 92.0;
+  // How closely flakes gather at p (0 none, 1 bank over bank); az, the true azimuth there.
+  float gathering(vec2 p, float az) {
+    // Drifts: a slow noise taken round the sky (seamless).
+    float a = p.x / CIRCLE * 6.28318;
+    vec2 ring = vec2(cos(a), sin(a)) * (CIRCLE / 6.28318);
+    float drift = vnoise(ring * 0.13 + vec2(p.y * 0.09, p.y * 0.05)) * 0.65 + vnoise(ring * 0.33 - p.y * 0.17) * 0.35;
+    az = mod(az + 3.14159, 6.28318) - 3.14159;
+    float left = smoothstep(-1.1, -1.4, az) * smoothstep(-3.0, -2.6, az);
+    return max(smoothstep(0.2, 0.42, drift), left);
+  }
   float flakes(vec2 p, float thin) {
     // p: round the sky and up it, in flake rows.
     float ang0 = p.x / CIRCLE * 6.28318;
     vec2 ring0 = vec2(cos(ang0), sin(ang0)) * (CIRCLE / 6.28318);
-    // Drifts: a slow noise taken round the sky (seamless) decides where flakes gather.
-    float drift = vnoise(ring0 * 0.13 + vec2(p.y * 0.09, p.y * 0.05)) * 0.65 + vnoise(ring0 * 0.33 - p.y * 0.17) * 0.35;
-    // (By the true bearing, and gone again before due west, where the azimuth jumps.)
-    float bearing = atan(vDir.z, vDir.x);
-    float left = smoothstep(-1.1, -1.4, bearing) * smoothstep(-3.0, -2.6, bearing);
-    float gather = max(smoothstep(0.3, 0.55, drift), left);
     // The rows themselves wander a little up and down.
     float y = p.y + 0.55 * (vnoise(ring0 * 0.8 + 7.0) - 0.5) + 0.3 * (vnoise(ring0 * 2.1 + p.y * 0.3) - 0.5);
     float k = 0.0;
@@ -87,14 +91,23 @@ const skyFragment = /* glsl */ `
       // Full through the middle, drawn out to a blunt point at either end.
       float ends = pow(clamp(min(u, 1.0 - u) * len * per / 0.55, 0.0, 1.0), 0.55);
       // Puffs along the top, round and uneven.
-      float puff = abs(sin((x * 2.1 + 1.3 * rag) * 3.14159));
-      float up = ends * (0.36 + 0.13 * puff + 0.16 * rag + 0.08 * fine) * mix(1.0, 0.6, thin);
-      float below = ends * (0.25 + 0.14 * rag) * mix(1.0, 0.7, thin);
+      float puff = abs(sin((x * 2.0 + 1.3 * rag) * 3.14159));
+      // Whether this flake is there at all is asked once, at its middle: asked at every point, the answer
+      // changed partway along and cut the flake off. Near the limit it is only smaller.
+      vec2 mid = vec2((floor(x / per) + 0.5) * per - hash11(row * 3.7 + fo) * CIRCLE, row + 0.42 - fo * 0.5);
+      float thinMid = smoothstep(12.0, 34.0, exp(mid.y / 25.0) - 24.8);
+      float gather = gathering(mid, (mid.x - uDrift.x) / CIRCLE * 6.28318);
+      float keep = o == 0 ? 0.02 + 0.4 * thinMid + 0.75 * (1.0 - gather) : 0.86 + 0.1 * thinMid + 0.2 * (1.0 - gather);
+      float size = smoothstep(0.0, 0.05, hash12(vec2(cell + 0.37, row * 1.7 + fo)) - keep);
+      if (size <= 0.0) continue;
+      ends *= size;
+      // (Never past the row's own edges, or it would be cut off level there.)
+      float up = ends * min(0.57, 0.4 + 0.13 * puff + 0.16 * rag + 0.08 * fine) * mix(1.0, 0.6, thin);
+      float below = ends * min(0.41, 0.31 + 0.14 * rag) * mix(1.0, 0.7, thin);
       float dy = fy - 0.42;
       float w = fwidth(p.y) * 0.8 + 0.01;
       float in_ = smoothstep(-w, w, dy + below) * (1.0 - smoothstep(-w, w, dy - up));
-      float keep = o == 0 ? 0.04 + 0.45 * thin + 0.75 * (1.0 - gather) : 0.86 + 0.1 * thin + 0.2 * (1.0 - gather);
-      k = max(k, in_ * step(keep, hash12(vec2(cell + 0.37, row * 1.7 + fo))));
+      k = max(k, in_ * smoothstep(0.1, 0.3, size));
     }
     return k;
   }
@@ -539,7 +552,7 @@ export function FarWorld({ eye }: { eye: React.RefObject<Vec2> }) {
     SEA_CLOCK.t += dt;
     sea.uniforms.uTime.value = SEA_CLOCK.t;
     const drift = sky.uniforms.uDrift.value as THREE.Vector2;
-    drift.x = (drift.x + dt * 0.02) % 56;
+    drift.x = (drift.x + dt * 0.02) % 92;
     const f = fuji.current;
     if (f) {
       // Scaled about its foot on the horizon, keeping its distance.

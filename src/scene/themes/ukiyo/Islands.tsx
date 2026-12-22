@@ -31,7 +31,8 @@ const ISLES: readonly Isle[] = [
   { at: [31, -23.5], r: [1.5, 1.2], turn: 0.4, cliff: 1.5, back: 0.3, pines: [[0.0, 0.0, 2.3, 1.2]] },
   // Farther out, the largest and highest.
   { at: [47, -31], r: [8.5, 4.5], turn: 1.0, cliff: 2.5, back: 2.4, pines: [[-0.66, 0.0, 3.2, 2.8], [-0.36, 0.1, 4.4, 0.6], [-0.05, 0.0, 4.0, 2.9], [0.3, 0.1, 4.6, 0.2], [0.68, 0.0, 3.0, 0.4]] },
-  { at: [40, -46], r: [3.4, 2.2], turn: 0.5, cliff: 1.5, back: 0.9, pines: [[-0.3, 0.0, 3.0, 2.8], [0.35, 0.0, 2.5, 0.3]] },
+  // (No farther north: Fuji stands 50 m from the eye, and its foot would cut an island off.)
+  { at: [36, -38], r: [3.4, 2.2], turn: 0.5, cliff: 1.5, back: 0.9, pines: [[-0.3, 0.0, 3.0, 2.8], [0.35, 0.0, 2.5, 0.3]] },
   { at: [52, -5], r: [4.8, 3.0], turn: 1.6, cliff: 1.9, back: 1.3, pines: [[-0.4, 0.0, 3.3, 2.7], [0.1, 0.0, 3.8, 0.4], [0.5, 0.0, 2.7, 0.2]] },
   { at: [39, 9], r: [3.6, 2.2], turn: 2.1, cliff: 1.6, back: 0.8, pines: [[-0.3, 0.0, 2.8, 2.9], [0.3, 0.1, 3.2, 0.3]] },
   { at: [29.5, 2.5], r: [0.9, 0.7], turn: 0.2, cliff: 0.8, back: 0.15, pines: [] },

@@ -70,7 +70,7 @@ for (const [name, room, x, z, yaw, pitch, over] of VIEWS) {
   if (only && !only.some((o) => name.startsWith(o))) continue;
   await page.evaluate(([room, x, z, yaw, pitch]) => window.__museum.teleportLocal(room, x, z, yaw, pitch), [room, x, z, yaw, pitch]);
   if (over) await page.evaluate((o) => window.__ukiyo.overview(...o), over);
-  await page.waitForTimeout(5000);
+  await page.waitForTimeout(Number(process.env.WAIT ?? 5000));
   await page.screenshot({ path: path.join(outDir, `${name}.png`) });
   if (over) await page.evaluate(() => window.__ukiyo.off());
   console.log('shot', name);

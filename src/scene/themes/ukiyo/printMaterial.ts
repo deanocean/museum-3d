@@ -35,6 +35,8 @@ export interface PrintOpts {
    * the edges turned away (a soft bokashi, no hard line between light and shade).
    */
   wipe?: string;
+  /** How much of the key block's line it takes, 0..1 (default 1): less for small crowded parts, which it would black out. */
+  line?: number;
   side?: THREE.Side;
 }
 
@@ -73,6 +75,7 @@ const fragment = /* glsl */ `
   uniform vec3 uFade;       // y0, y1, on
   uniform float uTiles;
   uniform vec4 uWipe;       // colour, on
+  uniform float uLine;
   varying vec3 vW;
   varying vec3 vO;
   varying vec3 vN;
@@ -172,7 +175,8 @@ const fragment = /* glsl */ `
       }
     }
 
-    gl_FragColor = vec4(col, 1.0);
+    // (post/Woodblock reads the picture's alpha as how much ink may lie there.)
+    gl_FragColor = vec4(col, mix(0.35, 1.0, uLine));
     #include <fog_fragment>
   }
 `;
@@ -214,6 +218,7 @@ export function printMaterial(opts: PrintOpts): THREE.ShaderMaterial {
         uFadeColor: { value: new THREE.Color(opts.fade?.color ?? '#000000') },
         uTiles: { value: opts.tiles ?? 0 },
         uWipe: { value: wipeOf(opts.wipe) },
+        uLine: { value: opts.line ?? 1 },
         uFade: { value: new THREE.Vector3(opts.fade?.y0 ?? 0, opts.fade?.y1 ?? 1, opts.fade ? 1 : 0) },
       },
     ]),

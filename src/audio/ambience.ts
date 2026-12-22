@@ -30,8 +30,6 @@ interface FloatingSound {
   /** The recorded sea and rain, silent until loaded. */
   sea: GainNode;
   rain: GainNode;
-  /** The synthesised swell under them; it carries the room alone until the recording is there. */
-  swell: GainNode;
   phrases: AudioBuffer[];
   steps: AudioBuffer[];
   creaks: AudioBuffer[];
@@ -400,10 +398,8 @@ class Ambience {
   }
 
   /**
-   * The floating world's sound. The sea against a pier and the shower on the
-   * river are CC0 field recordings, looped; over the sea a synthesised swell
-   * breaks on the piles with a wash of foam after each, and a glass wind bell
-   * (fūrin, synthesised) is stirred by the breeze. Now and then, far off, one
+   * The floating world's sound: waves breaking on an open beach, and at the bridge the shower on the
+   * water, both CC0 field recordings, looped, with nothing synthesised over them. Now and then, far off, one
    * low phrase on a shakuhachi, and a long silence (src/content/sounds.json,
    * scripts/cut-ukiyo.py). Not a bed: it rises layer by layer through the hall
    * of cloth, muffled at first as if heard through it, and is fully open on
@@ -425,55 +421,10 @@ class Ambience {
       g.connect(gain);
       return g;
     };
-    const swellOut = out(1);
     const layer: FloatingSound = {
-      gain, muffle, level: 0, sea: out(0.7), rain: out(0), swell: swellOut,
+      gain, muffle, level: 0, sea: out(0.7), rain: out(0),
       phrases: [], steps: [], creaks: [], storm: 0, surf: 0, earth: false, lastStep: -1, loading: false,
     };
-
-    // The swell: two voices of low noise, each breathing in its own long cycle.
-    const swell = (cycle: number, cutoff: number, peak: number, pan: number) => {
-      const src = this.loopNoise();
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = cutoff;
-      const env = ctx.createGain();
-      env.gain.value = 0;
-      const p = ctx.createStereoPanner();
-      p.pan.value = pan;
-      src.connect(lp).connect(env).connect(p).connect(swellOut);
-      const wave = () => {
-        if (!this.ctx) return;
-        const len = cycle * (0.8 + Math.random() * 0.4);
-        if (layer.level > 0.005) {
-          const t = ctx.currentTime;
-          const top = peak * (0.7 + Math.random() * 0.5);
-          // Gathers, breaks, and drains away.
-          env.gain.cancelScheduledValues(t);
-          env.gain.setValueAtTime(env.gain.value, t);
-          env.gain.linearRampToValueAtTime(top * 0.35, t + len * 0.35);
-          env.gain.linearRampToValueAtTime(top, t + len * 0.5);
-          env.gain.exponentialRampToValueAtTime(top * 0.12, t + len * 0.95);
-          lp.frequency.cancelScheduledValues(t);
-          lp.frequency.setValueAtTime(cutoff * 0.6, t);
-          lp.frequency.linearRampToValueAtTime(cutoff * 1.6, t + len * 0.5);
-          lp.frequency.linearRampToValueAtTime(cutoff * 0.7, t + len * 0.95);
-          if (Math.random() < 0.85) this.foam(swellOut, t + len * 0.48, top * 0.5, pan);
-        }
-        setTimeout(wave, len * 1000);
-      };
-      setTimeout(wave, Math.random() * cycle * 500);
-    };
-    swell(8.5, 420, 0.16, -0.35);
-    swell(11, 300, 0.12, 0.4);
-    // A steady low wash under it all.
-    const bed = this.loopNoise();
-    const bedLp = ctx.createBiquadFilter();
-    bedLp.type = 'lowpass';
-    bedLp.frequency.value = 260;
-    const bedGain = ctx.createGain();
-    bedGain.gain.value = 0.05;
-    bed.connect(bedLp).connect(bedGain).connect(swellOut);
 
     // The shakuhachi: a phrase, somewhere across the water, then half a minute and more of nothing.
     let last = -1;
@@ -507,26 +458,6 @@ class Ambience {
     return layer;
   }
 
-  /** Foam running up after a wave breaks: a soft, bright hiss that swells and dies. */
-  private foam(out: AudioNode, t: number, level: number, pan: number) {
-    const ctx = this.ctx!;
-    const src = ctx.createBufferSource();
-    src.buffer = this.noise;
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(1400, t);
-    bp.frequency.linearRampToValueAtTime(2600, t + 1.2);
-    bp.Q.value = 0.7;
-    const env = ctx.createGain();
-    env.gain.setValueAtTime(0.0001, t);
-    env.gain.linearRampToValueAtTime(level * 0.35, t + 0.5);
-    env.gain.exponentialRampToValueAtTime(0.0001, t + 3.2);
-    const p = ctx.createStereoPanner();
-    p.pan.value = pan * 0.6;
-    src.connect(bp).connect(env).connect(p).connect(out);
-    src.start(t, Math.random() * 2, 3.3);
-  }
-
   /** How near the floating world's sea is, 0 (unheard) … 1 (on the boardwalk). Opens up as it grows. */
   setShore(k: number) {
     const sh = this.shore;
@@ -552,18 +483,14 @@ class Ambience {
         .catch(() => null);
     const all = (prefix: string, n = 0) => Promise.all(Array.from({ length: n }, (_, i) => get(`${prefix}-${i + 1}`))).then((b) => b.filter((x): x is AudioBuffer => !!x));
     const loop = (buffer: AudioBuffer | null, to: AudioNode) => {
-      if (!buffer) return false;
+      if (!buffer) return;
       const src = ctx.createBufferSource();
       src.buffer = buffer;
       src.loop = true;
       src.connect(to);
       src.start(0, Math.random() * buffer.duration);
-      return true;
     };
-    get('ukiyo-sea').then((b) => {
-      // The real sea is there: the synthesised one only adds its slow breaking.
-      if (loop(b, sh.sea)) sh.swell.gain.setTargetAtTime(0.55, ctx.currentTime, 2);
-    });
+    get('ukiyo-sea').then((b) => loop(b, sh.sea));
     get('ukiyo-rain').then((b) => loop(b, sh.rain));
     all('ukiyo-shakuhachi', counts.ukiyoShakuhachi).then((b) => (sh.phrases = b));
     // The boots and creaking boards are the theatre's; out here nothing answers them.

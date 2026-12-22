@@ -47,7 +47,8 @@ const cardFragment = /* glsl */ `
     // Fainter with distance, toward the sky's own colour: tinted toward the pale horizon, the outermost
     // twigs and trunks stood against the sunset and the sea with a white rim.
     vec3 behind = mix(uSky, uHaze, 0.2) * mix(0.7, 1.0, smoothstep(0.6, 2.4, vY));
-    vec3 tree = mix(t.rgb, behind, uFar * 0.78);
+    behind = mix(vec3(dot(behind, vec3(0.3, 0.55, 0.15))), behind, 0.45);
+    vec3 tree = mix(t.rgb, behind, uFar * 0.66);
     if (t.a < 0.02) discard;
     gl_FragColor = vec4(tree, t.a);
   }
@@ -85,11 +86,10 @@ const ROWS: readonly (readonly [number, number, number, number, number])[] = [
   [-13.8, -45.8, 8.8, -45.8, 0.62],
   [-13.5, -45.5, 8.6, -45.5, 0.38],
   [-13.2, -45.1, 8.4, -45.1, 0.12],
-  [-13.8, -45.2, -13.8, -36.4, 0.62],
-  [-13.4, -44.6, -13.4, -37.2, 0.38],
-  [8.8, -45.6, 8.8, -36.0, 0.62],
-  [8.5, -45.0, 8.5, -36.4, 0.38],
-  [8.2, -44.4, 8.2, -37.0, 0.12],
+  [-13.3, -45.2, -13.3, -36.8, 0.5],
+  [-12.9, -44.6, -12.9, -37.4, 0.3],
+  [8.3, -45.4, 8.3, -36.6, 0.4],
+  [7.9, -44.8, 7.9, -36.9, 0.2],
 ];
 
 /** One thin bank of mist along the grove's north side, among its trunks. [x0, z0, x1, z1, height] */
@@ -138,9 +138,11 @@ export function PlumHaze() {
         const flip = r() < 0.5 ? -1 : 1;
         // Clear of the teahouse in the north-east corner: nothing in front of its back wall.
         if (z < -44.8 && x > 2.5 && x < 8.5 && far < 0.5) continue;
-        if (x > 8 && far < 0.3 && z < -40.5) continue;
+        if (x > 7.5 && far < 0.3 && z < -40.5) continue;
+        // Only the north rows sink: from the bridge and the pier the side rows' feet are seen against the sea wall.
+        const sunk = z0 === z1 ? far * 1.1 : 0;
         // The rows behind stand lower, their crowns filling in over the near row's.
-        cards.push({ pos: [x, -far * 1.1, z], scale: [k * flip, k, k], mat: mat(v, far) });
+        cards.push({ pos: [x, -sunk, z], scale: [k * flip, k, k], mat: mat(v, far) });
       }
     });
     const [x0, z0, x1, , h] = MIST;
