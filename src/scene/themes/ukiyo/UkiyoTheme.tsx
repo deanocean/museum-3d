@@ -1,19 +1,18 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
-import { Claws } from './Claws';
 import { ambience } from '../../../audio/ambience';
 import { DECKS, LAGOON, STATIONS, bridgeY } from '../../../content/rooms/ukiyo';
 import { Blossom } from './Blossom';
 import { FarWorld, SEA, seaMaterial } from './FarWorld';
 import { Gatehouse } from './Gatehouse';
+import { Islands } from './Islands';
 import { Deck, FlatStone, Ferry, Landing } from './Landing';
 import { LOOK, SURF, blendLook } from './look';
 import { PRINT_LIGHT } from './printMaterial';
 import { ScrollMount } from './ScrollMount';
 import { FallingPetals, UkiyoModels } from './models';
 import { PlumHaze } from './PlumHaze';
-import { Spray } from './Spray';
 import { SuddenShower } from './SuddenShower';
 import type { Vec2 } from '../../../content/types';
 import { toLocal } from '../../../lib/geometry';
@@ -28,10 +27,10 @@ import type { ThemeProps } from '../types';
  * screen pass (post/Woodblock), a sky and sea wiped in bokashi and Fuji on
  * the horizon (FarWorld), all following the station nearest the visitor
  * (look.ts). The landing is Landing.tsx, the rollers off the wave pier are the
- * sea's own (swell.ts, FarWorld, Spray), the plum island and the great bridge
+ * sea's own (swell.ts, FarWorld), the plum island and the great bridge
  * come from Blender (models.tsx, scripts/blender/ukiyo.py) with the grove
- * behind the garden painted (PlumHaze), and the shower on the bridge and the
- * far bank are SuddenShower.
+ * behind the garden painted (PlumHaze), the shower on the bridge is
+ * SuddenShower, and the little islands across the water from it are Islands.
  */
 
 /** Where the sun stands for every print, room-local (morning, from the south-east, high). */
@@ -71,8 +70,7 @@ export function UkiyoTheme({ room }: ThemeProps) {
       <Blossom />
       <PlumHaze />
       <SuddenShower />
-      <Claws />
-      <Spray />
+      <Islands />
       <PrintStands room={room} />
       {STATIONS.map((s, i) => (
         <group key={s.id} position-y={s.id === 'B' ? bridgeY(s.at[1]) : 0}>

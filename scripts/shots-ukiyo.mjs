@@ -40,6 +40,8 @@ const VIEWS = [
   ['w1-station', 'ukiyo', -15, -20.5, 0.1, 0.2],
   ['w2-west-swell', 'ukiyo', -16, -19, 0.9, 0.12],
   ['w3-print-and-view', 'ukiyo', -14.6, -21.2, -0.45, 0.12],
+  ['w6-print-from-boardwalk', 'ukiyo', -10.7, -16.5, 0.0, 0.05],
+  ['a9-ferry', 'ukiyo', 3.4, -4.6, -1.75, -0.18],
   ['w4-walk-on', 'ukiyo', -10.7, -31, 0.25, 0.4],
   ['w5-wave-from-lagoon', 'ukiyo', -4.5, -12, 0.75, 0.15],
   // Station P, the plum island (Plum Park in Kameido), at dusk.
@@ -53,6 +55,7 @@ const VIEWS = [
   // Station B, the great bridge (Sudden Shower over Shin-Ohashi).
   ['b1-from-landing', 'ukiyo', 3.6, -4.5, 0.0, 0.05],
   ['b2-station', 'ukiyo', 4, -20, -Math.PI / 2, 0.02],
+  ['b7-islands', 'ukiyo', 6.6, -18.8, -Math.PI / 2 - 0.05, 0.03],
   ['b3-crest-to-fuji', 'ukiyo', 4, -23.5, 0.05, 0.08],
   ['b4-umbrella', 'ukiyo', 5.2, -17, -1.2, 0.0],
   ['b5-crest-to-gate', 'ukiyo', 4.6, -25.5, 2.95, 0.03],

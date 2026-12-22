@@ -28,12 +28,26 @@ GREEN = (178, 182, 96)
 SS = 3  # drawn this many times larger, then brought down
 
 
-def bleed(img, colour):
-    """Give clear pixels the colour of what stands nearest, so no dark fringe shows when the picture is filtered."""
-    a = np.asarray(img).copy()
-    clear = a[..., 3] == 0
-    a[clear, :3] = colour
-    return Image.fromarray(a, "RGBA")
+def bleed(img):
+    """Give clear pixels the colour of what stands nearest, so no pale or dark fringe shows when the picture is filtered."""
+    a = np.asarray(img).astype(np.float32)
+    alpha = a[..., 3:] / 255
+    rgb = a[..., :3] * alpha
+    out, done = a[..., :3].copy(), a[..., 3] > 0
+    h, w = done.shape
+    # Averages over ever wider blocks; each clear pixel takes the narrowest that holds any paint.
+    n = 2
+    while not done.all() and n <= max(h, w) * 2:
+        ph, pw = -h % n, -w % n
+        pad = lambda m: np.pad(m, ((0, ph), (0, pw), (0, 0))).reshape((h + ph) // n, n, (w + pw) // n, n, -1).sum((1, 3))
+        c, k = pad(rgb), pad(alpha)
+        up = lambda m: m.repeat(n, 0).repeat(n, 1)[:h, :w]
+        fill = ~done & (up(k)[..., 0] > 0)
+        out[fill] = up(c / np.maximum(k, 1e-6))[fill]
+        done |= fill
+        n *= 2
+    a[..., :3] = out
+    return Image.fromarray(a.round().clip(0, 255).astype(np.uint8), "RGBA")
 
 
 # ---- flowers --------------------------------------------------------------------------------
@@ -97,7 +111,7 @@ def blossom_sheet(cell=256):
     q = [(c[0] + math.cos(2 * math.pi * i / 30) * S * 0.2, c[1] + math.sin(2 * math.pi * i / 30) * S * 0.25) for i in range(30)]
     shape(q, BUD)
     img = sheet.resize((cell * 4, cell), Image.LANCZOS)
-    img = bleed(img, INK)
+    img = bleed(img)
     img.save(os.path.join(OUT, "blossom.png"))
     print("  blossom.png", img.size)
 
@@ -201,7 +215,7 @@ def grove_tree(name, seed, w=1152, h=1024):
         d.line(pts + pts[:2], fill=(104, 94, 86, 255), width=max(1, int(0.28 * u)), joint="curve")
         d.ellipse([x - 0.3 * u, y - 0.3 * u, x + 0.3 * u, y + 0.3 * u], fill=(170, 150, 90, 255))
     img = img.resize((w, h), Image.LANCZOS)
-    img = bleed(img, (190, 180, 165))
+    img = bleed(img)
     img.save(os.path.join(OUT, f"{name}.png"))
     a = np.asarray(img)[..., 3]
     print(f"  {name}.png {img.size}, {100 * (a > 0).mean():.0f}% covered, edges {a[:, 0].max()} {a[:, -1].max()} {a[0].max()}")

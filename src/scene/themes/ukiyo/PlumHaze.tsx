@@ -7,11 +7,10 @@ import { LOOK } from './look';
 
 /**
  * The plum grove beyond the island's edges, as Hiroshige prints it behind the old tree: row on row
- * of low grey trees, straight shoots, small white flowers and red buds, standing in pale evening
- * mist. The trees are drawn (scripts/ukiyo-art/draw_plum.py) and stood as cards, each turning to
- * face the eye; every row back is a little paler and sinks a little deeper. The mist is laid by the page, in
- * the sky's own horizon colour, so the grove's foot runs into the sky and into Fuji's misted foot
- * behind it: the garden at the foot of the mountain, and no sea showing between the trunks.
+ * of low grey trees, straight shoots, small white flowers and red buds, with a little evening mist
+ * among the trunks. The trees are drawn (scripts/ukiyo-art/draw_plum.py) and stood as cards, each turning to
+ * face the eye; every row back is a little paler and sinks a little deeper. The mist
+ * is one thin bank in the sky's own horizon colour behind the back row, kept faint enough to have no edge.
  */
 
 const PICTURES = ['textures/ukiyo/grove-1.png', 'textures/ukiyo/grove-2.png', 'textures/ukiyo/grove-3.png'];
@@ -26,53 +25,31 @@ function rng(seed: number) {
   };
 }
 
-/**
- * Where mist may lie: a band over the island's edges (room-local plan), thinning out over the lawn on
- * one side and before the open water on the other, and never down the sea wall.
- */
-const ashore = /* glsl */ `
-  float ashore(vec3 p) {
-    float sea = smoothstep(-14.5, -13.4, p.x) * (1.0 - smoothstep(8.6, 9.6, p.x)) * (1.0 - smoothstep(-39.5, -36.0, p.z));
-    float lawn = max(max(1.0 - smoothstep(-13.4, -12.2, p.x), smoothstep(7.2, 8.4, p.x)), 1.0 - smoothstep(-44.8, -43.9, p.z));
-    return sea * lawn * smoothstep(-0.25, 0.1, p.y);
-  }
-`;
-
 const cardVertex = /* glsl */ `
-  uniform mat4 uToLocal;
-  varying vec3 vP;
   varying vec2 vUv;
-  varying float vSeed;
   varying float vY;
   void main() {
     vUv = uv;
     vec4 w = modelMatrix * vec4(position, 1.0);
     vY = w.y;
-    vP = (uToLocal * w).xyz;
-    vSeed = modelMatrix[3].x * 1.7 + modelMatrix[3].z * 2.3;
     gl_Position = projectionMatrix * viewMatrix * w;
   }
 `;
 const cardFragment = /* glsl */ `
   uniform sampler2D uMap;
   uniform float uFar;
-  uniform float uMist;    // how high this row stands in the mist, metres
   uniform vec3 uHaze;
+  uniform vec3 uSky;
   varying vec2 vUv;
-  varying float vSeed;
   varying float vY;
-  varying vec3 vP;
-  ${ashore}
   void main() {
     vec4 t = texture2D(uMap, vUv);
-    vec3 tree = mix(t.rgb, uHaze, uFar);
-    // The mist over its foot: level, its upper edge wandering, wiped out toward the card's sides.
-    float edge = uMist * (0.75 + 0.25 * sin(vUv.x * 7.0 + vSeed) + 0.12 * sin(vUv.x * 17.0 + vSeed * 2.0));
-    float sides = smoothstep(0.0, 0.22, min(vUv.x, 1.0 - vUv.x));
-    float mist = (1.0 - smoothstep(edge * 0.35, edge, vY)) * sides * 0.85 * ashore(vP);
-    float a = max(t.a, mist);
-    if (a < 0.02) discard;
-    gl_FragColor = vec4(mix(tree, uHaze, mist * mix(0.75, 1.0, 1.0 - t.a)), a);
+    // Fainter with distance, toward the sky's own colour: tinted toward the pale horizon, the outermost
+    // twigs and trunks stood against the sunset and the sea with a white rim.
+    vec3 behind = mix(uSky, uHaze, 0.2) * mix(0.7, 1.0, smoothstep(0.6, 2.4, vY));
+    vec3 tree = mix(t.rgb, behind, uFar * 0.78);
+    if (t.a < 0.02) discard;
+    gl_FragColor = vec4(tree, t.a);
   }
 `;
 
@@ -88,16 +65,16 @@ const bankVertex = /* glsl */ `
 `;
 const bankFragment = /* glsl */ `
   uniform vec3 uHaze;
+  uniform float uHeight;
   varying vec2 vUv;
   varying vec3 vP;
   void main() {
-    float x = vUv.x;
-    // A long tongue of mist (suyari-gasumi): it thins to a low point at either end, clear of the sea wall.
-    float taper = smoothstep(0.0, 0.4, min(x, 1.0 - x));
-    float top = (0.72 + 0.14 * sin(x * 9.0) + 0.08 * sin(x * 23.0 + 1.0)) * (0.3 + 0.7 * taper);
-    float a = (1.0 - smoothstep(top * 0.45, top, vUv.y)) * smoothstep(0.0, 0.3, min(x, 1.0 - x)) * smoothstep(-0.3, 0.15, vP.y);
-    if (a < 0.02) discard;
-    gl_FragColor = vec4(uHaze, a);
+    // Thin, and without an edge anywhere: it fades by its own height, along its length, and before it
+    // reaches anything it could be seen to cut through.
+    float ends = smoothstep(0.0, 0.25, vUv.x) * smoothstep(0.0, 0.25, 1.0 - vUv.x);
+    float y = vP.y / uHeight;
+    float a = 0.42 * exp(-3.0 * y * y) * (1.0 - smoothstep(0.75, 1.0, y)) * smoothstep(-0.1, 0.25, vP.y);
+    gl_FragColor = vec4(uHaze, a * ends);
   }
 `;
 
@@ -115,12 +92,8 @@ const ROWS: readonly (readonly [number, number, number, number, number])[] = [
   [8.2, -44.4, 8.2, -37.0, 0.12],
 ];
 
-/** Mist standing just outside the island's edge, behind every row: it hides the sea beyond. [x0, z0, x1, z1, height] */
-const MIST_BANKS: readonly (readonly [number, number, number, number, number])[] = [
-  [-17.5, -46.4, 13.0, -46.4, 3.4],
-  [-14.4, -47.4, -14.4, -34.8, 1.7],
-  [9.4, -47.4, 9.4, -34.2, 2.6],
-];
+/** One thin bank of mist along the grove's north side, among its trunks. [x0, z0, x1, z1, height] */
+const MIST: readonly [number, number, number, number, number] = [-15.5, -45.95, 11.0, -45.95, 2.2];
 
 export function PlumHaze() {
   const world = useMemo(() => {
@@ -144,7 +117,7 @@ export function PlumHaze() {
         m = new THREE.ShaderMaterial({
           vertexShader: cardVertex,
           fragmentShader: cardFragment,
-          uniforms: { uMap: { value: textures[v] }, uFar: { value: far }, uMist: { value: 0.7 + 1.5 * far }, uHaze: { value: LOOK.horizon }, uToLocal: toLocal },
+          uniforms: { uMap: { value: textures[v] }, uFar: { value: far }, uHaze: { value: LOOK.horizon }, uSky: { value: LOOK.mid } },
           ...soft,
         });
         materials.set(key, m);
@@ -170,22 +143,16 @@ export function PlumHaze() {
         cards.push({ pos: [x, -far * 1.1, z], scale: [k * flip, k, k], mat: mat(v, far) });
       }
     });
-    const mist = new THREE.ShaderMaterial({ vertexShader: bankVertex, fragmentShader: bankFragment, uniforms: { uHaze: { value: LOOK.horizon }, uToLocal: toLocal }, ...soft });
-    const banks = MIST_BANKS.map(([x0, z0, x1, z1, h]) => {
-      const L = Math.hypot(x1 - x0, z1 - z0);
-      return {
-        geometry: new THREE.PlaneGeometry(L, h + 0.6),
-        position: [(x0 + x1) / 2, h / 2 - 0.3, (z0 + z1) / 2] as [number, number, number],
-        yaw: Math.atan2(-(z1 - z0), x1 - x0),
-      };
-    });
-    return { textures, plane, materials, cards, mist, banks, toLocal };
+    const [x0, z0, x1, , h] = MIST;
+    const mist = new THREE.ShaderMaterial({ vertexShader: bankVertex, fragmentShader: bankFragment, uniforms: { uHaze: { value: LOOK.horizon }, uHeight: { value: h }, uToLocal: toLocal }, ...soft });
+    const bank = { geometry: new THREE.PlaneGeometry(x1 - x0, h + 0.2), position: [(x0 + x1) / 2, h / 2 - 0.1, z0] as [number, number, number] };
+    return { textures, plane, materials, cards, mist, bank, toLocal };
   }, []);
   useEffect(
     () => () => {
       world.plane.dispose();
       world.mist.dispose();
-      world.banks.forEach((b) => b.geometry.dispose());
+      world.bank.geometry.dispose();
       world.textures.forEach((t) => t.dispose());
       world.materials.forEach((m) => m.dispose());
     },
@@ -204,9 +171,7 @@ export function PlumHaze() {
   });
   return (
     <group userData={{ bake: 'skip' }}>
-      {world.banks.map((b, i) => (
-        <mesh key={i} geometry={b.geometry} material={world.mist} position={b.position} rotation-y={b.yaw} renderOrder={-1} />
-      ))}
+      <mesh geometry={world.bank.geometry} material={world.mist} position={world.bank.position} renderOrder={-1} />
       <group ref={group}>
         {world.cards.map((c, i) => (
           <mesh key={i} geometry={world.plane} material={c.mat} position={c.pos} scale={c.scale} />

@@ -16,10 +16,10 @@ import { clothDesign, type ClothId } from './clothPatterns';
  * is the light beyond each layer coming through it — paper lanterns hung
  * between the first layers, then the blue of the sea and sky — so the cloth
  * ahead glows amber, then dusk-violet, then sea-blue, and the last layer,
- * the great waves on white, stands against the open day.
+ * rising vapour on pale cloth, stands against the open day.
  *
  * Walking through, each strip is pushed ahead and slides aside, then swings
- * back and settles. The sea and a wind bell grow louder layer by layer, and
+ * back and settles. The sea grows louder layer by layer, and
  * the world turns into a print on the way (the woodblock pass fades in).
  *
  * Local frame: +z runs from the lobby (a) to the sea (b); s is metres from the lobby end.
@@ -50,7 +50,7 @@ const LAYERS: Layer[] = [
   { z: 4.25, design: 'sakura', strips: HALF, bottom: 0.22, top: 5.4, thin: 0.8 },
   { z: 5.2, design: 'kumo', strips: FULL, bottom: 0.22, top: 5.4, thin: 0.8 },
   { z: 6.15, design: 'seigaiha', strips: HALF, bottom: 0.22, top: 5.4, thin: 0.8 },
-  { z: 7.35, design: 'waves', strips: [[-1.08, 2.2], [1.1, 2.16]], bottom: 0.22, top: 5.5, thin: 0.7 },
+  { z: 7.35, design: 'tatewaku', strips: [[-1.08, 2.2], [1.1, 2.16]], bottom: 0.22, top: 5.5, thin: 0.7 },
 ];
 
 /**

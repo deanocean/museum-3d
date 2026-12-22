@@ -1,3 +1,4 @@
+import { useFrame } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { DECKS } from '../../../content/rooms/ukiyo';
@@ -71,17 +72,21 @@ const INK = new THREE.MeshBasicMaterial({ color: '#171a26', side: THREE.BackSide
 /**
  * A carved key-block line round small stone things, as a printer cuts it:
  * each part gets a shell a little larger than itself, drawn from inside in
- * ink, so its silhouette carries a line `width` metres thick everywhere
- * (the screen pass's line alone is hair-thin on things this small).
+ * ink, so its silhouette carries a line all round (the screen pass's
+ * line alone is hair-thin on things this small). It keeps about the same width on screen however near
+ * one stands, and is never more than `width` metres.
  * Every part is convex (cylinders, boxes, spheres), so scaling it about its
  * own centre gives an even shell; flat parts (water, paper) are skipped.
  */
 function Inked({ width = 0.016, children }: { width?: number; children: ReactNode }) {
   const group = useRef<THREE.Group>(null);
+  const fit = useRef<((w: number) => void) | null>(null);
+  const last = useRef(width);
   useLayoutEffect(() => {
     const g = group.current;
     if (!g) return;
     const shells: THREE.Mesh[] = [];
+    const holders: { holder: THREE.Group; metres: THREE.Vector3 }[] = [];
     const box = new THREE.Box3();
     const size = new THREE.Vector3();
     const centre = new THREE.Vector3();
@@ -98,15 +103,31 @@ function Inked({ width = 0.016, children }: { width?: number; children: ReactNod
       const k = new THREE.Vector3().setFromMatrixScale(m.matrix);
       const holder = new THREE.Group();
       holder.position.copy(centre);
-      holder.scale.set(1 + (2 * width) / (size.x * k.x), 1 + (2 * width) / (size.y * k.y), 1 + (2 * width) / (size.z * k.z));
+      holders.push({ holder, metres: size.clone().multiply(k) });
       const shell = new THREE.Mesh(geo, INK);
       shell.position.copy(centre).negate();
       holder.add(shell);
       m.add(holder);
       shells.push(shell);
     });
-    return () => shells.forEach((sh) => sh.parent?.parent?.remove(sh.parent));
+    fit.current = (w) => holders.forEach(({ holder, metres }) => holder.scale.set(1 + (2 * w) / metres.x, 1 + (2 * w) / metres.y, 1 + (2 * w) / metres.z));
+    fit.current(width);
+    last.current = width;
+    return () => {
+      fit.current = null;
+      shells.forEach((sh) => sh.parent?.parent?.remove(sh.parent));
+    };
   }, [width]);
+  const at = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera }) => {
+    if (!group.current) return;
+    // Measured to its nearest part: the group's own origin is the floor under it.
+    const d = Math.max(0.3, camera.position.distanceTo(group.current.children[0].getWorldPosition(at)) - 0.4);
+    const w = Math.min(width, 0.0022 * d);
+    if (Math.abs(w - last.current) < last.current * 0.04) return;
+    last.current = w;
+    fit.current?.(w);
+  });
   return <group ref={group}>{children}</group>;
 }
 
@@ -208,7 +229,7 @@ export function FlatStone({ at, size = 0.38, turn = 0, dark = false }: { at: rea
 }
 
 /** A tube along a path, tapering from r0 to r1. */
-function tube(points: [number, number, number][], r0: number, r1: number, seg = 24) {
+export function tube(points: [number, number, number][], r0: number, r1: number, seg = 24) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
   const g = new THREE.TubeGeometry(curve, seg, 1, 8, false);
   // Taper: scale each ring toward its centre.

@@ -13,7 +13,7 @@ import type { GroundLevel, RoomDef, Vec2 } from '../types';
  *  - P, the plum island: Hiroshige's *Plum Park in Kameido* — the
  *    reclining-dragon plum, a red sky over white blossom;
  *  - B, the great bridge: Hiroshige's *Sudden Shower* — an arched bridge one
- *    climbs, black cloud and slanting rain, the far shore an ink-blue shadow.
+ *    climbs, black cloud and slanting rain, small pine islands across the water.
  *
  * One reaches it from the lobby through a gatehouse hung with layer after
  * layer of dyed cloth (the theme's passage), and walks the loop clockwise
@@ -167,10 +167,11 @@ const PRINT_SCALE = 3.5;
 const STANDS: Record<'red-fuji' | 'great-wave' | 'plum-kameido' | 'sudden-shower', { at: Vec2; yaw: number; tilt: number }> = {
   // On the landing's north edge, the sea and the real Fuji behind it; clear of the way west.
   'red-fuji': { at: [-2.3, -6.45], yaw: 0, tilt: 0 },
-  'great-wave': { at: [-12.7, -23.3], yaw: -Math.PI / 2 + 0.5, tilt: 0 },
+  // Ahead and a little to the left of whoever comes up the boardwalk, turned to face them.
+  'great-wave': { at: [-13.4, -23.9], yaw: 0.3, tilt: 0 },
   'plum-kameido': { at: [-11.0, -40.3], yaw: 0.17, tilt: 0 },
   // At the north end of the bay, side on to the landing (so it never stands in front of Fuji from there);
-  // the bay's south half is left open to the river and the far shore.
+  // the bay's south half is left open to the water and the islands.
   'sudden-shower': { at: [7.0, -21.75], yaw: -Math.PI / 2, tilt: 0 },
 };
 
