@@ -197,6 +197,15 @@ h1 {
   font-size: 13px;
 }
 
+.credits {
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.credits a {
+  color: inherit;
+}
+
 /* ---- walking HUD ---- */
 .reticle {
   position: absolute;

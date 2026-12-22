@@ -128,6 +128,16 @@ export function Painting({ placed, theme }: PaintingProps) {
       quality === "high" && isPhoto ? reliefFor(painting.id, image!) : null,
     [quality, isPhoto, painting.id, image],
   );
+  // A fresco is part of its wall: the picture cut to its own outline, flush, with nothing round it.
+  const frescoGeometry = useMemo(() => {
+    if (!placed.fresco) return null;
+    const geo = new THREE.ShapeGeometry(new THREE.Shape(placed.fresco.map(([x, y]) => new THREE.Vector2(x, y))));
+    const p = geo.getAttribute("position");
+    const uv = geo.getAttribute("uv");
+    for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + 0.5, p.getY(i) / h + 0.5);
+    return geo;
+  }, [placed.fresco, w, h]);
+  useEffect(() => () => frescoGeometry?.dispose(), [frescoGeometry]);
   const reliefStrength = 0.35 * (painting.impasto ?? 0.25);
   const spec = FRAMES[frame];
   const liner = spec.liner ?? 0;
@@ -188,6 +198,7 @@ export function Painting({ placed, theme }: PaintingProps) {
   // On an easel: a bare canvas leaning back, its painted face where the
   // position says, with nothing hung on a wall around it.
   const easel = placed.easelTilt !== undefined;
+  const fresco = !!frescoGeometry;
   return (
     <>
       <group position={placed.position} rotation-y={placed.rotationY}>
@@ -201,10 +212,10 @@ export function Painting({ placed, theme }: PaintingProps) {
             </mesh>
           )}
           <mesh
-            position-z={CANVAS_OFFSET}
+            position-z={fresco ? 0.01 : CANVAS_OFFSET}
             userData={{ paintingId: painting.id, bake: "occluder" }}
           >
-            <planeGeometry args={[w, h]} />
+            {frescoGeometry ? <primitive object={frescoGeometry} attach="geometry" /> : <planeGeometry args={[w, h]} />}
             {theme.printSurface ? (
               // A print on paper: its own colours, no light or varnish on it.
               <meshBasicMaterial map={texture} fog={theme.canvasFog !== false} />
@@ -230,7 +241,7 @@ export function Painting({ placed, theme }: PaintingProps) {
           </mesh>
           {/* Stretcher depth: dark sides so the canvas reads as an object, not a decal. */}
           {/* A painter's stretcher is about 2 cm deep; a hung one sits out from the wall. */}
-          <mesh position-z={easel ? CANVAS_OFFSET - 0.013 : (CANVAS_OFFSET - 0.004) / 2} userData={OCCLUDER}>
+          {!fresco && <mesh position-z={easel ? CANVAS_OFFSET - 0.013 : (CANVAS_OFFSET - 0.004) / 2} userData={OCCLUDER}>
             <boxGeometry args={[w, h, easel ? 0.02 : CANVAS_OFFSET - 0.004]} />
             {[0, 1, 2, 3, 4].map((i) => (
               // A painter's canvas shows its tacked linen edges; a hung one, dark sides.
@@ -247,8 +258,8 @@ export function Painting({ placed, theme }: PaintingProps) {
               color="#a89a7c"
               roughness={1}
             />
-          </mesh>
-          {!easel && (
+          </mesh>}
+          {!easel && !fresco && (
             <mesh
               geometry={frameGeometry}
               material={frameMaterial}
@@ -257,7 +268,7 @@ export function Painting({ placed, theme }: PaintingProps) {
               userData={OCCLUDER}
             />
           )}
-          {!easel && linerGeometry && (
+          {!easel && !fresco && linerGeometry && (
             <mesh
               geometry={linerGeometry}
               material={linerMaterial}
@@ -267,7 +278,7 @@ export function Painting({ placed, theme }: PaintingProps) {
           {/* Hidden while the work is in close view, where the info card takes its place. */}
           <mesh
             position={[labelX, labelY, 0.008]}
-            visible={!easel && !focused && theme.labels !== false}
+            visible={!easel && !fresco && !focused && theme.labels !== false}
             userData={OCCLUDER}
           >
             <boxGeometry args={[LABEL.w, LABEL.h, 0.006]} />

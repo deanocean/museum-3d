@@ -36,6 +36,8 @@ export const ROOM_PLACEMENTS: readonly RoomPlacement[] = [
   { roomId: 'ukiyo', position: [16, 0], rotation: -Math.PI / 2 },
   // North-west of the lobby, its doorway (local z = 0, wall 21) facing the lobby's wall 7 down a 3 m passage; the corridor climbs on to the house and the stage beyond.
   { roomId: 'theater', position: [-11 * Math.SQRT1_2, -11 * Math.SQRT1_2], rotation: Math.PI / 4 },
+  // North-east of the lobby, its doorway (local z = 0) facing the lobby's wall 1 down a 3 m passage; the nave runs on north-east.
+  { roomId: 'temple', position: [11 * Math.SQRT1_2, -11 * Math.SQRT1_2], rotation: -Math.PI / 4 },
 ];
 
 export const PASSAGES: readonly PassageLink[] = [
@@ -45,6 +47,7 @@ export const PASSAGES: readonly PassageLink[] = [
   { from: { roomId: 'lobby', doorway: 3 }, to: { roomId: 'garden', doorway: 0 } },
   { from: { roomId: 'lobby', doorway: 4 }, to: { roomId: 'ukiyo', doorway: 0 } },
   { from: { roomId: 'lobby', doorway: 5 }, to: { roomId: 'theater', doorway: 0 } },
+  { from: { roomId: 'lobby', doorway: 6 }, to: { roomId: 'temple', doorway: 0 } },
 ];
 
 /** Where a visitor appears: just inside the lobby's south side, facing north. */

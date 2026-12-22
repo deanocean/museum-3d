@@ -26,6 +26,8 @@ export type ImageSource = (
 ) & {
   /** Trim a dark photographic margin around the canvas when downloading. */
   trimBorder?: boolean;
+  /** Keep only this part of the photograph when downloading: left, top, width, height as shares of the whole (a fresco cut from its wall). */
+  crop?: readonly [number, number, number, number];
 };
 
 export interface Painting {
@@ -94,9 +96,15 @@ export interface PaintingPlacement {
    * leaning back by `tilt` radians. Drawn unframed, as a painter's canvas.
    */
   easel?: { at: Vec2; yaw: number; tilt: number };
+  /**
+   * Painted on the wall itself: the picture's own outline, metres from the
+   * canvas centre (right, up). Drawn flush, cut to that shape, with no
+   * canvas, frame or label.
+   */
+  fresco?: readonly Vec2[];
 }
 
-export type ThemeId = 'lobby' | 'night' | 'figurative' | 'sublime' | 'garden' | 'ukiyo' | 'theater';
+export type ThemeId = 'lobby' | 'night' | 'figurative' | 'sublime' | 'garden' | 'ukiyo' | 'theater' | 'temple';
 
 export interface RoomDef {
   id: string;
@@ -162,6 +170,8 @@ export interface BlockedArea {
   kind: 'pool' | 'bench' | 'pedestal' | 'column' | 'wall' | 'furniture';
   /** Outline in the room's local coordinates. */
   outline: readonly Vec2[];
+  /** Low enough to see over (water's edge, a step): the close view may stand the camera beyond it. */
+  low?: boolean;
 }
 
 export type FrameStyle = 'gilded' | 'antiqueGilt' | 'darkWood' | 'blackLacquer';

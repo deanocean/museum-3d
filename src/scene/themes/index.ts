@@ -14,6 +14,7 @@ import { NightTheme } from './NightTheme';
 import { SublimeTheme } from './sublime/SublimeTheme';
 import { SUBLIME_FOG, SUMMIT_VEIL } from './sublime/weather';
 import { TheaterTheme, THEATER_VEIL } from './theater/TheaterTheme';
+import { TempleTheme, TEMPLE_VEIL } from './temple/TempleTheme';
 import type { ThemeProps } from './types';
 import { CurtainPassage } from './ukiyo/CurtainPassage';
 import { UKIYO_FOG } from './ukiyo/look';
@@ -256,6 +257,40 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     // Stage smoke: a thin, cool haze, enough to show the shafts of light and to let the far house sink into the dark.
     fog: { color: '#07080b', density: 0.012 },
     passage: { wall: '#2a2420', floor: '#1c1815', light: '#ffd9a0' },
+  },
+  temple: {
+    // Raphael's hall (temple/TempleTheme): built and lit in Blender, open to the sky, the sea and the grove.
+    Component: TempleTheme,
+    // Broad daylight: each picture evenly lit (canvas), with only a faint spot for the frame's gilding.
+    spot: {
+      color: '#fff1da',
+      intensity: 5,
+      distance: 2.4,
+      belowCeiling: 8,
+      aboveCenter: 2.6,
+      fixture: false,
+      custom: {
+        'mona-lisa': { from: [0.5, 1.5, 1.6], intensity: 3, canvas: 0.62 },
+        'sistine-madonna': { from: [0, 2.2, 2.6], intensity: 5, canvas: 0.6 },
+        'birth-of-venus': { from: [0, 2.6, 2.6], intensity: 7, canvas: 0.56 },
+        primavera: { from: [0, 2.6, 2.6], intensity: 7, canvas: 0.62 },
+        'school-of-athens': { from: [0, 1.5, 5], intensity: 0, canvas: 0.72 },
+      },
+    },
+    label: 'light',
+    labels: false,
+    environment: { zenith: '#a9c4e6', horizon: '#f3e6cc', ground: '#8a7a62', intensity: 0.5 },
+    ambience: 'temple',
+    footsteps: 'stone',
+    isolated: true,
+    veil: TEMPLE_VEIL,
+    warmViews: [
+      [0, -4, 0, 0.1],
+      [0, -25, Math.PI / 2, 0],
+      [0, -25, -Math.PI / 2, 0],
+      [0, -26, 0, 0.1],
+    ],
+    passage: { wall: '#7d6b4c', floor: '#4a3f30', light: '#ffe6bb' },
   },
   ukiyo: {
     Component: UkiyoTheme,

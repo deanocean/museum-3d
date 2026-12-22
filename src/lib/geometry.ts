@@ -155,6 +155,8 @@ export function toLocal(p: Vec2, placement: Placement): Vec2 {
 export interface Segment {
   a: Vec2;
   b: Vec2;
+  /** Stops the feet, not the eye (BlockedArea.low). */
+  low?: boolean;
 }
 
 /** Height of the ground at a local plan point: the first of `levels` that holds it (flat, or a ramp), else the floor, 0. */

@@ -1,5 +1,5 @@
 {
-  "note": "CC0 / public-domain recordings, fetched in CI by .github/workflows/fetch-sounds.yml into sound-src/ (raw), then cut into the page's sounds (scripts/cut-wading.py, scripts/cut-wind.sh, scripts/cut-theater.py).",
+  "note": "CC0 / public-domain recordings, fetched in CI by .github/workflows/fetch-sounds.yml into sound-src/ (raw), then cut into the page's sounds (scripts/cut-wading.py, scripts/cut-wind.sh, scripts/cut-theater.py, scripts/cut-ukiyo.py, scripts/cut-temple.py).",
   "sounds": [
     {
       "id": "wading",
@@ -88,6 +88,30 @@
       "license": "CC0 1.0",
       "page": "https://freesound.org/people/makenoisemusic/sounds/470651/",
       "url": "https://cdn.freesound.org/previews/470/470651_7700251-hq.mp3"
+    },
+    {
+      "id": "temple-choir",
+      "title": "Gregorian choir & organ in Rome",
+      "author": "tullio",
+      "license": "CC0 1.0",
+      "page": "https://freesound.org/people/tullio/sounds/780488/",
+      "url": "https://cdn.freesound.org/previews/780/780488_264532-hq.mp3"
+    },
+    {
+      "id": "temple-birds",
+      "title": "240428_002 Brańszczyk Orchard",
+      "author": "MaciekKubera",
+      "license": "CC0 1.0",
+      "page": "https://freesound.org/people/MaciekKubera/sounds/733915/",
+      "url": "https://cdn.freesound.org/previews/733/733915_2332564-hq.mp3"
+    },
+    {
+      "id": "temple-sea",
+      "title": "Gentle small waves lapping on shore",
+      "author": "Alex_hears_things",
+      "license": "CC0 1.0",
+      "page": "https://freesound.org/people/Alex_hears_things/sounds/352356/",
+      "url": "https://cdn.freesound.org/previews/352/352356_2309965-hq.mp3"
     }
   ]
 }

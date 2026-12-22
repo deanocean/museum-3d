@@ -57,3 +57,19 @@ npm run shots        # 建置後，用無頭 Chrome 拍審查截圖（需要 Pla
 3. 網頁載入時用 `bakeKey`（世界座標、UV、法線的雜湊）把網格對上烘焙結果。**改過幾何就要重新匯出**；對不上的網格會保持即時光照，主控台會出現 `[bake]` 警告。
 
 網格參與烘焙的方式由 `bakeRole` 決定：不透明的標準材質是「接收者」（拿到光照貼圖）；`MeshBasicMaterial` 與 `userData.bakeEmit = { color, strength }` 的網格是「發光體」；`userData.bake = 'occluder'` 只擋光不烘焙（畫作、畫框、標籤）；`'skip'` 完全排除。主題的 `bakeGain` 可在不重新烘焙下調整烘焙光的亮度。網址加 `?nobake` 可只看即時光照。
+
+### 神話聖殿（Blender）
+
+建築在 Blender 裡建模並烘焙，尺寸與網頁共用同一份規格：
+
+1. `node --experimental-strip-types scripts/temple-spec.ts` 寫出 `bake/input/temple.json`。
+2. `python scripts/blender/temple.py -- 4096 40`（需要 `bpy`，四核心約 25 分鐘；試看用 `1024 24`，`TEMPLE_DRY=1` 只建模）輸出 `public/models/temple/`。
+3. `scripts/temple_landscape.py`、`scripts/temple_roses.py` 產生蒙娜麗莎背後的山水與維納斯的玫瑰，`scripts/cut-temple.py` 剪聲音。
+4. `npm run build && node scripts/shots-temple.mjs` 拍各視角截圖。
+
+## 素材來源
+
+- 神話聖殿的四尊雕像：[Geoffrey Marchal](https://sketchfab.com/geoffreymarchal) 掃描，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，取自 Keijiro Takahashi 整理的 [DanishStatues](https://github.com/keijiro/DanishStatues)，再經減面、烘成法線貼圖並重新上材質。原作：戴花環男子頭像（黛安娜聖所，西元 1 世紀）、卡爾波《烏戈利諾與兒子們》，藏於哥本哈根新嘉士伯美術館；托瓦爾森《跳舞的少女》、《瑪麗亞．巴里亞京斯卡婭》，藏於托瓦爾森博物館。
+- 錄音：皆為 CC0 或公有領域，逐筆列在 `src/content/sounds.json`。
+- 掃描材質：Poly Haven（CC0），列在 `src/content/assets.json`。
+- 畫作圖檔：來源與授權記在 `src/content/generated/image-manifest.json`。

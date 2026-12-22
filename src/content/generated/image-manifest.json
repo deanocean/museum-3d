@@ -1,4 +1,17 @@
 {
+  "birth-of-venus": {
+    "file": "paintings/birth-of-venus.jpg",
+    "fullFile": "paintings/birth-of-venus@full.jpg",
+    "width": 2048,
+    "height": 1286,
+    "originalWidth": 30000,
+    "originalHeight": 18840,
+    "trimmed": false,
+    "sha256": "29741c5cbc62a4a3ccd243f20aa89c74b7bceceb418b130f541d7262e60c7ec4",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sandro_Botticelli_-_La_nascita_di_Venere_-_Google_Art_Project_-_edited.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-22"
+  },
   "bridge-water-lilies": {
     "file": "paintings/bridge-water-lilies.jpg",
     "fullFile": "paintings/bridge-water-lilies@full.jpg",
@@ -155,6 +168,19 @@
     "licence": "Public domain",
     "fetchedAt": "2026-12-08"
   },
+  "mona-lisa": {
+    "file": "paintings/mona-lisa.jpg",
+    "fullFile": "paintings/mona-lisa@full.jpg",
+    "width": 1374,
+    "height": 2048,
+    "originalWidth": 7479,
+    "originalHeight": 11146,
+    "trimmed": false,
+    "sha256": "c6f1bd56301c7183c0a3c7437e974f4d24eb82676bdc7600dfbe3542e036d89f",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-22"
+  },
   "night-watch": {
     "file": "paintings/night-watch.jpg",
     "fullFile": "paintings/night-watch@full.jpg",
@@ -207,6 +233,19 @@
     "licence": "Public domain",
     "fetchedAt": "2026-12-16"
   },
+  "primavera": {
+    "file": "paintings/primavera.jpg",
+    "fullFile": "paintings/primavera@full.jpg",
+    "width": 2048,
+    "height": 1345,
+    "originalWidth": 4926,
+    "originalHeight": 3236,
+    "trimmed": false,
+    "sha256": "b71ac1d4392a9af2653980d697d79c56cdb743ce1586ee497234374816ef23c8",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Botticelli-primavera.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-22"
+  },
   "raft-of-medusa": {
     "file": "paintings/raft-of-medusa.jpg",
     "fullFile": "paintings/raft-of-medusa@full.jpg",
@@ -232,6 +271,38 @@
     "sourceUrl": "https://www.metmuseum.org/art/collection/search/36490",
     "licence": "CC0 (Met Open Access)",
     "fetchedAt": "2026-12-16"
+  },
+  "school-of-athens": {
+    "file": "paintings/school-of-athens.jpg",
+    "fullFile": "paintings/school-of-athens@full.jpg",
+    "width": 2048,
+    "height": 1413,
+    "originalWidth": 3820,
+    "originalHeight": 2964,
+    "trimmed": false,
+    "crop": [
+      0.06,
+      0.0116,
+      0.89,
+      0.79134
+    ],
+    "sha256": "88c88289cb311014eacc01ce3dca6c9441a800088a34c86ff935d99a9099118f",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:%22The_School_of_Athens%22_by_Raffaello_Sanzio_da_Urbino.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-22"
+  },
+  "sistine-madonna": {
+    "file": "paintings/sistine-madonna.jpg",
+    "fullFile": "paintings/sistine-madonna@full.jpg",
+    "width": 1494,
+    "height": 2048,
+    "originalWidth": 3028,
+    "originalHeight": 4151,
+    "trimmed": false,
+    "sha256": "724240bfb39c1c954872aefdfe2a515999386aebf61a8bf49d6fcbad4e5d3410",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:RAFAEL_-_Madonna_Sixtina_(Gem%C3%A4ldegalerie_Alter_Meister,_Dresden,_1513-14._%C3%93leo_sobre_lienzo,_265_x_196_cm).jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-22"
   },
   "starry-night": {
     "file": "paintings/starry-night.jpg",
