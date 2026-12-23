@@ -8,6 +8,7 @@ import { scannedMaterial } from '../../../lib/scannedMaterial';
 import { outlineGeometry } from '../../../lib/uvPlane';
 import type { ThemeProps } from '../types';
 import { Courtyard, COURTYARD_SHADOW_LAYER } from './Courtyard';
+import { houseDoor } from './houseDoor';
 import { Kitchen, KITCHEN_WINDOW } from './Kitchen';
 import { Street, STREET_SHADOW_LAYER } from './Street';
 import { BakePortal, SkyPortal, BeamedCeiling, CrossWindow, WindowGlow, faceOf, Footprint, PictureFrameDoor, Reveal, WallFace, WallGroup, type Opening } from './parts';
@@ -126,34 +127,23 @@ function build(): DelftMaterials {
 }
 
 /**
- * Gallery VI as a house in Delft: the front hall with its three picture-frame
- * doors and the Milkmaid's kitchen behind the west one. See
- * src/content/rooms/figurative.ts for the plan.
- */
-export function DelftHouse({ room }: ThemeProps) {
-  // Built as soon as the page loads, hidden; the loading screen after Start then draws it once from a few
-  // standpoints (ThemeEntry.warmViews, scene/Prewarm), so nothing has to be prepared on the walk in.
-  return (
-    <>
-      <HouseLights room={room} />
-      <House room={room} />
-    </>
-  );
-}
-
-/**
  * The house's lights: the sun and the glow of its windows. They live at the
  * top of the scene, always there and merely dimmed to nothing while the house
  * is hidden, so the number of lights never changes as the house comes and
  * goes: a change would make every material in view recompile, a visible stall.
+ *
+ * They come up with the opening of the front door. Area lights know no walls,
+ * so some of this light reaches the gang: rising with the door it is daylight
+ * spilling out, switched on at once it was the gang changing under one's feet.
  */
-function HouseLights({ room }: ThemeProps) {
+export function HouseLights({ room }: ThemeProps) {
   const scene = useThree((s) => s.scene);
   const { placement, walls } = room;
   const id = room.def.id;
   const group = useRef<THREE.Group>(null);
   const lights = useRef<{ light: THREE.Light; on: number }[] | null>(null);
-  useFrame(() => {
+  const level = useRef(0);
+  useFrame((_, dt) => {
     const g = group.current;
     if (!g) return;
     if (!lights.current) {
@@ -163,15 +153,20 @@ function HouseLights({ room }: ThemeProps) {
       });
       lights.current = found;
     }
-    const shown = useMuseum.getState().isolatedShown === id;
+    const s = useMuseum.getState();
+    const shown = s.isolatedShown === id;
+    const inside = s.insideRoom && s.currentRoomId === id;
+    const target = !shown ? 0 : inside ? 1 : THREE.MathUtils.smoothstep(houseDoor.open, 0, 0.9);
+    // Eased, so stepping over the threshold with the door half open shows no jump either.
+    level.current = shown ? level.current + (target - level.current) * Math.min(1, dt * 5) : 0;
     for (const { light, on } of lights.current) {
-      light.intensity = shown ? on : 0;
+      light.intensity = on * level.current;
       const shadow = (light as THREE.SpotLight).shadow;
       if (shadow) shadow.autoUpdate = shown;
     }
   });
   return createPortal(
-    <group ref={group} position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
+    <group ref={group} userData={{ lightsOf: id }} position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
       <WallGroup wall={walls[2]}>
         {HALL_WINDOWS.map((o, i) => (
           <WindowGlow key={i} o={o} intensity={10} />
@@ -181,6 +176,7 @@ function HouseLights({ room }: ThemeProps) {
         <WindowGlow o={KITCHEN_WINDOW} intensity={11} color="#e9eef2" />
       </WallGroup>
       <Sun />
+      <GangAwning />
       <CourtyardSun />
       <StreetSun />
     </group>,
@@ -188,7 +184,13 @@ function HouseLights({ room }: ThemeProps) {
   );
 }
 
-function House({ room }: ThemeProps) {
+/**
+ * Gallery VI as a house in Delft: the front hall with its three picture-frame
+ * doors and the Milkmaid's kitchen behind the west one. See
+ * src/content/rooms/figurative.ts for the plan. Built on the visitor's way
+ * down the gang (ThemeEntry.onDemand); its lights are HouseLights.
+ */
+export function DelftHouse({ room }: ThemeProps) {
   const { placement, walls } = room;
   const m = useDelftMaterials();
   const root = useRef<THREE.Group>(null);
@@ -475,10 +477,17 @@ function Sun() {
     return t;
   }, []);
   const pos = useMemo(() => SUN_DIR.clone().multiplyScalar(30).add(target.position), [target]);
+  const light = useRef<THREE.SpotLight>(null);
+  useEffect(() => {
+    // Everything the visitor sees (layer 0) casts in this light, and the gang's awning besides (see GangAwning).
+    light.current?.shadow.camera.layers.set(0);
+    light.current?.shadow.camera.layers.enable(HOUSE_SUN_SHADOW_LAYER);
+  }, []);
   return (
     <>
       <primitive object={target} />
       <spotLight
+        ref={light}
         position={pos}
         target={target}
         color="#fff1d8"
@@ -498,6 +507,27 @@ function Sun() {
 }
 
 
+
+/** Casters only the house's sun sees. */
+const HOUSE_SUN_SHADOW_LAYER = 8;
+
+/**
+ * An unseen awning over the lobby's side of the gang's mouth. The house's sun
+ * stands beyond the lobby, and its edge slanted in through that open end as a
+ * hard wedge on the gang's wall. Only its shadow map has the awning, so the
+ * lobby's own light is untouched.
+ */
+function GangAwning() {
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), []);
+  const mesh = useRef<THREE.Mesh>(null);
+  useEffect(() => mesh.current?.layers.set(HOUSE_SUN_SHADOW_LAYER), []);
+  // From just inside the gang (z 17 is the lobby's wall) out over the lobby, at the height of the doorway's head.
+  return (
+    <mesh ref={mesh} position={[0.8, 3.85, 19.2]} rotation-x={-Math.PI / 2} material={mat} castShadow userData={{ bake: 'skip' }}>
+      <planeGeometry args={[6, 4.8]} />
+    </mesh>
+  );
+}
 
 /**
  * The street's light, as in Vermeer's picture: soft daylight from high on the

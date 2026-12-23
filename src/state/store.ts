@@ -3,6 +3,11 @@ import { isTouchDevice } from '../player/touchInput';
 
 export type Quality = 'high' | 'medium';
 export type LookMode = 'lock' | 'drag' | 'touch';
+/**
+ * A gallery made ready on demand (ThemeEntry.onDemand): 'away' (not built, or
+ * its GPU memory given back), 'preparing', or 'ready' to go on screen without a stall.
+ */
+export type GalleryStatus = 'away' | 'preparing' | 'ready';
 
 /**
  * UI-facing state. Per-frame data (camera position, velocity) stays in refs
@@ -46,6 +51,8 @@ interface MuseumState {
    */
   approachOf: string | null;
   atDoorOf: string | null;
+  /** Where each on-demand gallery stands (see scene/OnDemandGallery), by room id; absent means 'away'. */
+  galleries: Record<string, GalleryStatus>;
   /**
    * The visitor is out of doors in an isolated gallery (the Delft street),
    * where the rooms it usually keeps in view behind it (seesBack) would show
@@ -101,6 +108,7 @@ export const useMuseum = create<MuseumState>((set) => ({
   isolatedShown: null,
   approachOf: null,
   atDoorOf: null,
+  galleries: {},
   outdoors: false,
   veil: false,
   veilTint: null,

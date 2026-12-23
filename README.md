@@ -39,6 +39,7 @@ npm run shots        # 建置後，用無頭 Chrome 拍審查截圖（需要 Pla
 6. 材質：要用的掃描材質加進 `src/content/assets.json`（Poly Haven id，可在 `scripts/catalog/` 查），主題裡用 `scannedMaterial(id, { uvTile, ... })` 建材質。
 7. 推送後 GitHub Actions 會自動下載畫作圖檔與材質並提交（`fetch-paintings.yml`、`fetch-assets.yml`）。
 8. 房間幾何定案後烘焙光照：`npm run build && node scripts/export-bake.mjs`，推送 `bake/input/` 後 `bake-lighting.yml` 會在 Blender 烘焙並提交光照貼圖（見下方「烘焙光照」）。
+9. 進門才讀取：在 `themes/index.ts` 設 `onDemand: true`，展室就不在開頁時建立，改在訪客走近時建立並分批預備（`scene/OnDemandGallery.tsx`、`scene/warm.ts`）。走道要負責：走近時設 `store.approachOf`；`store.galleries[id]` 變成 `ready` 之後才設 `atDoorOf` 讓展室上畫面。展室自己的燈放在 `Standing`（一直在場景裡，只調亮度），燈數一變所有材質都會重新編譯。範例：`delft/Gang.tsx`。
 
 ### 畫作圖檔
 

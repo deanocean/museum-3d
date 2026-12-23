@@ -1,21 +1,25 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { ambience } from '../../../audio/ambience';
 import * as THREE from 'three';
+import type { Segment } from '../../../lib/geometry';
+import { gates } from '../../../player/collision';
 import { scannedMaterial } from '../../../lib/scannedMaterial';
 import { useMuseum } from '../../../state/store';
 import type { Passage } from '../../../world/world';
 import { introTexture } from '../../Passage';
 import { FRONT_DOOR_SIZE } from '../../../content/rooms/figurative';
+import { houseDoor } from './houseDoor';
+import { STREET_SHADOW_LAYER } from './Street';
 import { CrossWindow, Prop, Reveal, WindowGlow } from './parts';
 import { BRICK_TILE, brickHerringbone, DELFT_TILE, delftTiles, glassTint, leadCames } from './textures';
 
-/**
- * How far along the gang the visitor is, 0 at the lobby to 1 at the front
- * door (0 outside it). Read each frame by the painterly filter, which comes
- * on gradually down the gang instead of at a threshold.
- */
-export const gangProgress = { value: 0 };
+/** The door opens for a visitor this near it (m), and shuts behind one this far: a gap, so standing near the line does not set it flapping. */
+const OPEN_WITHIN = 2.4;
+const SHUT_BEYOND = 2.9;
+/** Waiting at the shut door longer than this, the visitor is told why, seconds. */
+const TELL_AFTER = 1.2;
+const WAITING = '屋裡正在準備，門馬上就開⋯';
 
 /**
  * The approach to the Delft house: a gang, the narrow side passage of a
@@ -24,10 +28,11 @@ export const gangProgress = { value: 0 };
  * high window onto a courtyard, a lantern by the front door at the end.
  *
  * Local frame: +z runs from the lobby (a) to the house's front door (b).
- * As the visitor steps in, the house loads and goes on screen behind the
- * closed door while the lobby stays drawn behind them, so nothing in view
- * ever changes at once: the house's own lights reach only into the house,
- * and the painterly look deepens step by step down the gang.
+ * From a few steps out in the lobby the house is built and made ready unseen
+ * (scene/OnDemandGallery); the gang keeps its own light all the way down. The
+ * door opens to a visitor before it only when the house is ready: it goes on
+ * screen behind the still-shut leaf, and its light and the painterly look come
+ * with the swing of the door.
  */
 export function DelftGang({ passage }: { passage: Passage }) {
   const { a, b, width: w, height: h, length: L, rotationY, leadsTo, doorWidths } = passage;
@@ -59,21 +64,47 @@ export function DelftGang({ passage }: { passage: Passage }) {
 
   // Where the visitor is along the passage: sets approachOf / atDoorOf.
   const origin = useMemo(() => new THREE.Vector2(a[0], a[1]), [a]);
+  const gate = useMemo<Segment>(() => ({ a: [0, 0], b: [0, 0] }), []);
   const along = useMemo(() => new THREE.Vector2(b[0] - a[0], b[1] - a[1]).normalize(), [a, b]);
   const last = useRef<{ approach: string | null; door: string | null }>({ approach: null, door: null });
-  useFrame((state) => {
+  const waited = useRef(0);
+  const root = useRef<THREE.Group>(null);
+  // The street's sun shines over the gang on its way: the gang's own roof and walls must stop it.
+  useEffect(() => root.current?.traverse((o) => o.layers.enable(STREET_SHADOW_LAYER)), []);
+  useEffect(() => {
+    // Shut, the door stops the visitor.
+    const half = w / 2;
+    const [ax, az, bx, bz] = [b[0] - along.y * half, b[1] + along.x * half, b[0] + along.y * half, b[1] - along.x * half];
+    gate.a = [ax, az];
+    gate.b = [bx, bz];
+    return () => {
+      gates.delete(id);
+      houseDoor.want = false;
+    };
+  }, [along, b, gate, id, w]);
+  useFrame((state, dt) => {
     const p = state.camera.position;
     const dx = p.x - origin.x;
     const dz = p.z - origin.y;
     const s = dx * along.x + dz * along.y;
     const across = Math.abs(dx * along.y - dz * along.x);
     const inside = across < w / 2 + 0.2 && s > -0.1 && s < L + 0.1;
-    gangProgress.value = inside ? THREE.MathUtils.clamp(s / L, 0, 1) : 0;
-    // The house starts building a few steps out in the lobby, so its models and textures are ready by the time it shows.
+    // The house starts building a few steps out in the lobby, so it is ready, or nearly, at its door.
     const nearMouth = s > -5 && s <= 0 && across < w / 2 + 2;
     const approach = inside || nearMouth ? id : null;
-    // The whole gang counts as "at the door": the house is on screen from the first step in.
-    const atDoor = inside ? id : null;
+    const store = useMuseum.getState();
+    const within = store.insideRoom && store.currentRoomId === id;
+    const ready = store.galleries[id] === 'ready';
+    const d = Math.hypot(p.x - b[0], p.z - b[1]);
+    const near = d < (houseDoor.want ? SHUT_BEYOND : OPEN_WITHIN);
+    houseDoor.want = near && (ready || within);
+    if (houseDoor.open > 0.55) gates.delete(id);
+    else gates.set(id, gate);
+    // The house is on screen from the moment its door is to open until the leaf has shut again.
+    const atDoor = !within && s > -8 && s < L + 3 && (houseDoor.want || houseDoor.open > 0) ? id : null;
+    waited.current = near && inside && !ready ? waited.current + dt : 0;
+    if (waited.current > TELL_AFTER && !store.loadNotice) useMuseum.setState({ loadNotice: WAITING });
+    else if (waited.current === 0 && store.loadNotice === WAITING) useMuseum.setState({ loadNotice: null });
     if (approach !== last.current.approach || atDoor !== last.current.door) {
       last.current = { approach, door: atDoor };
       useMuseum.setState({ approachOf: approach, atDoorOf: atDoor });
@@ -86,7 +117,7 @@ export function DelftGang({ passage }: { passage: Passage }) {
   const beams = Math.round(L / 0.9);
   const win = { z: 0.6, y0: 1.9, y1: 2.75, w: 0.62 };
   return (
-    <group position={mid} rotation-y={rotationY}>
+    <group ref={root} position={mid} rotation-y={rotationY}>
       {/* Floor and walls. */}
       <mesh rotation-x={-Math.PI / 2} material={mats.floor} receiveShadow>
         <planeGeometry args={[w, L]} />
@@ -132,6 +163,27 @@ export function DelftGang({ passage }: { passage: Passage }) {
           </mesh>
         ))}
       </group>
+      {/* The stone turns into the opening and lines it: the bare plaster there is the house's, lit by its daylight, and
+          showed as a white outline the moment the door moved. */}
+      {[
+        [-(door.width / 2 - 0.006), door.height / 2, 0.012, door.height],
+        [door.width / 2 - 0.006, door.height / 2, 0.012, door.height],
+        [0, door.height - 0.006, door.width, 0.012],
+      ].map(([x, y, sw, sh], i) => (
+        <mesh key={i} position={[x, y, L / 2 - 0.064]} material={mats.blueStone} receiveShadow>
+          <boxGeometry args={[sw, sh, 0.126]} />
+        </mesh>
+      ))}
+      {/* A bead of plaster in the corners at the house's front, so no hair of its light shows through the joints. */}
+      {[
+        [-(w / 2 - 0.01), h / 2, 0.02, h],
+        [w / 2 - 0.01, h / 2, 0.02, h],
+        [0, h - 0.01, w, 0.02],
+      ].map(([x, y, sw, sh], i) => (
+        <mesh key={i} position={[x, y, L / 2 - 0.012]} material={mats.plaster} receiveShadow>
+          <boxGeometry args={[sw, sh, 0.02]} />
+        </mesh>
+      ))}
       {/* Blue-stone sills at both ends, where brick meets the lobby's stone and the house's marble. */}
       <mesh position={[0, 0.015, -L / 2 + 0.12]} material={mats.blueStone} receiveShadow>
         <boxGeometry args={[w, 0.03, 0.24]} />
@@ -312,6 +364,9 @@ function Transom({ z, width, bottom, top, oak }: { z: number; width: number; bot
   );
 }
 
+/** How far the leaf swings, radians. */
+const SWING = 1.5;
+
 let tablet: THREE.CanvasTexture | null = null;
 function tabletText(): THREE.CanvasTexture {
   if (tablet) return tablet;
@@ -333,26 +388,25 @@ function tabletText(): THREE.CanvasTexture {
  * The house's front door: a Dutch door of panelled oak, split across the
  * middle into an upper and a lower leaf (here hung together), with raised
  * panels on both faces and a brass knob. Hung on its left post, it swings
- * into the hall as the visitor comes near from either side, and closes
- * behind them.
+ * into the hall when the gang says so (houseDoor), and closes behind the
+ * visitor.
  */
 export function FrontDoor({ o, oak, beam, iron }: { o: { offset: number; width: number; bottom: number; top: number }; oak: THREE.Material; beam: THREE.Material; iron: THREE.Material }) {
   const hinge = useRef<THREE.Group>(null);
   const angle = useRef(0);
   const wasOpen = useRef(false);
-  const world = useMemo(() => new THREE.Vector3(), []);
   const brass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#c9a259', metalness: 1, roughness: 0.3 }), []);
-  useFrame((state, dt) => {
+  useFrame((_, dt) => {
     const g = hinge.current;
     if (!g) return;
-    g.getWorldPosition(world);
-    const d = Math.hypot(state.camera.position.x - world.x, state.camera.position.z - world.z);
-    // Opens within 2.4 m and closes beyond 2.9: a gap, so a visitor standing near the line does not set it flapping.
-    const open = wasOpen.current ? d < 2.9 : d < 2.4;
+    // Not before the house is on screen behind it.
+    const open = houseDoor.want && useMuseum.getState().isolatedShown === 'figurative';
     if (open && !wasOpen.current) ambience.doorLatch();
     wasOpen.current = open;
-    const target = open ? 1.5 : 0;
+    const target = open ? SWING : 0;
     angle.current += (target - angle.current) * Math.min(1, dt * (open ? 2.2 : 1.6));
+    if (!open && angle.current < 0.01) angle.current = 0;
+    houseDoor.open = angle.current / SWING;
     g.rotation.y = angle.current;
   });
   const w = o.width;

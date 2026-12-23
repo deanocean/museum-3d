@@ -1,5 +1,8 @@
 import type { Segment } from '../lib/geometry';
 
+/** Doors that are shut just now, by name: whoever draws a door puts it here while no one can walk through it. */
+export const gates = new Map<string, Segment>();
+
 /**
  * Pushes a circle (the visitor's body, seen from above) out of every wall
  * segment it overlaps. A few passes settle corners where two walls meet.

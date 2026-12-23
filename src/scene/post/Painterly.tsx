@@ -6,7 +6,7 @@ import { COURTYARD, FOOTPRINTS, STREET } from '../../content/rooms/figurative';
 import { toLocal, toWorld } from '../../lib/geometry';
 import { useMuseum } from '../../state/store';
 import { WORLD } from '../../world/world';
-import { gangProgress } from '../themes/delft/Gang';
+import { houseDoor } from '../themes/delft/houseDoor';
 
 /**
  * Turns the rendered image toward an oil painting, for the hall of forms
@@ -158,9 +158,8 @@ export const Painterly = forwardRef<PainterlyEffect>(function Painterly(_, ref) 
       const p = state.camera.position;
       for (const [x, z] of SPOTS) near = Math.max(near, 1 - Math.min(1, Math.hypot(p.x - x, p.z - z) / 1.6));
     }
-    // Down the gang the look deepens step by step, so stepping through the door changes nothing at once.
-    const gang = THREE.MathUtils.smoothstep(gangProgress.value, 0.15, 1);
-    const target = outdoors ? OUTDOOR_STRENGTH : inside ? 0.85 + 0.15 * near * near : 0.85 * gang;
+    // The look comes and goes with the swing of the front door: the gang before it stays as it is.
+    const target = outdoors ? OUTDOOR_STRENGTH : inside ? 0.85 + 0.15 * near * near : 0.85 * houseDoor.open;
     const u = effect.uniforms.get('uStrength')!;
     u.value += (target - u.value) * Math.min(1, dt * 3);
     if (target === 0 && u.value < 0.002) u.value = 0;

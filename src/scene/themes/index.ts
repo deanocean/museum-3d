@@ -4,7 +4,7 @@ import type { AmbienceBed, FootstepSurface } from '../../audio/ambience';
 import type { EnvironmentSpec } from '../RoomEnvironment';
 import type { Passage as PassageData } from '../../world/world';
 import type { VeilLook } from '../ThresholdVeil';
-import { DelftHouse } from './delft/DelftHouse';
+import { DelftHouse, HouseLights } from './delft/DelftHouse';
 import { DelftGang } from './delft/Gang';
 import { GardenTheme } from './garden/GardenTheme';
 import { MORNING } from './garden/GardenSky';
@@ -69,6 +69,18 @@ export interface CustomSpot {
 
 export interface ThemeEntry {
   Component: ComponentType<ThemeProps>;
+  /**
+   * Build the gallery only as the visitor nears its door, not when the page
+   * opens (scene/OnDemandGallery). Its passage must set store.approachOf on
+   * the way in, and show it (atDoorOf) only once store.galleries says 'ready'.
+   */
+  onDemand?: boolean;
+  /**
+   * With onDemand: the part that is there from the start. Its lights belong
+   * here: the number of lights in the scene must never change, or every
+   * material on screen recompiles.
+   */
+  Standing?: ComponentType<ThemeProps>;
   /** Draws the passage leading into the gallery itself (an approach corridor), in place of the plain one. */
   Passage?: ComponentType<{ passage: PassageData }>;
   spot: SpotSettings;
@@ -140,6 +152,8 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
   },
   figurative: {
     Component: DelftHouse,
+    Standing: HouseLights,
+    onDemand: true,
     Passage: DelftGang,
     // The originals hang beside their frames; a soft, warm light keeps them readable in the daylit hall.
     spot: { color: '#fff1dc', intensity: 4, distance: 3.2, belowCeiling: 0.2, fixture: false },
@@ -150,27 +164,6 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     footsteps: 'stone',
     isolated: true,
     seesBack: true,
-    // The gang, the hall, the kitchen and the courtyard, each seen once.
-    warmViews: [
-      [0, 15, 0, 0],
-      [0, 12, 0, 0],
-      [0, 10.2, 0, 0],
-      [0, 8.4, 0, 0.02],
-      [0, 6, Math.PI, 0.1],
-      [-2.3, 4.9, Math.PI / 2, -0.05],
-      [-4.5, 3.4, Math.PI / 2 + 0.6, -0.15],
-      [-6.3, 4.4, -Math.PI / 2, 0],
-      [0, 4.1, 0, 0],
-      [0.3, 0.2, 0.3, 0],
-      [-1.1, -3, 0, 0],
-      [0.3, -0.5, Math.PI, 0.05],
-      [1.1, 5, -Math.PI / 2, 0],
-      [4.7, 5, -Math.PI / 2, -0.2],
-      [4.7, 9, Math.PI, -0.3],
-      [8, 6, -Math.PI / 2, 0.1],
-      [9, 4, Math.PI / 2, 0.15],
-      [9, 13, 0, 0.05],
-    ],
     passage: { wall: '#d9d0bf', floor: '#2a2622', light: '#fff0d8' },
   },
   sublime: {
