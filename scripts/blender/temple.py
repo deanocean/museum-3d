@@ -52,6 +52,7 @@ RIB = 0.25  # how far the arch ribs and their piers stand in from the vaults
 PIL = 0.2  # pilasters' projection
 # The loggia's arch: half its width, its sill, its springing.
 LOG = (1.65, 0.72, 3.1)
+BACCHUS = 12.42  # where along the wall the painting stands in it
 ENT0 = 7.05  # the entablature's foot (its top is the springing)
 
 # Which way the pictures on the vaults read (checked by eye).
@@ -146,8 +147,11 @@ BEAD = [(0.0, 0.0), (0.012, 0.004), (0.02, 0.018), (0.02, 0.03), (0.012, 0.044),
 FRAME = [(0.0, 0.0), (0.03, 0.005), (0.045, 0.03), (0.05, 0.055), (0.03, 0.075), (0.015, 0.09), (0.0, 0.1)]
 
 
-def run(m, pts, profile, side, y=0.0, closed=False):
-    """A profile run along a horizontal path (x, z), mitred; side = +1: out to the right of the way walked."""
+def run(m, pts, profile, side, y=0.0, closed=False, caps=False):
+    """
+    A profile run along a horizontal path (x, z), mitred; side = +1: out to the right of the way walked.
+    caps: its two ends closed, for a run that stops in the open.
+    """
     P = [Vector((p[0], 0, p[1])) for p in pts]
     n = len(P)
     off = []
@@ -162,6 +166,9 @@ def run(m, pts, profile, side, y=0.0, closed=False):
         s = sum(ns, Vector())
         s.normalize()
         off.append(s / max(0.3, s.dot(ns[0])))
+    if caps:
+        for i, k in ((0, 1), (n - 1, n - 2)):
+            m.face([m.vert(P[i] + off[i] * a + UP * (y + b)) for a, b in profile], list(profile), (P[i] - P[k]).normalized())
     for j in range(len(profile) - 1):
         (a0, b0), (a1, b1) = profile[j], profile[j + 1]
         for i in range(n if closed else n - 1):
@@ -743,6 +750,11 @@ def loggia(pl, u, line):
         P2 = Plane(pl.at(u + s * h, 0, 0), pl.n, pl.u * -s)
         rect_run(mv, P2, -dp + 0.25, foot + 0.35, -0.25, spring - 0.35, [(0.0, 0.0), (0.02, 0.012), (0.02, 0.035), (0.0, 0.05)])
     keystone(pl, u, spring + h)
+    # Two gilt rests hold the painting's foot on the sill (its place: src/content/rooms/temple.ts).
+    g = M_("gilt", "vc")
+    for x in (-0.62, 0.62):
+        box(g, pl.frame(BACCHUS + x, foot + 0.012, 0.03), 0.08, 0.024, 0.22)
+        box(g, pl.frame(BACCHUS + x, foot + 0.045, 0.125), 0.08, 0.09, 0.022)
 
 
 def keystone(pl, u, v):
@@ -773,18 +785,18 @@ def altar(pl, u, line):
     mm = M_("marble")
     box(mm, pl.frame(u, 0.5, 0.04), 2.5, 0.76, 0.5)
     box(mm, pl.frame(u, 0.94, 0.06), 2.75, 0.12, 0.62)
-    box(mm, pl.frame(u, 0.06, 0.3), 3.1, 0.12, 0.85)
+    box(mm, pl.frame(u, 0.06, 0.3), 3.7, 0.12, 0.85)
     P2 = Plane(pl.at(u, 0, 0.29), pl.u, pl.n)
     for x in (-0.8, 0.0, 0.8):
         panel(P2, x - 0.3, 0.26, x + 0.3, 0.74, "rosso")
     # The rod and the curtains.
     g = M_("gilt", "vc")
     y, d = 4.12, 0.3
-    tube(g, [pl.at(u - 1.75, y, d), pl.at(u + 1.75, y, d)], 0.022, sides=10)
+    tube(g, [pl.at(u - 1.86, y, d), pl.at(u + 1.86, y, d)], 0.022, sides=10)
     for s in (-1, 1):
-        c = pl.at(u + s * 1.78, y, d)
+        c = pl.at(u + s * 1.89, y, d)
         lathe(g, [(0.0, -0.05), (0.03, -0.04), (0.05, 0.0), (0.03, 0.04), (0.0, 0.06)], T(c.x, c.y, c.z), sides=12)
-        tube(g, [pl.at(u + s * 1.68, y, d), pl.at(u + s * 1.68, y, 0)], 0.018, sides=8)
+        tube(g, [pl.at(u + s * 1.82, y, d), pl.at(u + s * 1.82, y, 0)], 0.018, sides=8)
         curtain(pl, u, s, y, d)
 
 
@@ -801,18 +813,18 @@ def curtain(pl, u, s, y, d):
         row = []
         if f < tie:
             k = f / tie
-            inner = 0.52 + (1.46 - 0.52) * (k ** 2.1)
+            inner = 1.14 + (1.56 - 1.14) * (k ** 2.1)
             sag = 0.0
         else:
             k = (f - tie) / (1 - tie)
-            inner = 1.46 - 0.2 * math.sin(min(1.0, k * 1.5) * math.pi / 2)
+            inner = 1.56 - 0.14 * math.sin(min(1.0, k * 1.5) * math.pi / 2)
             sag = 0.0
-        outer = 1.68
+        outer = 1.8
         for i in range(nx + 1):
             q = i / nx
             x = inner + (outer - inner) * q
             wdt = outer - inner
-            folds = 9
+            folds = 7
             amp = 0.055 * (0.75 + 0.5 * min(1.0, 0.35 / max(wdt, 0.12)))
             ph = q * folds * 2 * math.pi
             z = d + amp * math.sin(ph + 0.6 * math.sin(3.1 * f + q * 4)) + 0.018 * math.sin(2.3 * ph + 5 * f)
@@ -828,13 +840,13 @@ def curtain(pl, u, s, y, d):
         for i in range(nx):
             m.face([grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]], [(i / nx, j / ny)] * 4, pl.n)
     # Rings, and the cord that holds it back.
-    for k in range(10):
-        x = 0.55 + (1.66 - 0.55) * k / 9
+    for k in range(7):
+        x = 1.17 + (1.78 - 1.17) * k / 6
         c = pl.at(u + s * x, y - 0.012, d)
         st = [Station(c + (UP * math.cos(a) + pl.n * math.sin(a)) * 0.034, UP * math.cos(a) + pl.n * math.sin(a), pl.u) for a in (2 * math.pi * i / 12 for i in range(12))]
         sweep(g, st, [(-0.005, -0.005), (0.005, -0.005), (0.005, 0.005), (-0.005, 0.005)], closed_profile=True, closed_path=True)
     yt = y - 0.03 - H * tie
-    pts = [pl.at(u + s * (1.4 + 0.3 * k / 8), yt + 0.07 * math.cos(math.pi * k / 8), d + 0.13 * math.sin(math.pi * (0.25 + 0.75 * k / 8))) for k in range(9)]
+    pts = [pl.at(u + s * (1.52 + 0.3 * k / 8), yt + 0.07 * math.cos(math.pi * k / 8), d + 0.13 * math.sin(math.pi * (0.25 + 0.75 * k / 8))) for k in range(9)]
     tube(g, pts, 0.016, sides=8)
 
 
@@ -902,7 +914,7 @@ def vestibule():
         flat(st, pl, rect(0, 0, 3, 3.2))
         run(M_("marble", "vc"), wall_path(pl, 0, 3, []), BASE, side_of(pl))
         panel(pl, 0.5, 0.75, 2.5, 2.6, "verde")
-        run(M_("marble", "vc"), wall_path(pl, 0, 3, []), [(a * 0.6, b * 0.6) for a, b in CORN[0:]], side_of(pl), 3.2 - 0.96 * 0.6)
+        run(M_("marble", "vc"), wall_path(pl, 0, 3, []), [(a * 0.6, b * 0.6) for a, b in CORN[0:]], side_of(pl), 3.2 - 0.96 * 0.6, caps=True)
     v = Barrel((0, 3.2, 0), (0, 0, -1), (1, 0, 0), VH)
     n = 24
     arc = math.pi * VH
@@ -1011,6 +1023,10 @@ def grass_edge():
     b = M_("marble")
     box(b, T(AX + 0.1, 0.09, CZ), 0.44, 0.56, 4.0)
     box(b, T(AX + 0.1, 0.36, CZ), 0.54, 0.05, 4.16)
+    box(b, T(AX + 0.1, -0.05, CZ), 0.56, 0.2, 4.2)
+    rect_run(M_("marble", "vc"), Plane((AX - 0.12, 0, CZ), (0, 0, 1), (-1, 0, 0)), -1.8, 0.14, 1.8, 0.24, BEAD)
+    # A low kerb between the marble and the grass.
+    box(b, T(x + 0.1, 0.0, CZ), 0.26, 0.16, abs(ZN - Z1))
 
 
 def crossing():
@@ -1150,8 +1166,8 @@ def chapel():
     for s in (-1, 1):
         pl = Plane((s * c, 0, 0), (0, 0, -1), (-s, 0, 0))
         flat(st, pl, rect(-z0, 0, -z1, cy))
-        run(M_("marble", "vc"), wall_path(pl, -z0, -z1, []), BASE, side_of(pl))
-        run(M_("marble", "vc"), wall_path(pl, -z0, -z1, []), [(a * 0.55, (b - 0.58) * 0.8) for a, b in CORN], side_of(pl), cy - 0.29)
+        run(M_("marble", "vc"), wall_path(pl, -z0, -z1, []), BASE, side_of(pl), caps=True)
+        run(M_("marble", "vc"), wall_path(pl, -z0, -z1, []), [(a * 0.55, (b - 0.58) * 0.8) for a, b in CORN], side_of(pl), cy - 0.29, caps=True)
         n = 3
         for k in range(n):
             w = (L - 0.4) / n
@@ -1164,7 +1180,7 @@ def chapel():
     flat(st, pl, ring + list(reversed(arched(0, r, 0, cy, 48))))
     v = Barrel((0, cy, z0), (0, 0, -1), (1, 0, 0), c)
     arc = math.pi * c
-    vault(v, L, [(arc * a0, 0.55, arc * a1, L - 0.55, "azure", None) for a0, a1 in ((0.07, 0.31), (0.38, 0.62), (0.69, 0.93))])
+    vault(v, L, [(arc * a0, 0.55, arc * a1, L - 0.55, "sky", None) for a0, a1 in ((0.07, 0.31), (0.38, 0.62), (0.69, 0.93))])
     # The end wall: a band of stone round the fresco's arch, the imposts, the step, the block in the notch.
     pl = Plane((0, 0, z1), (1, 0, 0), (0, 0, 1))
     F, y0 = SPEC["fresco"], CH["step"]

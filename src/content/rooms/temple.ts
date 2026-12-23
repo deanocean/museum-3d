@@ -97,7 +97,7 @@ const BLOCKED: BlockedArea[] = [
   { kind: 'furniture', low: true, outline: rect(-CHAPEL.half, CHAPEL.z1, CHAPEL.half, CHAPEL.z1 + 0.7) },
   // The window's sill and the Madonna's altar step.
   { kind: 'furniture', low: true, outline: rect(-NAVE.half, -14, -NAVE.half + 0.3, -10) },
-  { kind: 'furniture', low: true, outline: rect(NAVE.half - 0.75, -13.6, NAVE.half, -10.4) },
+  { kind: 'furniture', low: true, outline: rect(NAVE.half - 0.75, -13.9, NAVE.half, -10.1) },
 ];
 
 const LEVELS: GroundLevel[] = [...DAIS.radii].map((r, i) => ({ outline: disc(r), y: (i + 1) * DAIS.rise })).reverse();
@@ -113,8 +113,9 @@ export const temple: RoomDef = {
   intro:
     '文藝復興的畫家發現了透視法：把一面牆畫成一座真的能走進去的殿堂。這裡把拉斐爾畫在《雅典學院》裡的那座殿堂蓋了出來，其他的畫，也都從畫框裡溢到了殿堂外面。',
   paintings: [
+    // Set to the window's right, so Ariadne looks out over the open side to the lost ship.
     // (Its painted sea, 0.47 of the way up, is level with the eye and so with the real one behind it.)
-    { paintingId: 'bacchus-ariadne', wall: WALL.naveWest, offset: -0.2, centerHeight: 1.7 },
+    { paintingId: 'bacchus-ariadne', wall: WALL.naveWest, offset: 0.22, centerHeight: 1.7 },
     { paintingId: 'sistine-madonna', wall: WALL.naveEast, offset: 0.2, centerHeight: 2.42 },
     // Both Botticellis a little over life size, to hold their own under the great arches.
     // Its painted horizon (0.61 of the way up) is level with the eye, and so with the real sea's.

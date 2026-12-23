@@ -64,9 +64,9 @@ void main() {
   c = mix( c, ${SEA_FAR}, smoothstep( 0.12, 0.92, t ) );
   // Long soft bands of light and shade lying across the water.
   float band = fbm( vec2( vRoom.z * 0.05 + uTime * 0.01, pow( max( d, 0.0 ), 0.7 ) * 0.9 - uTime * 0.03 ) );
-  c *= 0.84 + 0.34 * band;
+  c *= 0.78 + 0.46 * band;
   float s = scallops( d, vRoom.z, 1.7, 3.0 ) + 0.55 * scallops( d, vRoom.z + 3.1, 2.6, 11.0 );
-  c = mix( c, vec3( 0.86, 0.90, 0.80 ), clamp( s, 0.0, 1.0 ) * mix( 0.45, 0.15, t ) );
+  c = mix( c, vec3( 0.86, 0.90, 0.80 ), clamp( s, 0.0, 1.0 ) * mix( 0.45, 0.28, t ) );
   // Water breathing on the steps.
   float lap = 0.16 + 0.08 * sin( uTime * 0.7 + vRoom.z * 0.8 ) + 0.10 * ( vnoise( vec2( vRoom.z * 2.4, uTime * 0.35 ) ) - 0.5 );
   float foam = smoothstep( 0.05, 0.0, abs( d - 0.36 - lap ) ) * 0.55;

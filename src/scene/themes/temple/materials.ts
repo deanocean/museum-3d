@@ -332,7 +332,7 @@ export function templeMaterials(a: TempleAssets): Record<string, THREE.Material>
     'vc:marble': baked('vc', a, { color: '#ddd7ca', roughness: 0.55 }, { env: 0.1, sheen: 0.05, stone: smooth }),
     'vc:frieze': baked('vc', a, { color: '#c9c1b1', roughness: 0.65 }, { stone: smooth }),
     'vc:gilt': baked('vc', a, { color: '#b08c4f', metalness: 0.8, roughness: 0.46 }, { env: 0.8, sheen: 0.55 }),
-    'vc:cloth': baked('vc', a, { color: '#3a5a41', roughness: 0.9, side: THREE.DoubleSide }, { env: 0.06 }),
+    'vc:cloth': baked('vc', a, { color: '#34503d', roughness: 0.9, side: THREE.DoubleSide }, { env: 0.06 }),
     'vc:shell': baked('vc', a, { color: '#e6dac4', roughness: 0.45, side: THREE.DoubleSide }, { env: 0.2, sheen: 0.12 }),
   };
   for (const n of ['DancingGirl', 'Maria']) out[`vc:statue${n}`] = statue(n);
