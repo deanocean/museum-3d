@@ -24,7 +24,7 @@ function entranceAhead(p: [number, number]): string | null {
   return null;
 }
 import { carrier } from './carrier';
-import { resolveCollisions } from './collision';
+import { gates, resolveCollisions } from './collision';
 import { focusView } from './focusPose';
 import { stickSpeed, touchStick } from './touchInput';
 
@@ -243,11 +243,13 @@ export function PlayerController() {
       },
       /** Where the visitor is, for scripts. */
       where() {
-        const { currentRoomId, insideRoom, isolatedShown } = useMuseum.getState();
+        const { currentRoomId, insideRoom, isolatedShown, galleries } = useMuseum.getState();
         return {
           currentRoomId,
           insideRoom,
           isolatedShown,
+          /** On-demand galleries: away, preparing or ready. */
+          galleries,
           x: pos.current[0],
           z: pos.current[1],
           pos: [...pos.current],
@@ -538,6 +540,7 @@ export function PlayerController() {
       pos.current[0] += vel.current.x * dt;
       pos.current[1] += vel.current.y * dt;
       resolveCollisions(pos.current, BODY_RADIUS, WORLD.colliders);
+      if (gates.size) resolveCollisions(pos.current, BODY_RADIUS, [...gates.values()]);
     }
     const moved = carried ? 0 : Math.hypot(pos.current[0] - before[0], pos.current[1] - before[1]);
 

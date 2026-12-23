@@ -8,6 +8,7 @@ import { WORLD } from '../world/world';
 import { Atmosphere } from './Atmosphere';
 import { Painting } from './Painting';
 import { PaintingLights } from './PaintingLights';
+import { OnDemandGallery } from './OnDemandGallery';
 import { Passage } from './Passage';
 import { RoomEnvironment } from './RoomEnvironment';
 import { THEMES } from './themes';
@@ -18,18 +19,20 @@ export function Museum() {
     <>
       {WORLD.rooms.map((room) => {
         const theme = THEMES[room.def.theme];
-        const { Component } = theme;
+        const { Component, Standing } = theme;
+        const gallery = (
+          <>
+            <Component room={room} />
+            {/* Some themes hang their works themselves (the hall of forms shows them as windows). */}
+            {!theme.drawsPaintings &&
+              WORLD.paintings.filter((p) => p.roomId === room.def.id).map((p) => <Painting key={p.painting.id} placed={p} theme={theme} />)}
+          </>
+        );
         return (
           <RoomVisibility key={room.def.id} roomId={room.def.id}>
             <RoomEnvironment spec={theme.environment} bakeId={room.def.id} bakeGain={theme.bakeGain}>
-              <Component room={room} />
-              {/* Some themes hang their works themselves (the hall of forms shows them as windows). */}
-              {!theme.drawsPaintings &&
-                WORLD.paintings
-                .filter((p) => p.roomId === room.def.id)
-                .map((p) => (
-                  <Painting key={p.painting.id} placed={p} theme={theme} />
-                ))}
+              {Standing && <Standing room={room} />}
+              {theme.onDemand ? <OnDemandGallery id={room.def.id}>{gallery}</OnDemandGallery> : gallery}
             </RoomEnvironment>
           </RoomVisibility>
         );

@@ -21,7 +21,12 @@ export function useGroupBake(group: RefObject<THREE.Group | null>, id: string, g
         liveWithDimAreaLights(g);
       });
     };
+    // Sent once an on-demand gallery's files are in (scene/OnDemandGallery), so it is lit before anyone sees it.
+    window.addEventListener('museum:gallery-loaded', apply);
     const timers = [0, 2000, 6000, 12000, 20000, 30000].map((t) => setTimeout(apply, t));
-    return () => timers.forEach(clearTimeout);
+    return () => {
+      window.removeEventListener('museum:gallery-loaded', apply);
+      timers.forEach(clearTimeout);
+    };
   }, [group, id, gain]);
 }

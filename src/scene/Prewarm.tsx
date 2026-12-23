@@ -1,57 +1,15 @@
 import { useEffect } from 'react';
-import * as THREE from 'three';
 import { ambience } from '../audio/ambience';
 import { toWorld } from '../lib/geometry';
+import { frames, settled } from '../lib/loads';
 import { playerRig } from '../player/PlayerController';
 import { useMuseum } from '../state/store';
 import { WORLD } from '../world/world';
 import { THEMES } from './themes';
 
-/**
- * Loads still in flight anywhere (textures, models, bakes): every three.js
- * loader made without its own manager reports to the default one.
- */
-let inFlight = 0;
-let lastChange = performance.now();
-{
-  const m = THREE.DefaultLoadingManager;
-  const start = m.itemStart.bind(m);
-  const end = m.itemEnd.bind(m);
-  const error = m.itemError.bind(m);
-  m.itemStart = (url) => {
-    inFlight++;
-    lastChange = performance.now();
-    start(url);
-  };
-  m.itemEnd = (url) => {
-    inFlight = Math.max(0, inFlight - 1);
-    lastChange = performance.now();
-    end(url);
-  };
-  m.itemError = (url) => {
-    lastChange = performance.now();
-    error(url);
-  };
-}
-
-const frames = (n: number) =>
-  new Promise<void>((resolve) => {
-    const step = () => (--n <= 0 ? resolve() : requestAnimationFrame(step));
-    requestAnimationFrame(step);
-  });
-
-/** Resolves once nothing has been loading for `calm` ms, or after `cap` ms whatever happens. */
-async function settled(calm: number, cap: number) {
-  const t0 = performance.now();
-  while (performance.now() - t0 < cap) {
-    if (inFlight === 0 && performance.now() - lastChange > calm) return;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-}
-
-/** Every standpoint to draw once, world space. */
+/** Every standpoint to draw once, world space (galleries made ready on demand are left for the walk to their door). */
 const VIEWS: [number, number, number, number][] = WORLD.rooms.flatMap((room) =>
-  (THEMES[room.def.theme].warmViews ?? []).map(([x, z, yaw, pitch]) => {
+  ((!THEMES[room.def.theme].onDemand && THEMES[room.def.theme].warmViews) || []).map(([x, z, yaw, pitch]) => {
     const [wx, wz] = toWorld([x, z], room.placement);
     return [wx, wz, yaw + room.placement.rotation, pitch] as [number, number, number, number];
   }),
