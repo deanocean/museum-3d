@@ -257,12 +257,14 @@ function WalkingHud() {
 function RoomToast() {
   const roomId = useMuseum((s) => s.currentRoomId);
   const [shown, setShown] = useState<string | null>(null);
+  // By name: two places under one name (the garden and its harbour) are announced once.
+  const name = roomId ? getRoom(roomId).name.zh : null;
   useEffect(() => {
-    if (!roomId) return;
-    setShown(roomId);
+    if (!name) return;
+    setShown(name);
     const t = setTimeout(() => setShown(null), 4200);
     return () => clearTimeout(t);
-  }, [roomId]);
+  }, [name]);
   const room = roomId ? getRoom(roomId) : null;
   return (
     <div className={`room-toast ${shown && room ? 'show' : ''}`}>

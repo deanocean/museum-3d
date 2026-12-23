@@ -3,16 +3,15 @@ import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 
 import { useMuseum } from '../../../state/store';
 import * as THREE from 'three';
 import { GARDEN } from '../../../content/rooms/garden';
-import { LightDoor } from '../NightTheme';
 import type { ThemeProps } from '../types';
 import { loadGarden, loadModelParts, tilingMap, type GardenAssets } from './assets';
 import { GardenSky, MORNING } from './GardenSky';
 import { DAY, MIST, setDaylight } from './daylight';
-import { Ferry, FERRY, routeSamples } from './Ferry';
-import { HarbourFacade } from './Facade';
+import { GALLERY_LOADED } from '../../OnDemandGallery';
+import { MistBank, routeSamples } from './channel';
 import { GardenWater } from './GardenWater';
 import { PaintedShore } from './PaintedShore';
-import { Scatter, SCATTER_REACH, simplified, updateScatters } from './scatter';
+import { Scatter, SCATTER_REACH, primeScatters, simplified, updateScatters } from './scatter';
 import { swaying, WIND } from './wind';
 
 /**
@@ -23,7 +22,7 @@ import { swaying, WIND } from './wind';
  * dissolves the far shore are drawn here.
  */
 export function GardenTheme({ room }: ThemeProps) {
-  const { def, placement } = room;
+  const { placement } = room;
   const [assets, setAssets] = useState<GardenAssets | null>(null);
   useEffect(() => {
     let alive = true;
@@ -42,13 +41,14 @@ export function GardenTheme({ room }: ThemeProps) {
   const target = useMemo(() => new THREE.Object3D(), []);
   const eye = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ scene: sc }, delta) => {
+    // Built on the way here (OnDemandGallery), it waits unseen: nothing to do until it is shown.
+    if (useMuseum.getState().isolatedShown !== 'garden') return;
     WIND.time += Math.min(delta, 0.1);
     // What the haze hides entirely is not drawn: past where the fog leaves under half a percent.
     const fog = sc.fog as THREE.FogExp2 | null;
     SCATTER_REACH.far = fog && fog.density > 0.004 ? Math.ceil((2.3 / fog.density) * 2) / 2 : Infinity;
     // The light follows the visitor along the walk, from morning into noon.
     if (root.current) setDaylight(root.current.worldToLocal(eye.copy(camera.position)).x, MIST.clear, MIST.thick);
-    if (door.current) door.current.visible = MIST.landing;
     const s = sun.current;
     if (s) {
       s.position.set(DAY.sunDir.x * 40 + 6, DAY.sunDir.y * 40, DAY.sunDir.z * 40 - 9);
@@ -65,8 +65,13 @@ export function GardenTheme({ room }: ThemeProps) {
   // The scattered plants, pads and far willows are sorted for the visitor's eye just before each frame is drawn
   // (once the eye has moved for it), so nothing out of view is drawn and far copies are lighter.
   const root = useRef<THREE.Group>(null);
-  const door = useRef<THREE.Group>(null);
   const scene = useThree((s) => s.scene);
+  // Its first draw, unseen (warm.ts), wants a copy of everything in it.
+  useEffect(() => {
+    const prime = () => root.current && useMuseum.getState().isolatedShown !== 'garden' && primeScatters(root.current);
+    window.addEventListener(GALLERY_LOADED, prime);
+    return () => window.removeEventListener(GALLERY_LOADED, prime);
+  }, []);
   useEffect(() => {
     const prev = scene.onBeforeRender;
     scene.onBeforeRender = function (renderer, sc, cam, ...rest) {
@@ -79,7 +84,7 @@ export function GardenTheme({ room }: ThemeProps) {
   }, [scene, camera]);
 
   return (
-    // The garden lies below the lobby (GARDEN.floor): steps go down from the door to the harbour.
+    // The garden lies below the lobby (GARDEN.floor).
     <group ref={root} position={[placement.position[0], GARDEN.floor, placement.position[1]]} rotation-y={placement.rotation}>
       <GardenSky />
       <GardenWater />
@@ -98,14 +103,7 @@ export function GardenTheme({ room }: ThemeProps) {
         intensity={MORNING.sunStrength * Math.PI * 0.8}
       />
       <hemisphereLight ref={hemi} args={[MORNING.skyFill, MORNING.groundFill, MORNING.fill]} />
-      <Ferry rotation={placement.rotation} />
-      {/* The door stands on the terrace at the lobby's level, in the museum's outer wall, veiled so it reads from the quay: out of sight once the mist has lifted (see Ferry). */}
-      <group ref={door} position-y={-GARDEN.floor}>
-        {def.doorways.map((d, i) => (
-          <LightDoor key={i} roomId={def.id} wall={room.walls[d.wall]} offset={d.offset} width={d.width} height={d.height} look={MORNING.veil} line={false} clearFrom={7} dimFrom={1.1} />
-        ))}
-        <HarbourFacade width={def.doorways[0].width} height={def.doorways[0].height} />
-      </group>
+      <MistBank />
     </group>
   );
 }
@@ -147,8 +145,6 @@ function Built({ assets }: { assets: GardenAssets }) {
     // The bridge's fascia: the same painted green as its rails, as one smooth sweep.
     const fascia = new THREE.MeshStandardMaterial({ color: '#4f7a68', roughness: 0.85 });
     const live = { willow, iron, roses, shore, easel: easelWood, palette, wisteria, fascia } as Record<string, THREE.Material>;
-    // The harbour at the door, its arch and roses: shown only while the mist hides them from the pond (MIST.landing).
-    const landing: THREE.Mesh[] = [];
     const bakedMats: { m: THREE.MeshBasicMaterial; gain: number }[] = [];
     scene.updateMatrixWorld(true);
     scene.traverse((o) => {
@@ -182,16 +178,13 @@ function Built({ assets }: { assets: GardenAssets }) {
         });
         if (role === 'ground') calmGround(m.material as THREE.MeshBasicMaterial);
         bakedMats.push({ m: m.material as THREE.MeshBasicMaterial, gain: (m.material as THREE.MeshBasicMaterial).lightMapIntensity });
-        // (three's loader drops the ':' from node names: 'baked:harbour' arrives as 'bakedharbour'.)
-        if (name.replace(':', '') === 'bakedharbour') landing.push(m);
-        else baked.push(m);
+        baked.push(m);
       } else {
         m.material = live[role] ?? bark;
-        if (['livearch', 'liveroses'].includes(name.replace(':', ''))) landing.push(m);
-        else liveMeshes.push(m);
+        liveMeshes.push(m);
       }
     });
-    return { baked, live: liveMeshes, landing, bakedMats, asset, willow, bark };
+    return { baked, live: liveMeshes, bakedMats, asset, willow, bark };
   }, [scene, lightMap, meta, willowLeaves, rosesMap, wisteriaMap]);
 
   // Far willows round the pond: copies of the three near ones, one instanced draw per part, only those in view (or in the pond's mirror).
@@ -223,14 +216,7 @@ function Built({ assets }: { assets: GardenAssets }) {
     return g;
   }, [parts, meta]);
 
-  // The garden is in: the boat may bring the visitor out of the mist now.
-  useEffect(() => {
-    FERRY.ready = true;
-    return () => {
-      FERRY.ready = false;
-    };
-  }, []);
-  const landingSet = useRef<THREE.Group>(null);
+  const holder = useRef<THREE.Group>(null);
   // Each baked or live piece's bounds in world space, to leave out what the haze hides (SCATTER_REACH).
   const reach = useMemo(
     () =>
@@ -241,9 +227,9 @@ function Built({ assets }: { assets: GardenAssets }) {
     [parts],
   );
   useFrame(({ camera }) => {
-    if (landingSet.current) landingSet.current.visible = MIST.landing;
+    if (useMuseum.getState().isolatedShown !== 'garden') return;
     const far = SCATTER_REACH.far;
-    const parent = landingSet.current?.parent;
+    const parent = holder.current;
     if (parent) {
       parent.updateWorldMatrix(true, false);
       for (const r of reach) {
@@ -257,12 +243,7 @@ function Built({ assets }: { assets: GardenAssets }) {
   });
 
   return (
-    <>
-      <group ref={landingSet}>
-        {parts.landing.map((m) => (
-          <primitive key={m.uuid} object={m} />
-        ))}
-      </group>
+    <group ref={holder}>
       {parts.baked.map((m) => (
         <primitive key={m.uuid} object={m} />
       ))}
@@ -274,7 +255,7 @@ function Built({ assets }: { assets: GardenAssets }) {
       {Object.entries(meta.plants).map(([id, spots]) => (
         <Plants key={id} id={id} spots={spots} keep={PLANT_KEEP[id] ?? 1} />
       ))}
-    </>
+    </group>
   );
 }
 

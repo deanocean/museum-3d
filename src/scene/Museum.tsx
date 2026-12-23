@@ -12,6 +12,7 @@ import { OnDemandGallery } from './OnDemandGallery';
 import { Passage } from './Passage';
 import { RoomEnvironment } from './RoomEnvironment';
 import { THEMES } from './themes';
+import { Ferry } from './themes/harbour/Ferry';
 
 /** Everything static in the world: rooms, passages and paintings, all driven by data. */
 export function Museum() {
@@ -48,6 +49,8 @@ export function Museum() {
           </RoomVisibility>
         );
       })}
+      {/* The boat between the harbour and the garden belongs to both. */}
+      <Ferry />
       {/* The paintings one can walk into, each a world of its own far from the museum. */}
       <WorldTransition />
       <ThresholdTint />
@@ -101,7 +104,7 @@ function RoomVisibility({ roomId, alsoWith, joins, children }: { roomId: string 
     return () => hidden.forEach((o) => (o.visible = true));
   }, [seenBackOnly, outdoors]);
   return (
-    <group ref={group} visible={visible}>
+    <group ref={group} visible={visible} userData={{ roomVisibility: true, alone: isolated && !SEEN_BACK.has(roomId) }}>
       {children}
     </group>
   );

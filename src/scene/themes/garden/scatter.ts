@@ -26,7 +26,7 @@ export interface ScatterOptions {
 /**
  * How far the visitor can see through the haze (m): copies farther than this
  * are lost in it, so they are not drawn at all. Set each frame from the fog
- * (GardenTheme); in the thick mist at the harbour that is the whole pond.
+ * (GardenTheme); in the thick mist of the channel that is the whole pond.
  */
 export const SCATTER_REACH = { far: Infinity };
 
@@ -73,6 +73,18 @@ export class Scatter extends THREE.Group {
       return mesh;
     });
     this.lastView.elements.fill(NaN);
+  }
+
+  /** Readies one copy at every level for an unseen first draw, whatever the eye would see; the next update sorts them afresh. */
+  prime() {
+    this.lastView.elements.fill(NaN);
+    if (!this.matrices.length) return;
+    for (const mesh of this.levels) {
+      mesh.setMatrixAt(0, this.matrices[0]);
+      if (this.colors) mesh.setColorAt(0, this.colors[0]);
+      mesh.count = 1;
+      mesh.visible = true;
+    }
   }
 
   /** Sort the copies into levels for this eye; does nothing while neither the eye nor the scatter has moved. */
@@ -125,6 +137,13 @@ export function updateScatters(root: THREE.Object3D, camera: THREE.Camera) {
   for (let o: THREE.Object3D | null = root; o; o = o.parent) if (!o.visible) return;
   root.traverseVisible((o) => {
     if (o instanceof Scatter) o.update(camera);
+  });
+}
+
+/** Readies every Scatter under a root for its first, unseen draw (Scatter.prime). */
+export function primeScatters(root: THREE.Object3D) {
+  root.traverse((o) => {
+    if (o instanceof Scatter) o.prime();
   });
 }
 

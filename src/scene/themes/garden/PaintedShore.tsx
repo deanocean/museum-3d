@@ -28,6 +28,7 @@ const fragment = /* glsl */ `
 uniform vec3 uSunDir;
 uniform vec3 uHaze;
 uniform float uHeight;
+uniform float uShow;
 varying vec2 vUv;
 varying vec3 vNormalW;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -58,7 +59,7 @@ void main() {
   float strands = pnoise(vec2(u * 900.0, y * 0.35), 900.0);
   // Feathered, not combed: a hard comb of strokes read as rain streaks or a broken image against the sky.
   float edge = top - y + (strands - 0.5) * 1.0;
-  float alpha = smoothstep(-0.6, 2.6, edge);
+  float alpha = smoothstep(-0.6, 2.6, edge) * uShow;
   if (alpha < 0.01) discard;
 
   // Colour: deep blue-green in the body, sunlit yellow-green on the crowns, each dab a little different.
@@ -122,6 +123,7 @@ export function PaintedShore() {
         uSunDir: { value: DAY.sunDir },
         uHaze: { value: DAY.haze },
         uHeight: { value: HEIGHT },
+        uShow: { value: 1 },
       },
       transparent: true,
       depthWrite: false,
@@ -133,9 +135,11 @@ export function PaintedShore() {
     m.renderOrder = -5; // after the sky, before anything else see-through
     return m;
   }, []);
-  // Its south side runs behind the channel, through the harbour: from the harbour (in the mist) it is not drawn.
   useFrame(() => {
-    mesh.visible = !MIST.landing;
+    // In the channel's mist it is not there; it comes up out of it as the mist lifts.
+    const show = Math.min(1, MIST.clear * 5);
+    (mesh.material as THREE.ShaderMaterial).uniforms.uShow.value = show;
+    mesh.visible = show > 0.01;
   });
   return <primitive object={mesh} />;
 }
