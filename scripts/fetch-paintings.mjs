@@ -18,6 +18,7 @@ import { readFile, writeFile, mkdir, access } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getJson, politeFetch, resolveCommons } from './lib/commons.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, 'public', 'paintings');
@@ -25,7 +26,6 @@ const MANIFEST = path.join(ROOT, 'src', 'content', 'generated', 'image-manifest.
 const ROOM_EDGE = 2048;
 const FULL_EDGE = 4096;
 const QUALITY = 88;
-const USER_AGENT = 'museum-3d-fetcher/0.1 (static site build script; node)';
 const force = process.argv.includes('--force');
 
 const sharp = (await import('sharp')).default;
@@ -34,59 +34,6 @@ const sharp = (await import('sharp')).default;
 async function readPaintingSources() {
   const { PAINTINGS } = await import(path.join(ROOT, 'src', 'content', 'paintings.ts'));
   return PAINTINGS.map((p) => ({ id: p.id, source: p.source, trim: Boolean(p.source.trimBorder), crop: p.source.crop }));
-}
-
-/** fetch with retries: Wikimedia answers 429 when downloads come too fast. */
-async function politeFetch(url, attempts = 5) {
-  for (let attempt = 1; ; attempt++) {
-    const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT } });
-    if (res.ok) return res;
-    const retryable = res.status === 429 || res.status >= 500;
-    if (!retryable || attempt >= attempts) throw new Error(`${res.status} ${res.statusText} for ${url}`);
-    const waitS = Number(res.headers.get('retry-after')) || 5 * 2 ** (attempt - 1);
-    console.log(`      ${res.status}, retrying in ${waitS}s`);
-    await new Promise((r) => setTimeout(r, waitS * 1000));
-  }
-}
-
-async function getJson(url) {
-  return (await politeFetch(url)).json();
-}
-
-/** Finds a file by search words when its exact name is not on Commons (renamed or mistyped). */
-async function searchCommons(words) {
-  const api = new URL('https://commons.wikimedia.org/w/api.php');
-  api.search = new URLSearchParams({ action: 'query', format: 'json', list: 'search', srsearch: `${words} filetype:bitmap`, srnamespace: '6', srlimit: '1' }).toString();
-  const hit = (await getJson(api)).query?.search?.[0];
-  if (!hit) throw new Error(`Commons search found nothing for "${words}"`);
-  console.log(`      found by search: ${hit.title}`);
-  return hit.title.replace(/^File:/, '');
-}
-
-async function resolveCommons(file, search) {
-  try {
-    return await resolveCommonsFile(file);
-  } catch (err) {
-    if (!search) throw err;
-    return resolveCommonsFile(await searchCommons(search));
-  }
-}
-
-async function resolveCommonsFile(file) {
-  const api = new URL('https://commons.wikimedia.org/w/api.php');
-  api.search = new URLSearchParams({
-    action: 'query',
-    format: 'json',
-    titles: `File:${file}`,
-    prop: 'imageinfo',
-    iiprop: 'url|size|extmetadata',
-  }).toString();
-  const data = await getJson(api);
-  const page = Object.values(data.query.pages)[0];
-  const info = page?.imageinfo?.[0];
-  if (!info) throw new Error(`Commons file not found: ${file}`);
-  const licence = info.extmetadata?.LicenseShortName?.value ?? 'unknown';
-  return { url: info.url, pageUrl: info.descriptionurl, licence };
 }
 
 async function resolveMet(objectId) {

@@ -154,17 +154,26 @@ export function PlayerController() {
       /**
        * Renders the raw scene (no post) to a float buffer and counts pixels
        * that are NaN, infinite or past half-float range: any of those turns
-       * into black blocks once the post filters average over it.
+       * into black blocks once the post filters average over it. Drawn
+       * multisampled as on screen: at a surface's edge a varying may run past
+       * its range there, and only there. With `at` (world x, z, yaw, pitch) it
+       * looks from there, without waiting for a frame.
        */
-      probeHdr() {
+      probeHdr(at?: [number, number, number, number], samples = 4) {
+        if (at) {
+          camera.position.set(at[0], EYE_HEIGHT, at[1]);
+          camera.rotation.set(at[3], at[2], 0);
+          camera.updateMatrixWorld();
+        }
         const w = 480;
         const h = 300;
-        const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType });
+        const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples });
         gl.setRenderTarget(rt);
         gl.render(scene, camera);
         gl.setRenderTarget(null);
-        const px = new Float32Array(w * h * 4);
-        gl.readRenderTargetPixels(rt, 0, 0, w, h, px);
+        const half = new Uint16Array(w * h * 4);
+        gl.readRenderTargetPixels(rt, 0, 0, w, h, half);
+        const px = Float32Array.from(half, (v) => THREE.DataUtils.fromHalfFloat(v));
         rt.dispose();
         let nan = 0;
         let inf = 0;
@@ -184,6 +193,12 @@ export function PlayerController() {
           }
         }
         return { nan, inf, huge, max, where };
+      },
+      /** The same from a point in a room's own plan. */
+      probeHdrLocal(roomId: string, x: number, z: number, yawRad: number, pitchRad: number) {
+        const room = WORLD.rooms.find((r) => r.def.id === roomId)!;
+        const [wx, wz] = toWorld([x, z], room.placement);
+        return api.probeHdr([wx, wz, yawRad + room.placement.rotation, pitchRad]);
       },
       /** Shader programs and GPU textures so far: a new one mid-walk is a stall. */
       info() {

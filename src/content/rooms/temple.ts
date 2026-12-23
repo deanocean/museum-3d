@@ -113,7 +113,7 @@ export const temple: RoomDef = {
   intro:
     '文藝復興的畫家發現了透視法：把一面牆畫成一座真的能走進去的殿堂。這裡把拉斐爾畫在《雅典學院》裡的那座殿堂蓋了出來，其他的畫，也都從畫框裡溢到了殿堂外面。',
   paintings: [
-    { paintingId: 'mona-lisa', wall: WALL.naveWest, offset: -0.2, centerHeight: 1.66 },
+    { paintingId: 'bacchus-ariadne', wall: WALL.naveWest, offset: -0.2, centerHeight: 1.66 },
     { paintingId: 'sistine-madonna', wall: WALL.naveEast, offset: 0.2, centerHeight: 2.42 },
     // Both Botticellis a little over life size, to hold their own under the great arches.
     // Its painted horizon (0.61 of the way up) is level with the eye, and so with the real sea's.
