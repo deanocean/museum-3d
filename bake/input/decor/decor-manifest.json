@@ -7,10 +7,31 @@
     "licence": "CC BY 4.0"
   },
   "segnatura-justice": {
-    "asked": "Stanza della Segnatura Iustitia roundel.jpg",
-    "width": 1500,
-    "height": 2000,
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Stanza_della_Segnatura_Iustitia_roundel.jpg",
+    "asked": "Volta della stanza della segnatura 05 giustizia.jpg",
+    "width": 1000,
+    "height": 963,
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Volta_della_stanza_della_segnatura_05_giustizia.jpg",
+    "licence": "Public domain"
+  },
+  "segnatura-philosophy": {
+    "asked": "Volta della stanza della segnatura 02, filosofia.jpg",
+    "width": 1029,
+    "height": 1001,
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Volta_della_stanza_della_segnatura_02,_filosofia.jpg",
+    "licence": "Public domain"
+  },
+  "segnatura-poetry": {
+    "asked": "Volta della stanza della segnatura 03 poesia.jpg",
+    "width": 1035,
+    "height": 1003,
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Volta_della_stanza_della_segnatura_03_poesia.jpg",
+    "licence": "Public domain"
+  },
+  "segnatura-theology": {
+    "asked": "Volta della stanza della segnatura 04 teologia.jpg",
+    "width": 1000,
+    "height": 960,
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Volta_della_stanza_della_segnatura_04_teologia.jpg",
     "licence": "Public domain"
   }
 }
