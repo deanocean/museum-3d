@@ -100,8 +100,9 @@ export function DelftGang({ passage }: { passage: Passage }) {
     houseDoor.want = near && (ready || within);
     if (houseDoor.open > 0.55) gates.delete(id);
     else gates.set(id, gate);
-    // The house is on screen from the moment its door is to open until the leaf has shut again.
-    const atDoor = !within && s > -8 && s < L + 3 && (houseDoor.want || houseDoor.open > 0) ? id : null;
+    // The house is on screen from the moment its door is to open until the leaf has shut again, and never from the
+    // lobby: the houses closing its street stand where the lobby is.
+    const atDoor = !within && s > 0 && s < L + 3 && (houseDoor.want || houseDoor.open > 0) ? id : null;
     waited.current = near && inside && !ready ? waited.current + dt : 0;
     if (waited.current > TELL_AFTER && !store.loadNotice) useMuseum.setState({ loadNotice: WAITING });
     else if (waited.current === 0 && store.loadNotice === WAITING) useMuseum.setState({ loadNotice: null });
@@ -364,6 +365,8 @@ function Transom({ z, width, bottom, top, oak }: { z: number; width: number; bot
   );
 }
 
+/** How long the leaf takes to shut, seconds. */
+const SHUT_TIME = 1.1;
 /** How far the leaf swings, radians. */
 const SWING = 1.5;
 
@@ -404,8 +407,9 @@ export function FrontDoor({ o, oak, beam, iron }: { o: { offset: number; width: 
     if (open && !wasOpen.current) ambience.doorLatch();
     wasOpen.current = open;
     const target = open ? SWING : 0;
-    angle.current += (target - angle.current) * Math.min(1, dt * (open ? 2.2 : 1.6));
-    if (!open && angle.current < 0.01) angle.current = 0;
+    // It shuts at an even pace, to be home (and the house and its light gone) well before the visitor is out of the gang, even running.
+    if (open) angle.current += (target - angle.current) * Math.min(1, dt * 2.2);
+    else angle.current = Math.max(0, angle.current - (dt * SWING) / SHUT_TIME);
     houseDoor.open = angle.current / SWING;
     g.rotation.y = angle.current;
   });

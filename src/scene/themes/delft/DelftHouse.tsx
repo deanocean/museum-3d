@@ -499,7 +499,8 @@ function Sun() {
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.02}
-        shadow-camera-near={18}
+        // Near enough to take in the awning over the gang's mouth, 17.5 m down the beam.
+        shadow-camera-near={15}
         shadow-camera-far={42}
       />
     </>
