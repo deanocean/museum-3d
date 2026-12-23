@@ -70,42 +70,33 @@ export function Sky() {
 }
 
 /**
- * What lies beyond the Mona Lisa's loggia: her own country, taken from the
- * painting (scripts/temple_landscape.py), so what one sees either side of the
- * canvas is what goes on behind her. A pane behind the arch coloured by
- * direction alone: it lies as far off as a real landscape and slides behind
- * the columns as one walks past.
+ * Far out on the sea beyond the nave's window, the ship that left Ariadne behind: Titian painted its sail,
+ * very small, at the left edge of his picture; here it goes on beside the canvas.
  */
-export function LoggiaView() {
-  const mat = useMemo(() => {
-    const map = new THREE.TextureLoader().load('models/temple/landscape.jpg');
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = 4;
-    return new THREE.ShaderMaterial({
-      uniforms: { map: { value: map } },
-      vertexShader: DIR_VERTEX,
-      fragmentShader: /* glsl */ `
-varying vec3 vDir;
-uniform sampler2D map;
-void main() {
-  float a = atan( -vDir.z, -vDir.x );
-  float h = vDir.y / length( vDir.xz );
-  // The painted far shore lies at eye level; bearing and height keep one scale.
-  vec2 uv = vec2( 0.5 + a / 3.3, 0.34 + h * 0.76 );
-  vec3 c = texture2D( map, clamp( uv, 0.002, 0.998 ) ).rgb;
-  // Daylight on it: the varnish's yellow eased, the distance a little blue.
-  c = c * vec3( 1.25, 1.35, 1.75 ) + vec3( 0.012, 0.02, 0.03 );
-  gl_FragColor = vec4( c, 1.0 );
-}`,
-    });
-  }, []);
-  const geo = useMemo(() => {
-    const g = new THREE.PlaneGeometry(12, 9);
+export function LostSail() {
+  const { geo, mat } = useMemo(() => {
+    const s = new THREE.Shape();
+    s.moveTo(-0.5, 0.16);
+    s.quadraticCurveTo(-0.1, 0.05, 0.5, 0.2);
+    s.lineTo(0.4, 0);
+    s.lineTo(-0.38, 0);
+    const sail = new THREE.Shape();
+    sail.moveTo(-0.3, 0.26);
+    sail.quadraticCurveTo(-0.12, 0.6, -0.26, 0.96);
+    sail.lineTo(0.3, 0.92);
+    sail.quadraticCurveTo(0.42, 0.55, 0.28, 0.26);
+    const g = new THREE.ShapeGeometry([s, sail], 8);
+    // Seen from the window: facing east.
     g.rotateY(Math.PI / 2);
-    g.translate(-NAVE.half - 3, 3, NAVE.bays[1]);
-    return g;
+    return { geo: g, mat: new THREE.MeshBasicMaterial({ color: '#8a8f86', side: THREE.DoubleSide, fog: false, transparent: true, opacity: 0.8 }) };
   }, []);
-  return <mesh geometry={geo} material={mat} renderOrder={-10} />;
+  const ref = useRef<THREE.Mesh>(null);
+  const t = useRef(0);
+  useFrame((_, dt) => {
+    t.current += dt;
+    if (ref.current) ref.current.rotation.x = 0.03 * Math.sin(t.current * 0.6);
+  });
+  return <mesh ref={ref} geometry={geo} material={mat} position={[-52, 1.02, NAVE.bays[1] + 13]} scale={2.6} renderOrder={2} />;
 }
 
 /** The light behind the Sistine Madonna: warm cloud, its heads of vapour barely more than breath, slowly rising. */

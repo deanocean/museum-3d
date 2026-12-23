@@ -3,7 +3,7 @@ import type { BlockedArea, GroundLevel, RoomDef, Vec2 } from '../types';
 /**
  * Gallery IV — the sanctuary (神話聖殿): walking into the School of Athens.
  *
- * The hall Raphael painted, built: a tall coffered nave, a crossing whose dome
+ * The hall Raphael painted, built: a tall vaulted nave under Raphael's own ceilings, a crossing whose dome
  * was never closed (sky and sun come in from the top), and at the far end, in
  * a low chapel, the fresco itself at its real size, its painted arch set
  * exactly inside the built one. From the round steps under the dome the eye is
@@ -14,7 +14,7 @@ import type { BlockedArea, GroundLevel, RoomDef, Vec2 } from '../types';
  *  - west arm: open to the sea of the *Birth of Venus*, the painting rising
  *    from a marble shell, its horizon on the real one, roses on the wind;
  *  - east arm: open to the orange grove of the *Primavera*;
- *  - nave, west: the loggia the *Mona Lisa* sits in, with her misty hills;
+ *  - nave, west: a window on the same sea, Titian's *Bacchus and Ariadne* standing in it, the lost ship's sail far out;
  *  - nave, east: the *Sistine Madonna*'s green curtains, drawn on light.
  *
  * Local plan (metres, north is −z), the doorway in the south edge at z = 0:
@@ -25,8 +25,8 @@ import type { BlockedArea, GroundLevel, RoomDef, Vec2 } from '../types';
  *   sea  │ Venus         ( steps, dome )      Primavera │ grove
  *        └─────────┐                      ┌─────────────┘ z −21.4
  *                  │ statue        statue │
- *                  │ Mona Lisa    Madonna │  nave
- *                  │ statue        statue │
+ *                  │ Bacchus      Madonna │  nave
+ *                  │ marble        marble │
  *                  └───────┐      ┌───────┘            z −3
  *                          └─door─┘                    z 0
  */
@@ -95,8 +95,8 @@ const BLOCKED: BlockedArea[] = [
   { kind: 'furniture', low: true, outline: rect(ARM.floor, NAVE.z1, ARM.end, -30.6) },
   // The step the fresco stands on.
   { kind: 'furniture', low: true, outline: rect(-CHAPEL.half, CHAPEL.z1, CHAPEL.half, CHAPEL.z1 + 0.7) },
-  // The Mona Lisa's parapet and the Madonna's altar step.
-  { kind: 'furniture', low: true, outline: rect(-NAVE.half, -13.4, -NAVE.half + 0.25, -10.6) },
+  // The window's sill and the Madonna's altar step.
+  { kind: 'furniture', low: true, outline: rect(-NAVE.half, -14, -NAVE.half + 0.3, -10) },
   { kind: 'furniture', low: true, outline: rect(NAVE.half - 0.75, -13.6, NAVE.half, -10.4) },
 ];
 
@@ -113,7 +113,8 @@ export const temple: RoomDef = {
   intro:
     '文藝復興的畫家發現了透視法：把一面牆畫成一座真的能走進去的殿堂。這裡把拉斐爾畫在《雅典學院》裡的那座殿堂蓋了出來，其他的畫，也都從畫框裡溢到了殿堂外面。',
   paintings: [
-    { paintingId: 'bacchus-ariadne', wall: WALL.naveWest, offset: -0.2, centerHeight: 1.66 },
+    // (Its painted sea, 0.47 of the way up, is level with the eye and so with the real one behind it.)
+    { paintingId: 'bacchus-ariadne', wall: WALL.naveWest, offset: -0.2, centerHeight: 1.7 },
     { paintingId: 'sistine-madonna', wall: WALL.naveEast, offset: 0.2, centerHeight: 2.42 },
     // Both Botticellis a little over life size, to hold their own under the great arches.
     // Its painted horizon (0.61 of the way up) is level with the eye, and so with the real sea's.
