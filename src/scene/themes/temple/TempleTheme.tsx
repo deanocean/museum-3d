@@ -1,6 +1,7 @@
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { ambience } from '../../../audio/ambience';
 import { CHAPEL, CROSSING, NAVE } from '../../../content/rooms/temple';
 import { toLocal } from '../../../lib/geometry';
@@ -12,9 +13,9 @@ import { LightDoor } from '../NightTheme';
 import type { ThemeProps } from '../types';
 import { loadTemple, type TempleAssets } from './assets';
 import { Grove } from './Grove';
-import { templeMaterials } from './materials';
+import { FLOOR_MIRROR, templeMaterials } from './materials';
 import { Sea } from './Sea';
-import { LoggiaView, MadonnaGlow, Sky, Sunbeam } from './Sky';
+import { LostSail, MadonnaGlow, Sky, Sunbeam } from './Sky';
 
 /** Daylight haze at the threshold: the hall is all light from outside. */
 export const TEMPLE_VEIL: VeilLook = { base: '#c9ad78', mist: '#33280f', stars: false };
@@ -27,6 +28,7 @@ export const TEMPLE_VEIL: VeilLook = { base: '#c9ad78', mist: '#33280f', stars: 
  */
 export function TempleTheme({ room }: ThemeProps) {
   const { placement, def } = room;
+  const mirror = useMuseum((s) => s.quality === 'high');
   const [assets, setAssets] = useState<TempleAssets | null>(null);
   const alive = useRef(true);
   useEffect(() => {
@@ -58,8 +60,8 @@ export function TempleTheme({ room }: ThemeProps) {
   return (
     <group position={[placement.position[0], 0, placement.position[1]]} rotation-y={placement.rotation}>
       <Sky />
-      {assets && <Built assets={assets} />}
-      <LoggiaView />
+      {assets && <Built assets={assets} mirror={mirror} />}
+      <LostSail />
       <MadonnaGlow />
       <Inscription />
       <WayOut />
@@ -118,13 +120,57 @@ function Inscription() {
   return (
     <mesh position={[0, 7.49, CROSSING.cz - CROSSING.half + 0.05]}>
       <planeGeometry args={[3.84, 0.24]} />
-      <meshBasicMaterial map={map} color="#e0b866" transparent alphaTest={0.1} />
+      <meshBasicMaterial map={map} color="#7a6440" transparent alphaTest={0.1} />
     </mesh>
   );
 }
 
+/**
+ * The hall reflected in its polished floor: drawn from below just before the floor is, into a small
+ * picture the floor's own material lays over the stone (materials.ts, FLOOR_MIRROR).
+ */
+function useFloorMirror(group: THREE.Group, on: boolean) {
+  const size = useThree((s) => s.size);
+  const mirror = useMemo(() => {
+    const m = new Reflector(new THREE.PlaneGeometry(1, 1), { textureWidth: 512, textureHeight: 512, clipBias: 0.002, multisample: 0 });
+    // Lying on the ground, facing up.
+    m.rotation.x = -Math.PI / 2;
+    return m;
+  }, []);
+  useEffect(() => () => mirror.dispose(), [mirror]);
+  useEffect(() => {
+    const h = 420;
+    mirror.getRenderTarget().setSize(Math.round((h * size.width) / Math.max(1, size.height)), h);
+  }, [mirror, size]);
+  useEffect(() => {
+    const floor = group.getObjectByName('lm:floor') as THREE.Mesh | undefined;
+    if (!floor) return;
+    FLOOR_MIRROR.uMirrorOn.value = on ? 1 : 0;
+    if (!on) return;
+    const texel = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+    let drawing = false;
+    floor.onBeforeRender = (gl, scene, camera) => {
+      if (drawing) return;
+      drawing = true;
+      floor.updateWorldMatrix(true, false);
+      mirror.matrixWorld.multiplyMatrices(floor.matrixWorld, mirror.matrix.makeRotationX(-Math.PI / 2));
+      floor.visible = false;
+      (mirror.onBeforeRender as (r: THREE.WebGLRenderer, s: THREE.Scene, c: THREE.Camera) => void)(gl, scene as THREE.Scene, camera);
+      floor.visible = true;
+      const eye = mirror.getReflectionCamera(camera);
+      FLOOR_MIRROR.uMirrorMatrix.value.copy(texel).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse).multiply(floor.matrixWorld);
+      FLOOR_MIRROR.uMirror.value = mirror.getRenderTarget().texture;
+      drawing = false;
+    };
+    return () => {
+      floor.onBeforeRender = () => {};
+      FLOOR_MIRROR.uMirrorOn.value = 0;
+    };
+  }, [group, mirror, on]);
+}
+
 /** The Blender building: each mesh with its material and its baked light. */
-function Built({ assets }: { assets: TempleAssets }) {
+function Built({ assets, mirror }: { assets: TempleAssets; /** Draw the polished floor's reflection. */ mirror: boolean }) {
   const group = useMemo(() => {
     const mats = templeMaterials(assets);
     const g = new THREE.Group();
@@ -157,5 +203,6 @@ function Built({ assets }: { assets: TempleAssets }) {
   useEffect(() => {
     (window as unknown as { __templeReady?: boolean }).__templeReady = true;
   }, [group]);
+  useFloorMirror(group, mirror);
   return <primitive object={group} />;
 }

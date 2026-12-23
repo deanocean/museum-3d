@@ -1,4 +1,17 @@
 {
+  "bacchus-ariadne": {
+    "file": "paintings/bacchus-ariadne.jpg",
+    "fullFile": "paintings/bacchus-ariadne@full.jpg",
+    "width": 2048,
+    "height": 1853,
+    "originalWidth": 4670,
+    "originalHeight": 4226,
+    "trimmed": false,
+    "sha256": "7b42617d5e66ffd7443a80b5cbb5ad9ec7465e8b1593c502cfb5f5ddc57933b1",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Titian_Bacchus_and_Ariadne.jpg",
+    "licence": "Public domain",
+    "fetchedAt": "2026-12-23"
+  },
   "birth-of-venus": {
     "file": "paintings/birth-of-venus.jpg",
     "fullFile": "paintings/birth-of-venus@full.jpg",
@@ -167,19 +180,6 @@
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Johannes_Vermeer_-_Het_melkmeisje_-_Google_Art_Project.jpg",
     "licence": "Public domain",
     "fetchedAt": "2026-12-08"
-  },
-  "mona-lisa": {
-    "file": "paintings/mona-lisa.jpg",
-    "fullFile": "paintings/mona-lisa@full.jpg",
-    "width": 1374,
-    "height": 2048,
-    "originalWidth": 7479,
-    "originalHeight": 11146,
-    "trimmed": false,
-    "sha256": "c6f1bd56301c7183c0a3c7437e974f4d24eb82676bdc7600dfbe3542e036d89f",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg",
-    "licence": "Public domain",
-    "fetchedAt": "2026-12-22"
   },
   "night-watch": {
     "file": "paintings/night-watch.jpg",

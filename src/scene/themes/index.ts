@@ -270,7 +270,7 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
       aboveCenter: 2.6,
       fixture: false,
       custom: {
-        'mona-lisa': { from: [0.5, 1.5, 1.6], intensity: 3, canvas: 0.62 },
+        'bacchus-ariadne': { from: [0.5, 2.0, 2.2], intensity: 4, canvas: 0.62 },
         'sistine-madonna': { from: [0, 2.2, 2.6], intensity: 5, canvas: 0.6 },
         'birth-of-venus': { from: [0, 2.6, 2.6], intensity: 7, canvas: 0.56 },
         primavera: { from: [0, 2.6, 2.6], intensity: 7, canvas: 0.62 },

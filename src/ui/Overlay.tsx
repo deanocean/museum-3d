@@ -144,7 +144,7 @@ function QualityPicker() {
   );
 }
 
-/** The one asset whose licence (CC BY 4.0) asks to be named where visitors can see it. */
+/** The assets whose licence (CC BY 4.0) asks to be named where visitors can see it. */
 function Credits() {
   return (
     <p className="fine credits">
@@ -152,11 +152,15 @@ function Credits() {
       <a href="https://sketchfab.com/geoffreymarchal" target="_blank" rel="noreferrer">
         Geoffrey Marchal
       </a>{' '}
-      掃描，
+      掃描；天頂壁畫：
+      <a href="https://commons.wikimedia.org/wiki/File:01_Loggia_di_Psyche_Villa_Farnesina_Complete.jpg" target="_blank" rel="noreferrer">
+        NateBergin
+      </a>{' '}
+      攝影。皆為
       <a href="https://creativecommons.org/licenses/by/4.0/deed.zh-hant" target="_blank" rel="noreferrer">
         CC BY 4.0
       </a>
-      ，經減面與重新上材質。
+      ，經減面、裁切與重新上材質。
     </p>
   );
 }

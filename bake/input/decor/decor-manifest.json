@@ -1,0 +1,37 @@
+{
+  "farnesina-ceiling": {
+    "asked": "01 Loggia di Psyche Villa Farnesina Complete.jpg",
+    "width": 8019,
+    "height": 3514,
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:01_Loggia_di_Psyche_Villa_Farnesina_Complete.jpg",
+    "licence": "CC BY 4.0"
+  },
+  "segnatura-justice": {
+    "asked": "Volta della stanza della segnatura 05 giustizia.jpg",
+    "width": 1000,
+    "height": 963,
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Volta_della_stanza_della_segnatura_05_giustizia.jpg",
+    "licence": "Public domain"
+  },
+  "segnatura-philosophy": {
+    "asked": "Volta della stanza della segnatura 02, filosofia.jpg",
+    "width": 1029,
+    "height": 1001,
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Volta_della_stanza_della_segnatura_02,_filosofia.jpg",
+    "licence": "Public domain"
+  },
+  "segnatura-poetry": {
+    "asked": "Volta della stanza della segnatura 03 poesia.jpg",
+    "width": 1035,
+    "height": 1003,
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Volta_della_stanza_della_segnatura_03_poesia.jpg",
+    "licence": "Public domain"
+  },
+  "segnatura-theology": {
+    "asked": "Volta della stanza della segnatura 04 teologia.jpg",
+    "width": 1000,
+    "height": 960,
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Volta_della_stanza_della_segnatura_04_teologia.jpg",
+    "licence": "Public domain"
+  }
+}

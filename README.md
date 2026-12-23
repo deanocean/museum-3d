@@ -64,12 +64,13 @@ npm run shots        # 建置後，用無頭 Chrome 拍審查截圖（需要 Pla
 
 1. `node --experimental-strip-types scripts/temple-spec.ts` 寫出 `bake/input/temple.json`。
 2. `python scripts/blender/temple.py -- 4096 40`（需要 `bpy`，四核心約 25 分鐘；試看用 `1024 24`，`TEMPLE_DRY=1` 只建模）輸出 `public/models/temple/`。
-3. `scripts/temple_landscape.py`、`scripts/temple_roses.py` 產生蒙娜麗莎背後的山水與維納斯的玫瑰，`scripts/cut-temple.py` 剪聲音。
+3. `python scripts/temple_stone.py` 由掃描石材與天頂壁畫（`bake/input/decor/`，由 `scripts/fetch-decor.mjs` 下載）產生石材、地板與壁畫貼圖；`scripts/temple_roses.py` 產生維納斯的玫瑰，`scripts/cut-temple.py` 剪聲音。
 4. `npm run build && node scripts/shots-temple.mjs` 拍各視角截圖。
 
 ## 素材來源
 
-- 神話聖殿的四尊雕像：[Geoffrey Marchal](https://sketchfab.com/geoffreymarchal) 掃描，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，取自 Keijiro Takahashi 整理的 [DanishStatues](https://github.com/keijiro/DanishStatues)，再經減面、烘成法線貼圖並重新上材質。原作：戴花環男子頭像（黛安娜聖所，西元 1 世紀）、卡爾波《烏戈利諾與兒子們》，藏於哥本哈根新嘉士伯美術館；托瓦爾森《跳舞的少女》、《瑪麗亞．巴里亞京斯卡婭》，藏於托瓦爾森博物館。
+- 神話聖殿的兩尊雕像（托瓦爾森《跳舞的少女》、《瑪麗亞．巴里亞京斯卡婭》，藏於哥本哈根托瓦爾森博物館）：[Geoffrey Marchal](https://sketchfab.com/geoffreymarchal) 掃描，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，取自 Keijiro Takahashi 整理的 [DanishStatues](https://github.com/keijiro/DanishStatues)，再經減面、烘成法線貼圖並重新上材質。
+- 神話聖殿中殿天頂的兩幅壁畫（拉斐爾工作室《眾神會議》、《丘比特與賽姬的婚宴》，羅馬法內西納別墅）：[NateBergin 攝影](https://commons.wikimedia.org/wiki/File:01_Loggia_di_Psyche_Villa_Farnesina_Complete.jpg)，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，經裁切與調色。圓頂四角的圓形壁畫（簽字廳天頂）為公有領域，來源列在 `bake/input/decor/decor-manifest.json`。
 - 錄音：皆為 CC0 或公有領域，逐筆列在 `src/content/sounds.json`。
 - 掃描材質：Poly Haven（CC0），列在 `src/content/assets.json`。
 - 畫作圖檔：來源與授權記在 `src/content/generated/image-manifest.json`。

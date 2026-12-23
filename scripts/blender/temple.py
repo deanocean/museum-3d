@@ -50,7 +50,13 @@ AX = SPEC["arm"]["end"]
 VH, VY = SPEC["vestibule"]["half"], SPEC["vestibule"]["height"]
 RIB = 0.25  # how far the arch ribs and their piers stand in from the vaults
 PIL = 0.2  # pilasters' projection
+# The loggia's arch: half its width, its sill, its springing.
+LOG = (1.65, 0.72, 3.1)
+BACCHUS = 12.42  # where along the wall the painting stands in it
 ENT0 = 7.05  # the entablature's foot (its top is the springing)
+
+# Which way the pictures on the vaults read (checked by eye).
+FLIP, TURN = False, 1
 
 MESHES = {}
 
@@ -99,6 +105,8 @@ def flat(m, pl, outer, holes=(), d=0.0, flip=False):
 def reveal(m, pl, line, d0, d1, inside, closed=False):
     """The thickness of an opening: `line` (u, v) swept from depth d0 back to d1, facing `inside` (u, v)."""
     n = len(line)
+    k = max(1, math.ceil(abs(d1 - d0) / 0.4))
+    ids = [[m.vert(pl.at(*p, d0 + (d1 - d0) * j / k)) for j in range(k + 1)] for p in line]
     run = 0.0
     for i in range(n if closed else n - 1):
         a, b = line[i], line[(i + 1) % n]
@@ -106,12 +114,13 @@ def reveal(m, pl, line, d0, d1, inside, closed=False):
         if ln < 1e-6:
             continue
         mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-        e = pl.u * (inside[0] - mid[0]) + UP * (inside[1] - mid[1])
         nrm = pl.u * -(b[1] - a[1]) + UP * (b[0] - a[0])
-        if nrm.dot(e) < 0:
+        if nrm.dot(pl.u * (inside[0] - mid[0]) + UP * (inside[1] - mid[1])) < 0:
             nrm = -nrm
-        ids = [m.vert(pl.at(*a, d0)), m.vert(pl.at(*b, d0)), m.vert(pl.at(*b, d1)), m.vert(pl.at(*a, d1))]
-        m.face(ids, [(run, 0), (run + ln, 0), (run + ln, abs(d1 - d0)), (run, abs(d1 - d0))], nrm)
+        A_, B_ = ids[i], ids[(i + 1) % n]
+        for j in range(k):
+            w0, w1 = abs(d1 - d0) * j / k, abs(d1 - d0) * (j + 1) / k
+            m.face([A_[j], B_[j], B_[j + 1], A_[j + 1]], [(run, w0), (run + ln, w0), (run + ln, w1), (run, w1)], nrm)
         run += ln
 
 
@@ -138,8 +147,11 @@ BEAD = [(0.0, 0.0), (0.012, 0.004), (0.02, 0.018), (0.02, 0.03), (0.012, 0.044),
 FRAME = [(0.0, 0.0), (0.03, 0.005), (0.045, 0.03), (0.05, 0.055), (0.03, 0.075), (0.015, 0.09), (0.0, 0.1)]
 
 
-def run(m, pts, profile, side, y=0.0, closed=False):
-    """A profile run along a horizontal path (x, z), mitred; side = +1: out to the right of the way walked."""
+def run(m, pts, profile, side, y=0.0, closed=False, caps=False):
+    """
+    A profile run along a horizontal path (x, z), mitred; side = +1: out to the right of the way walked.
+    caps: its two ends closed, for a run that stops in the open.
+    """
     P = [Vector((p[0], 0, p[1])) for p in pts]
     n = len(P)
     off = []
@@ -154,6 +166,9 @@ def run(m, pts, profile, side, y=0.0, closed=False):
         s = sum(ns, Vector())
         s.normalize()
         off.append(s / max(0.3, s.dot(ns[0])))
+    if caps:
+        for i, k in ((0, 1), (n - 1, n - 2)):
+            m.face([m.vert(P[i] + off[i] * a + UP * (y + b)) for a, b in profile], list(profile), (P[i] - P[k]).normalized())
     for j in range(len(profile) - 1):
         (a0, b0), (a1, b1) = profile[j], profile[j + 1]
         for i in range(n if closed else n - 1):
@@ -200,7 +215,13 @@ def rect_run(m, pl, u0, v0, u1, v1, profile, d=0.0):
 
 def panel(pl, u0, v0, u1, v1, mat="verde", d=0.0):
     """A slab of coloured marble in a moulded frame."""
-    flat(M_(mat), pl, rect(u0, v0, u1, v1), d=d + 0.012)
+    m = M_(mat)
+    c = ((u0 + u1) / 2, (v0 + v1) / 2)
+    q = rect(u0, v0, u1, v1)
+    # One uncut piece of the slab each, turned about so that neighbours differ.
+    o = pl.at(*c)
+    fx, fy = (-1 if math.floor(o.z) % 2 else 1), (-1 if o.x < 0 else 1)
+    m.face([m.vert(pl.at(*p, d + 0.012)) for p in q], [((p[0] - c[0]) * fx, (p[1] - c[1]) * fy) for p in q], pl.n)
     rect_run(M_("marble", "vc"), pl, u0, v0, u1, v1, FRAME, d=d)
 
 
@@ -209,7 +230,7 @@ def pilaster(pl, u, w=0.8, y0=0.0, y1=ENT0, d0=0.0, proj=PIL):
     # (Light in the vertices: on the atlas every narrow facet of a flute would be an island of its own.)
     st = M_("stone", "vc")
     mv = M_("marble", "vc")
-    base, cap = 0.36, 0.5
+    base, cap = 0.36, 0.86
     h = w / 2
     # Shaft: flutes cut in its face.
     prof = [(-h, d0), (-h, d0 + proj), (-h + 0.06, d0 + proj)]
@@ -239,12 +260,81 @@ def pilaster(pl, u, w=0.8, y0=0.0, y1=ENT0, d0=0.0, proj=PIL):
     path = [(p.x, p.z) for p in P]
     side = outside(P, pl.n)
     run(mv, path, BASE, side, y0)
-    capital = [(0.0, 0.0), (0.02, 0.005), (0.025, 0.03), (0.0, 0.05), (0.0, 0.2), (0.02, 0.21), (0.03, 0.235), (0.05, 0.26), (0.085, 0.31), (0.095, 0.35), (0.11, 0.355), (0.11, 0.44), (0.125, 0.45), (0.13, 0.48), (0.13, 0.5), (0.0, 0.501)]
-    run(mv, path, capital, side, hi)
-    run(M_("gilt", "vc"), path, [(0.0, 0.205), (0.03, 0.21), (0.042, 0.232), (0.03, 0.25)], side, hi)
-    # Three rosettes on the necking.
-    for k in (-1, 0, 1):
-        rosette(M_("gilt", "vc"), pl.at(u + k * w * 0.29, hi + 0.125, d0 + proj), pl.n, 0.055)
+    corinthian(pl, u, w, hi, cap, d0, proj, path, side)
+
+
+def leaf(m, foot, out, across, w, h, lean=0.0):
+    """An acanthus leaf: rising against the bell, its lobed blade cupped about a rib, the tip curling over."""
+    nx, ny = 8, 12
+    grid = []
+    pos, a = Vector(foot), 0.0
+    step = h / ny * 1.18
+    for j in range(ny + 1):
+        t = j / ny
+        # Upright for most of its height, then over and down.
+        a = -0.06 + 2.5 * max(0.0, (t - 0.55) / 0.45) ** 1.6
+        d = UP * math.cos(a) + out * math.sin(a)
+        nrm = out * math.cos(a) - UP * math.sin(a)
+        lobes = 0.80 + 0.20 * abs(math.sin(math.pi * 3.5 * t + 0.6))
+        half = w / 2 * (0.62 + 0.38 * math.sin(math.pi * min(1.0, t * 1.15))) * lobes * (1 - 0.75 * max(0.0, (t - 0.7) / 0.3) ** 2)
+        row = []
+        for i in range(nx + 1):
+            x = i / nx * 2 - 1
+            # The rib stands proud, the halves dip beside it and lift again to the edge.
+            cup = 0.10 * w * (math.exp(-((x / 0.16) ** 2)) + 0.9 * abs(x) ** 2.2 - 0.25)
+            row.append(m.vert(pos + across * (x * half + lean * t * h) + nrm * (cup + 0.012)))
+        grid.append(row)
+        pos = pos + d * step
+    for j in range(ny):
+        for i in range(nx):
+            ids = [grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]]
+            t = (j + 0.5) / ny
+            a = -0.06 + 2.5 * max(0.0, (t - 0.55) / 0.45) ** 1.6
+            m.face(ids, [(0, 0)] * 4, out * math.cos(a) - UP * math.sin(a))
+
+
+def volute(m, c, ex, r, turns=1.6, thick=0.02):
+    """A scroll turning in the plane of ex and up, from its stem in to its eye."""
+    n = 30
+    pts = []
+    for i in range(n + 1):
+        t = i / n
+        a = math.pi * (0.9 - 2 * turns * t)
+        rr = r * (1 - 0.8 * t)
+        pts.append(c + ex * (rr * math.cos(a)) + UP * (rr * math.sin(a)))
+    tube(m, pts, thick, sides=8, r1=thick * 0.55)
+    return pts[0]
+
+
+def corinthian(pl, u, w, y, h, d0, proj, path, side):
+    """A pilaster's Corinthian capital: astragal, two rows of acanthus, scrolls at the corners, a hollowed abacus."""
+    mv = M_("marble", "vc")
+    half, front = w / 2, d0 + proj
+    run(mv, path, [(0.0, 0.0), (0.022, 0.006), (0.03, 0.025), (0.022, 0.045), (0.0, 0.05)], side, y)
+    # The bell behind the leaves: the pier's own block, flaring at the lip.
+    run(mv, path, [(0.0, 0.05), (0.0, 0.55), (0.015, 0.66), (0.05, h - 0.11)], side, y)
+    n = pl.n
+    k = w / 0.8
+    for row, (count, lw, lh) in enumerate(((3, 0.27, 0.33), (2, 0.29, 0.53))):
+        for i in range(count):
+            x = (i - (count - 1) / 2) * 0.265 * k
+            leaf(mv, pl.at(u + x, y + 0.05, front + (0.022 if row == 0 else 0.004)), n, pl.u, lw * k, lh)
+        for s in (-1, 1):
+            # Round the corner: a leaf on the edge itself, and one on the flank.
+            dg = (pl.u * s + n).normalized()
+            leaf(mv, pl.at(u + s * half, y + 0.05, front), dg, UP.cross(dg).normalized(), 0.24 * k, lh)
+            if proj > 0.15 and row == 0:
+                leaf(mv, pl.at(u + s * half, y + 0.05, d0 + proj * 0.4), pl.u * s, n, 0.2, lh)
+    for s in (-1, 1):
+        dg = (pl.u * s + n).normalized()
+        c = pl.at(u + s * (half + 0.015), y + h - 0.2, front + 0.015)
+        volute(mv, c + dg * 0.02, dg, 0.092)
+        # The stem it grows from, and the small scroll that meets its twin in the middle.
+        tube(mv, [pl.at(u + s * 0.17 * k, y + 0.36, front + 0.03), pl.at(u + s * 0.22 * k, y + 0.5, front + 0.045), pl.at(u + s * 0.3 * k, y + 0.6, front + 0.06), c + dg * -0.06 + UP * 0.055], 0.017, sides=8)
+        volute(mv, pl.at(u + s * 0.085 * k, y + h - 0.21, front + 0.05), pl.u * -s, 0.066, thick=0.015)
+    abacus = [(0.0, h - 0.115), (0.075, h - 0.11), (0.085, h - 0.085), (0.1, h - 0.07), (0.105, h - 0.05), (0.12, h - 0.045), (0.12, h - 0.005), (0.0, h)]
+    run(mv, path, abacus, side, y)
+    rosette(mv, pl.at(u, y + h - 0.06, front + 0.105), n, 0.075, petals=6)
 
 
 def outside(P, n):
@@ -303,118 +393,157 @@ def clip(poly, k, lim, keep_less):
     return out
 
 
-def vault(v, length, cols, rows, band, face="stone", ground="coffer", margin=0.0):
+PANEL_EDGE = [(0.0, 0.0), (0.03, 0.012), (0.045, 0.04), (0.045, 0.075), (0.02, 0.085), (0.02, 0.15), (0.05, 0.16), (0.06, 0.19), (0.05, 0.22), (0.0, 0.235)]
+
+
+def vault(v, length, panels=(), rounds=(), face="stone", ribs=()):
     """
-    The vault's inner face with Raphael's coffers: long hexagons, honeycombed, each stepped back twice
-    to a coloured ground with a gilt line round it. cols counts hexagons across the arc.
+    A smooth vault with a few large sunk fields, each in a carved frame. panels: (s0, t0, s1, t1, material, uv box)
+    in metres along the arc and the axis, sunk `sink`; uv box (u0, v0, u1, v1) for a picture, else None.
+    rounds: (s, t, r) framed roundels of carved stone. ribs: (t0, t1) the stretches a rib hides, left open
+    (unlit stone behind a moulding shows as a dashed black line along it).
     """
-    m, g, gl = M_(face, "vc"), M_(ground), M_("gilt", "vc")
+    m, mv, gl = M_(face), M_("marble", "vc"), M_("gilt", "vc")
     arc = math.pi * v.r
-    w = (arc - 2 * band) / (0.75 * (cols - 1) + 1)
-    h = (length - 2 * margin) / rows
-    s0, s1, t0, t1 = band, arc - band, margin, length - margin
+    sink = 0.07
 
-    def nrm(s):
-        return -v.dir(s)
+    def patch(mm, a0, b0, a1, b1, d=0.0, uv=None):
+        na, nb = max(1, math.ceil((a1 - a0) / 0.3)), max(1, math.ceil((b1 - b0) / 1.2))
+        ids = [[mm.vert(v.at(a0 + (a1 - a0) * i / na, b0 + (b1 - b0) * j / nb, d)) for j in range(nb + 1)] for i in range(na + 1)]
+        for i in range(na):
+            for j in range(nb):
+                q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+                if uv:
+                    w = [(uv[0] + (uv[2] - uv[0]) * x / na, uv[1] + (uv[3] - uv[1]) * y / nb) for x, y in q]
+                else:
+                    w = [(a0 + (a1 - a0) * x / na, b0 + (b1 - b0) * y / nb) for x, y in q]
+                mm.face([ids[x][y] for x, y in q], w, -v.dir(a0 + (a1 - a0) * (i + 0.5) / na))
 
-    def patch(poly):
-        """A flat piece of the face, cut small along the arc so it follows the curve."""
-        lo, hi = min(p[0] for p in poly), max(p[0] for p in poly)
-        n = max(1, math.ceil((hi - lo) / 0.35))
-        for k in range(n):
-            a, b = lo + (hi - lo) * k / n, lo + (hi - lo) * (k + 1) / n
-            q = clip(clip(poly, 0, a, False), 0, b, True)
-            q = [p for i, p in enumerate(q) if math.dist(p, q[i - 1]) > 1e-5]
-            if len(q) > 2:
-                m.face([m.vert(v.at(*p)) for p in q], q, nrm((a + b) / 2))
+    # The face, less the fields.
+    e = 0.2  # under the fields' frames, short of their outer edge
+    cut = [(p[0] - e, p[1] - e, p[2] + e, p[3] + e) for p in panels] + [(-1, a - 0.05, arc + 1, b + 0.05) for a, b in ribs]
+    lim = lambda x, hi: min(max(x, 0.0), hi)  # noqa: E731
+    ss = sorted({0.0, arc, *(lim(p[0], arc) for p in cut), *(lim(p[2], arc) for p in cut)})
+    ts = sorted({0.0, length, *(lim(p[1], length) for p in cut), *(lim(p[3], length) for p in cut)})
+    for a0, a1 in zip(ss, ss[1:]):
+        for b0, b1 in zip(ts, ts[1:]):
+            c = ((a0 + a1) / 2, (b0 + b1) / 2)
+            if not any(p[0] < c[0] < p[2] and p[1] < c[1] < p[3] for p in cut):
+                patch(m, a0, b0, a1, b1)
 
-    def hexa(cs, ct, k, pull=0.0):
-        """The hexagon's outline shrunk to share k, each edge in pieces."""
-        c = [(-w / 2, 0), (-w / 4, h / 2), (w / 4, h / 2), (w / 2, 0), (w / 4, -h / 2), (-w / 4, -h / 2)]
-        out = []
-        for i in range(6):
-            a, b = c[i], c[(i + 1) % 6]
-            for j in range(3):
-                f = j / 3
-                out.append((cs + (a[0] + (b[0] - a[0]) * f) * k, ct + (a[1] + (b[1] - a[1]) * f) * k))
-        return out
+    def frame(mm, s0, t0, s1, t1, prof):
+        """A moulding round a field: (out of the vault into the room, away from the field's edge)."""
+        n = 26
 
-    def ring(mm, p0, d0, p1, d1):
-        n = len(p0)
+        def ring(w):
+            a0, a1, b0, b1 = s0 - w, s1 + w, t0 - w, t1 + w
+            return ([(a0 + (a1 - a0) * i / n, b0) for i in range(n + 1)], [(a1, b0 + (b1 - b0) * i / n) for i in range(n + 1)], [(a1 - (a1 - a0) * i / n, b1) for i in range(n + 1)], [(a0, b1 - (b1 - b0) * i / n) for i in range(n + 1)])
+
+        outs = ((0, -1), (1, 0), (0, 1), (-1, 0))
+        for (o0, w0), (o1, w1) in zip(prof, prof[1:]):
+            for sd, (r0, r1) in enumerate(zip(ring(w0), ring(w1))):
+                c0, c1 = [mm.vert(v.at(*q, -o0)) for q in r0], [mm.vert(v.at(*q, -o1)) for q in r1]
+                for i in range(n):
+                    mid = (r0[i][0] + r0[i + 1][0]) / 2
+                    away = (v.ac * math.sin(mid / v.r) + UP * math.cos(mid / v.r)) * outs[sd][0] + v.ax * outs[sd][1]
+                    mm.face([c0[i], c0[i + 1], c1[i + 1], c1[i]], [(0, 0)] * 4, -v.dir(mid) * (w1 - w0) - away * (o1 - o0))
+
+    for s0, t0, s1, t1, mat, uv in panels:
+        patch(M_(mat), s0, t0, s1, t1, sink, uv)
+        frame(mv, s0, t0, s1, t1, [(-sink, 0.0), (0.0, 0.0)] + PANEL_EDGE[1:])
+        if mat == "sky":
+            # White stucco on the wash: a fillet inside the frame, and a flower lying in the middle.
+            q = 0.2
+            frame(mv, s0 + q, t0 + q, s1 - q, t1 - q, [(-sink, 0.0), (-sink + 0.016, 0.008), (-sink + 0.02, 0.022), (-sink + 0.016, 0.036), (-sink, 0.044)])
+            flower(mv, v, (s0 + s1) / 2, (t0 + t1) / 2, 0.52, sink, 0.62)
+        frame(gl, s0, t0, s1, t1, [(0.02, 0.092), (0.032, 0.1), (0.036, 0.116), (0.032, 0.134), (0.02, 0.142)])
+    for s, t, r in rounds:
+        n_, ax = -v.dir(s), v.ax
+        ey = (v.ac * math.sin(s / v.r) + UP * math.cos(s / v.r))
+        for prof, mm, rr in ((PANEL_EDGE, mv, r), ([(0.02, 0.092), (0.034, 0.105), (0.034, 0.13), (0.02, 0.142)], gl, r)):
+            st = []
+            for i in range(72):
+                a = 2 * math.pi * i / 72
+                e = ey * math.cos(a) + ax * math.sin(a)
+                st.append(Station(v.at(s + rr * math.cos(a), t + rr * math.sin(a)), n_, e))
+            sweep(mm, st, prof, closed_path=True)
+        flower(mv, v, s, t, r * 0.86, 0.0)
+
+
+def flower(m, v, s, t, r, sink, long=1.0):
+    """A carved flower on a vault: two whorls of acanthus about a boss; long < 1 draws it out along the axis."""
+    n = -v.dir(s)
+    ey = v.ac * math.sin(s / v.r) + UP * math.cos(s / v.r)
+    c = v.at(s, t, sink)
+    for count, ln, lw, turn in ((8, 0.98, 0.56, 0.0), (8, 0.62, 0.4, math.pi / 8)):
+        for i in range(count):
+            a = 2 * math.pi * i / count + turn
+            e = ey * (math.cos(a) * long) + v.ax * math.sin(a)
+            k = e.length
+            petal(m, c + n * (0.0 if ln > 0.7 else 0.03), e / k, n, ln * r * k, lw * r * math.sqrt(k * long))
+    rosette(m, c + n * 0.06, n, r * 0.2, petals=6)
+
+
+def petal(m, foot, e, n, ln, w):
+    """One leaf of a ceiling flower lying on its field: ribbed, lobed, its tip lifting off."""
+    ax = n.cross(e).normalized()
+    nx, ny = 6, 10
+    g = []
+    for j in range(ny + 1):
+        t = j / ny
+        half = w / 2 * math.sin(math.pi * min(1.0, 0.12 + 0.88 * t) ** 0.9) ** 0.8 * (0.85 + 0.15 * abs(math.sin(math.pi * 3 * t + 0.5))) if t < 1 else 0.004
+        lift = 0.03 + 0.05 * math.sin(math.pi * t) + 0.09 * t ** 4
+        g.append([m.vert(foot + e * (ln * t) + ax * (half * x) + n * (lift + 0.05 * w * (math.exp(-((x / 0.18) ** 2)) - 0.9 * abs(x) ** 2))) for x in (i / nx * 2 - 1 for i in range(nx + 1))])
+    for j in range(ny):
+        for i in range(nx):
+            m.face([g[j][i], g[j][i + 1], g[j + 1][i + 1], g[j + 1][i]], [(0, 0)] * 4, n)
+
+
+def band(v, t0, t1, proj=0.1, n=56):
+    """A plain rib across the vault, its edges moulded, one long sunk panel along its soffit."""
+    st, mv = M_("stone"), M_("marble", "vc")
+    r = v.r - proj
+    arc = math.pi * v.r
+    e = 0.3
+    q = 0.022  # each strip stops under its moulding
+    for x0, x1, d in ((t0 + q, t0 + e - q, 0.0), (t0 + e + q, t1 - e - q, 0.035), (t1 - e + q, t1 - q, 0.0)):
+        ids = [[st.vert(v.at(arc * i / n, x, d - proj)) for x in (x0, (x0 + x1) / 2, x1)] for i in range(n + 1)]
         for i in range(n):
-            j = (i + 1) % n
-            a, b, c, e = p0[i], p0[j], p1[j], p1[i]
-            mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-            cs, ct = sum(p[0] for p in p0) / n, sum(p[1] for p in p0) / n
-            if abs(d1 - d0) < 1e-6:
-                ex = nrm(mid[0])
-            else:
-                ex = v.at(cs, ct) - v.at(*mid)
-            mm.face([mm.vert(v.at(*a, d0)), mm.vert(v.at(*b, d0)), mm.vert(v.at(*c, d1)), mm.vert(v.at(*e, d1))], [a, b, c, e] if abs(d1 - d0) < 1e-6 else [(i * 0.2, d0), (i * 0.2 + 0.2, d0), (i * 0.2 + 0.2, d1), (i * 0.2, d1)], ex)
-
-    for c in range(cols):
-        cs = s0 + w / 2 + 0.75 * w * c
-        odd = c % 2
-        for r in range(-1, rows + 1):
-            ct = t0 + h * (r + 0.5 + (0.5 if odd else 0.0))
-            full = ct - h / 2 >= t0 - 1e-6 and ct + h / 2 <= t1 + 1e-6
-            H0 = hexa(cs, ct, 1.0)
-            if not full:
-                p = clip(clip(H0, 1, t0, False), 1, t1, True)
-                if len(p) > 2:
-                    patch(p)
-                continue
-            H1, H2, H3 = hexa(cs, ct, 0.86), hexa(cs, ct, 0.7), hexa(cs, ct, 0.665)
-            ring(m, H0, 0, H1, 0)
-            ring(m, H1, 0, H1, 0.13)
-            ring(m, H1, 0.13, H2, 0.13)
-            ring(m, H2, 0.13, H2, 0.26)
-            # The ground, in strips along the arc.
-            lo, hi = cs - w / 2 * 0.7, cs + w / 2 * 0.7
-            for k in range(4):
-                a, b = lo + (hi - lo) * k / 4, lo + (hi - lo) * (k + 1) / 4
-                q = clip(clip(H2, 0, a, False), 0, b, True)
-                g.face([g.vert(v.at(*p, 0.26)) for p in q], q, nrm((a + b) / 2))
-            # A gilt line round the ground.
-            ring(gl, H3, 0.245, hexa(cs, ct, 0.63), 0.245)
-            ring(gl, H2, 0.26, H3, 0.245)
-    # The zigzag left along each springing, and the plain bands.
-    for sgn, edge in ((1, s0), (-1, s1)):
-        c = 0 if sgn == 1 else cols - 1
-        cs = s0 + w / 2 + 0.75 * w * c
-        off = 0.5 if c % 2 else 0.0
-        for r in range(-1, rows + 1):
-            tc = t0 + h * (r + 1.0 + off)
-            tri = [(cs - sgn * w / 2, tc - h / 2), (cs - sgn * w / 4, tc), (cs - sgn * w / 2, tc + h / 2)]
-            p = clip(clip(tri, 1, t0, False), 1, t1, True)
-            if len(p) > 2:
-                patch(p)
-        # Between the outermost column and the next, triangles are filled by the neighbours' own hexagons.
-        e = 0.0 if sgn == 1 else arc
-        nseg = 24
-        for k in range(nseg):
-            patch([(min(edge, e), length * k / nseg), (max(edge, e), length * k / nseg), (max(edge, e), length * (k + 1) / nseg), (min(edge, e), length * (k + 1) / nseg)])
-    if margin > 0:
-        for a, b in ((0, margin), (length - margin, length)):
-            patch([(band, a), (arc - band, a), (arc - band, b), (band, b)])
+            a, b = arc * i / n, arc * (i + 1) / n
+            for k, (xa, xb) in enumerate(((x0, (x0 + x1) / 2), ((x0 + x1) / 2, x1))):
+                st.face([ids[i][k], ids[i + 1][k], ids[i + 1][k + 1], ids[i][k + 1]], [(a, xa), (b, xa), (b, xb), (a, xb)], -v.dir((a + b) / 2))
+    for t, s in ((t0, -1), (t1, 1)):
+        sta = [Station(v.at(arc * i / n, t), -v.dir(arc * i / n), v.ax * s) for i in range(n + 1)]
+        sweep(mv, sta, [(proj + 0.0, -0.03), (proj + 0.022, -0.02), (proj + 0.022, 0.0), (proj, 0.012), (proj - 0.03, 0.02), (0.03, 0.03), (0.02, 0.06), (0.0, 0.07)])
+    a0, a1 = 0.0, arc
+    for t, s in ((t0 + e, 1), (t1 - e, -1)):
+        sta = [Station(v.at(a0 + (a1 - a0) * i / n, t), -v.dir(a0 + (a1 - a0) * i / n), v.ax * s) for i in range(n + 1)]
+        sweep(mv, sta, [(proj, -0.03), (proj + 0.01, -0.012), (proj - 0.004, 0.0), (proj - 0.012, 0.022), (proj - 0.035, 0.03)])
 
 
-def rib(v, t0, t1, inset=RIB, n=48):
+def rib(v, t0, t1, inset=RIB, n=56):
     """A plain arch standing in from the vault, its soffit banded with the painted key pattern."""
     st, me = M_("stone"), M_("meander")
     r = v.r - inset
     V2 = Barrel(v.o, v.ax, v.ac, r)
     arc = math.pi * r
-    for i in range(n):
-        a, b = arc * i / n, arc * (i + 1) / n
-        mid = -v.dir((a + b) / 2 * v.r / r)
-        w = t1 - t0
-        e = 0.09
-        for mm, x0, x1 in ((st, t0, t0 + e), (me, t0 + e, t1 - e), (st, t1 - e, t1)):
-            mm.face([mm.vert(V2.at(a, x0)), mm.vert(V2.at(b, x0)), mm.vert(V2.at(b, x1)), mm.vert(V2.at(a, x1))], [(a, x0 - t0 - e), (b, x0 - t0 - e), (b, x1 - t0 - e), (a, x1 - t0 - e)], mid)
-        for t, sg in ((t0, -1), (t1, 1)):
-            q = [V2.at(a, t), V2.at(b, t), V2.at(b, t, inset), V2.at(a, t, inset)]
-            st.face([st.vert(p) for p in q], [(a, 0), (b, 0), (b, inset), (a, inset)], v.ax * sg)
+    e = 0.11
+    span = t1 - t0 - 2 * e
+    for mm, x0, x1 in ((st, t0, t0 + e), (me, t0 + e, t1 - e), (st, t1 - e, t1)):
+        ids = [(mm.vert(V2.at(arc * i / n, x0)), mm.vert(V2.at(arc * i / n, x1))) for i in range(n + 1)]
+        w0, w1 = ((x0 - t0 - e) / span, (x1 - t0 - e) / span) if mm is me else (x0, x1)
+        for i in range(n):
+            a, b = arc * i / n, arc * (i + 1) / n
+            mm.face([ids[i][0], ids[i + 1][0], ids[i + 1][1], ids[i][1]], [(a, w0), (b, w0), (b, w1), (a, w1)], -v.dir((a + b) / 2 * v.r / r))
+    for t, sg in ((t0, -1), (t1, 1)):
+        ids = [(st.vert(V2.at(arc * i / n, t)), st.vert(V2.at(arc * i / n, t, inset))) for i in range(n + 1)]
+        for i in range(n):
+            a, b = arc * i / n, arc * (i + 1) / n
+            st.face([ids[i][0], ids[i + 1][0], ids[i + 1][1], ids[i][1]], [(a, 0), (b, 0), (b, inset), (a, inset)], v.ax * sg)
+    # Both edges carved, facing the hall either side.
+    for t, sg in ((t0, -1), (t1, 1)):
+        sta = [Station(V2.at(arc * i / n, t), v.ax * sg, v.dir(arc * i / n * v.r / r)) for i in range(n + 1)]
+        sweep(M_("marble", "vc"), sta, [(0.0, 0.0), (0.025, 0.01), (0.03, 0.045), (0.015, 0.06), (0.015, 0.13), (0.04, 0.14), (0.05, 0.18), (0.04, 0.21), (0.0, 0.22)])
 
 
 # ---- walls ------------------------------------------------------------------------------------
@@ -426,12 +555,11 @@ def wall_path(pl, u0, u1, piers, d=0.0):
     for c, h, pr in sorted(piers):
         a, b = max(u0, c - h), min(u1, c + h)
         if a <= u0 + 1e-6:
-            pts = [(u0, d + pr)]
+            pts = [(u0, d), (u0, d + pr)]
         else:
             pts += [(a, d), (a, d + pr)]
         pts.append((b, d + pr))
-        if b < u1 - 1e-6:
-            pts.append((b, d))
+        pts.append((b, d))
     if pts[-1][0] < u1 - 1e-6:
         pts.append((u1, d))
     return [(lambda q: (q.x, q.z))(pl.at(u, 0, dd)) for u, dd in pts]
@@ -448,7 +576,23 @@ def entablature(path, side):
     run(M_("frieze", "vc"), path, FRIEZE, side, ENT0)
     run(M_("marble", "vc"), path, CORN, side, ENT0)
     run(M_("gilt", "vc"), path, [(0.075, 0.236), (0.1, 0.245), (0.1, 0.262), (0.09, 0.268)], side, ENT0)
-    run(M_("gilt", "vc"), path, [(0.1, 0.64), (0.115, 0.65), (0.115, 0.672), (0.1, 0.682)], side, ENT0)
+    dentils(path, side)
+
+
+def dentils(path, side, y=ENT0 + 0.615, out=0.095, size=0.075, pitch=0.125):
+    """A row of small square blocks under the cornice, along each straight of the wall."""
+    mv = M_("marble", "vc")
+    for (ax, az), (bx, bz) in zip(path, path[1:]):
+        a, b = V(ax, 0, az), V(bx, 0, bz)
+        ln = (b - a).length
+        if ln < 0.3:
+            continue
+        t = (b - a) / ln
+        n = V(-t.z, 0, t.x) * side
+        k = max(1, int((ln + 0.02) / pitch))
+        for i in range(k):
+            c = a + t * (ln / 2 + (i - (k - 1) / 2) * pitch) + n * (out + 0.02) + UP * (y + 0.035)
+            box(mv, frame_at(c, UP.cross(n), UP), size, 0.075, 0.07, skip=("-z", "+y"))
 
 
 def niche(pl, u, half, foot, spring, depth=None):
@@ -513,7 +657,7 @@ def ledge(pl, u0, u1, v, out=0.14):
         mv.face(ids, prof, pl.u * s)
 
 
-def medallion(pl, u, v, r, mat="porphyry", d=0.0):
+def medallion(pl, u, v, r, mat="rosso", d=0.0):
     m = M_(mat)
     pts = [(u + r * math.cos(2 * math.pi * i / 40), v + r * math.sin(2 * math.pi * i / 40)) for i in range(40)]
     flat(m, pl, pts, d=d + 0.012)
@@ -528,26 +672,29 @@ def nave_wall(sx):
     pil = [3.6, 8.4, 9.6, 14.4, 15.6, 20.15]
     piers = [(u, 0.4, PIL) for u in pil[:5]]
     end = (u1 - 0.55, u1)  # the pier under the arch into the crossing
-    holes = []
-    for b in (0, 2):
-        holes.append(arched(-BAYS[b], 0.95, 1.3, 3.55))
+    holes = [None, None, arched(-BAYS[2], 0.95, 1.1, 3.75)]
     ub = -BAYS[1]
     west = sx < 0
-    open_ = arched(ub, 1.4, 1.12, 3.0) if west else arched(ub, 1.5, 0.0, 3.6)
+    open_ = arched(ub, LOG[0], LOG[1], LOG[2]) if west else arched(ub, 1.5, 0.0, 3.6)
     # The wall is cut in three so its long triangles stay in their own bay.
     cuts = [u0, 9.0, 15.0, u1]
-    for i, h in enumerate((holes[0], open_, holes[1])):
+    for i, h in enumerate((holes[0], open_, holes[2])):
         outer = rect(cuts[i], 0, cuts[i + 1], SP)
-        if h[0][1] == 0.0:  # down to the floor: part of the outline
+        if h is None:
+            flat(st, pl, outer)
+        elif h[0][1] == 0.0:  # down to the floor: part of the outline
             outer = [(cuts[i], 0), (cuts[i], SP), (cuts[i + 1], SP), (cuts[i + 1], 0)] + list(reversed(h))
             flat(st, pl, outer)
         else:
             flat(st, pl, outer, [h])
-    for b in (0, 2):
-        u = -BAYS[b]
-        niche(pl, u, 0.95, 1.3, 3.55)
-        panel(pl, u - 1.0, 0.5, u + 1.0, 0.98, "porphyry")
-        panel(pl, u - 1.0, 5.15, u + 1.0, 6.45, "verde")
+    # The first bay is all marble: a tall book-matched slab over a low one. The last holds a statue.
+    u = -BAYS[0]
+    panel(pl, u - 1.25, 0.62, u + 1.25, 1.12, "rosso")
+    panel(pl, u - 1.25, 1.5, u + 1.25, 6.1, "verde")
+    u = -BAYS[2]
+    niche(pl, u, 0.95, 1.1, 3.75)
+    panel(pl, u - 1.0, 0.5, u + 1.0, 0.845, "rosso")
+    panel(pl, u - 1.0, 5.45, u + 1.0, 6.45, "verde")
     for u in pil[:5]:
         pilaster(pl, u)
     # The pier under the crossing arch: plain, the full depth of the rib.
@@ -564,7 +711,7 @@ def nave_wall(sx):
         loggia(pl, ub, open_)
     else:
         altar(pl, ub, open_)
-    medallion(pl, ub, 5.85, 0.62, "porphyry")
+    medallion(pl, ub, 6.12, 0.48, "rosso")
 
 
 def pier(pl, a, b, proj=RIB, y1=ENT0, y0=0.0):
@@ -584,40 +731,41 @@ def pier(pl, a, b, proj=RIB, y1=ENT0, y0=0.0):
 
 
 def loggia(pl, u, line):
-    """The Mona Lisa's loggia: a deep arch in the west wall, two slender columns, a parapet, the open air."""
+    """The window Bacchus and Ariadne stand in: a deep arch in the west wall, a low marble sill, the open sea."""
+    h, foot, spring = LOG
     dp = 1.1
     st = M_("stone")
     reveal(st, pl, line, 0, -dp, (u, 2.5))
-    # The parapet's top, and its moulded edge.
-    flat_top = [pl.at(u - 1.4, 1.12, 0.0), pl.at(u + 1.4, 1.12, 0.0), pl.at(u + 1.4, 1.12, -dp), pl.at(u - 1.4, 1.12, -dp)]
     m = M_("marble")
-    m.face([m.vert(p) for p in flat_top], [(0, 0), (2.8, 0), (2.8, dp), (0, dp)], UP)
-    ledge(pl, u - 1.75, u + 1.75, 0.97)
-    panel(pl, u - 1.25, 0.45, u + 1.25, 0.85, "verde")
-    arc_run(M_("marble", "vc"), pl, u, 3.0, 1.4, ARCHIVOLT, n=40)
-    for s in (-1, 1):
-        q = [Station(pl.at(u + s * 1.4, 1.13 + 1.87 * i / 6), pl.n, pl.u * s) for i in range(7)]
-        sweep(M_("marble", "vc"), q, ARCHIVOLT)
-        # A column either side of her: their feet are in the picture's own margins.
-        c = pl.at(u + s * 0.82, 1.12, -0.34)
-        column(c, 1.88, 0.085)
-    # The impost beam over the columns, and small arches' haunches are left out: the big arch is open.
+    m.face([m.vert(p) for p in (pl.at(u - h, foot, 0.0), pl.at(u + h, foot, 0.0), pl.at(u + h, foot, -dp), pl.at(u - h, foot, -dp))], [(0, 0), (2 * h, 0), (2 * h, dp), (0, dp)], UP)
+    ledge(pl, u - h - 0.3, u + h + 0.3, foot - 0.15)
     mv = M_("marble", "vc")
-    box(mv, pl.frame(u, 3.05, -0.34), 2.8, 0.1, 0.2)
-    P2 = Plane(pl.at(0, 0, -0.24), pl.u, pl.n)
-    run(mv, wall_path(P2, u - 1.4, u + 1.4, []), [(0.0, 0.0), (0.02, 0.0), (0.02, 0.05), (0.035, 0.055), (0.035, 0.09), (0.05, 0.1), (0.075, 0.13), (0.08, 0.15), (0.08, 0.17), (0.0, 0.18)], side_of(P2), 3.0)
-    top = [pl.at(u - 1.4, 3.175, -0.45), pl.at(u + 1.4, 3.175, -0.45), pl.at(u + 1.4, 3.175, -0.2), pl.at(u - 1.4, 3.175, -0.2)]
-    mv.face([mv.vert(p) for p in top], [(0, 0)] * 4, UP)
+    arc_run(mv, pl, u, spring, h, ARCHIVOLT, n=48)
+    for s in (-1, 1):
+        q = [Station(pl.at(u + s * h, foot + 0.01 + (spring - foot - 0.01) * i / 8), pl.n, pl.u * s) for i in range(9)]
+        sweep(mv, q, ARCHIVOLT)
+        # The impost the arch springs from, carried through the thickness of the wall.
+        box(mv, pl.frame(u + s * (h - 0.036), spring, -dp / 2 + 0.03), 0.07, 0.12, dp + 0.06)
+        # Sunk panels in the jambs.
+        P2 = Plane(pl.at(u + s * h, 0, 0), pl.n, pl.u * -s)
+        rect_run(mv, P2, -dp + 0.25, foot + 0.35, -0.25, spring - 0.35, [(0.0, 0.0), (0.02, 0.012), (0.02, 0.035), (0.0, 0.05)])
+    keystone(pl, u, spring + h)
+    # Two gilt rests hold the painting's foot on the sill (its place: src/content/rooms/temple.ts).
+    g = M_("gilt", "vc")
+    for x in (-0.62, 0.62):
+        box(g, pl.frame(BACCHUS + x, foot + 0.012, 0.03), 0.08, 0.024, 0.22)
+        box(g, pl.frame(BACCHUS + x, foot + 0.045, 0.125), 0.08, 0.09, 0.022)
 
 
-def column(c, h, r):
-    """A slender turned column with base and capital, standing at c."""
-    m = M_("marble", "vc")
-    k = r / 0.085
-    b = [(0.0, 0.0), (1.5 * r, 0.0), (1.5 * r, 0.05 * k), (1.38 * r, 0.055 * k), (1.45 * r, 0.075 * k), (1.38 * r, 0.1 * k), (1.12 * r, 0.11 * k), (1.1 * r, 0.12 * k), (1.22 * r, 0.135 * k), (1.12 * r, 0.155 * k), (1.0 * r, 0.17 * k)]
-    t = [(0.85 * r, h - 0.24 * k), (1.0 * r, h - 0.23 * k), (1.0 * r, h - 0.21 * k), (0.86 * r, h - 0.2 * k), (0.95 * r, h - 0.13 * k), (1.35 * r, h - 0.05 * k), (1.45 * r, h - 0.04 * k), (1.45 * r, h), (0.0, h)]
-    shaft = [(r * (1 - 0.15 * (i / 8) ** 1.6), 0.17 * k + (h - 0.41 * k) * i / 8) for i in range(9)]
-    lathe(m, b + shaft[1:] + t, T(c.x, c.y, c.z), sides=24, smooth=False)
+def keystone(pl, u, v):
+    """A scrolled block at the crown of an arch."""
+    mv = M_("marble", "vc")
+    pts = [(0.0, 0.0), (0.12, 0.0), (0.15, 0.05), (0.13, 0.12), (0.15, 0.2), (0.2, 0.28), (0.2, 0.34), (0.0, 0.34)]
+    for (o0, y0), (o1, y1) in zip(pts, pts[1:]):
+        w0, w1 = 0.1 + 0.12 * y0, 0.1 + 0.12 * y1
+        mv.face([mv.vert(pl.at(u - w0, v + y0 - 0.02, o0)), mv.vert(pl.at(u + w0, v + y0 - 0.02, o0)), mv.vert(pl.at(u + w1, v + y1 - 0.02, o1)), mv.vert(pl.at(u - w1, v + y1 - 0.02, o1))], [(0, 0)] * 4, pl.n * (y1 - y0) - UP * (o1 - o0))
+    for s in (-1, 1):
+        mv.face([mv.vert(pl.at(u + s * (0.1 + 0.12 * y), v + y - 0.02, o)) for o, y in pts], [(0, 0)] * len(pts), pl.u * s)
 
 
 def altar(pl, u, line):
@@ -637,18 +785,18 @@ def altar(pl, u, line):
     mm = M_("marble")
     box(mm, pl.frame(u, 0.5, 0.04), 2.5, 0.76, 0.5)
     box(mm, pl.frame(u, 0.94, 0.06), 2.75, 0.12, 0.62)
-    box(mm, pl.frame(u, 0.06, 0.3), 3.1, 0.12, 0.85)
+    box(mm, pl.frame(u, 0.06, 0.3), 3.7, 0.12, 0.85)
     P2 = Plane(pl.at(u, 0, 0.29), pl.u, pl.n)
     for x in (-0.8, 0.0, 0.8):
-        panel(P2, x - 0.3, 0.26, x + 0.3, 0.74, "porphyry")
+        panel(P2, x - 0.3, 0.26, x + 0.3, 0.74, "rosso")
     # The rod and the curtains.
     g = M_("gilt", "vc")
     y, d = 4.12, 0.3
-    tube(g, [pl.at(u - 1.75, y, d), pl.at(u + 1.75, y, d)], 0.022, sides=10)
+    tube(g, [pl.at(u - 1.86, y, d), pl.at(u + 1.86, y, d)], 0.022, sides=10)
     for s in (-1, 1):
-        c = pl.at(u + s * 1.78, y, d)
+        c = pl.at(u + s * 1.89, y, d)
         lathe(g, [(0.0, -0.05), (0.03, -0.04), (0.05, 0.0), (0.03, 0.04), (0.0, 0.06)], T(c.x, c.y, c.z), sides=12)
-        tube(g, [pl.at(u + s * 1.68, y, d), pl.at(u + s * 1.68, y, 0)], 0.018, sides=8)
+        tube(g, [pl.at(u + s * 1.82, y, d), pl.at(u + s * 1.82, y, 0)], 0.018, sides=8)
         curtain(pl, u, s, y, d)
 
 
@@ -665,18 +813,18 @@ def curtain(pl, u, s, y, d):
         row = []
         if f < tie:
             k = f / tie
-            inner = 0.52 + (1.46 - 0.52) * (k ** 2.1)
+            inner = 1.14 + (1.56 - 1.14) * (k ** 2.1)
             sag = 0.0
         else:
             k = (f - tie) / (1 - tie)
-            inner = 1.46 - 0.2 * math.sin(min(1.0, k * 1.5) * math.pi / 2)
+            inner = 1.56 - 0.14 * math.sin(min(1.0, k * 1.5) * math.pi / 2)
             sag = 0.0
-        outer = 1.68
+        outer = 1.8
         for i in range(nx + 1):
             q = i / nx
             x = inner + (outer - inner) * q
             wdt = outer - inner
-            folds = 9
+            folds = 7
             amp = 0.055 * (0.75 + 0.5 * min(1.0, 0.35 / max(wdt, 0.12)))
             ph = q * folds * 2 * math.pi
             z = d + amp * math.sin(ph + 0.6 * math.sin(3.1 * f + q * 4)) + 0.018 * math.sin(2.3 * ph + 5 * f)
@@ -692,33 +840,26 @@ def curtain(pl, u, s, y, d):
         for i in range(nx):
             m.face([grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]], [(i / nx, j / ny)] * 4, pl.n)
     # Rings, and the cord that holds it back.
-    for k in range(10):
-        x = 0.55 + (1.66 - 0.55) * k / 9
+    for k in range(7):
+        x = 1.17 + (1.78 - 1.17) * k / 6
         c = pl.at(u + s * x, y - 0.012, d)
         st = [Station(c + (UP * math.cos(a) + pl.n * math.sin(a)) * 0.034, UP * math.cos(a) + pl.n * math.sin(a), pl.u) for a in (2 * math.pi * i / 12 for i in range(12))]
         sweep(g, st, [(-0.005, -0.005), (0.005, -0.005), (0.005, 0.005), (-0.005, 0.005)], closed_profile=True, closed_path=True)
     yt = y - 0.03 - H * tie
-    pts = [pl.at(u + s * (1.4 + 0.3 * k / 8), yt + 0.07 * math.cos(math.pi * k / 8), d + 0.13 * math.sin(math.pi * (0.25 + 0.75 * k / 8))) for k in range(9)]
+    pts = [pl.at(u + s * (1.52 + 0.3 * k / 8), yt + 0.07 * math.cos(math.pi * k / 8), d + 0.13 * math.sin(math.pi * (0.25 + 0.75 * k / 8))) for k in range(9)]
     tube(g, pts, 0.016, sides=8)
 
 
 def statues():
-    """Two standing figures and two busts in the nave's niches (scans: see README, credits)."""
+    """Two standing figures in the nave's niches, before the crossing (scans: see README, credits)."""
     for name, sx, b, h, turn, ped in (
-        ("DancingGirl", -1, 0, 2.05, 0.0, 0.14),
-        ("Maria", 1, 0, 2.05, 0.0, 0.14),
-        ("BustManWreath", -1, 2, 0.86, 0.0, 1.0),
-        ("Ugolino", 1, 2, 1.5, 0.0, 0.3),
+        ("DancingGirl", -1, 2, 2.25, 0.12, 0.16),
+        ("Maria", 1, 2, 2.3, -0.1, 0.16),
     ):
         pl = Plane((sx * A, 0, 0), (0, 0, -1), (-sx, 0, 0))
         u = -BAYS[b]
-        foot = 1.3
-        c = pl.at(u, foot, -0.38)
-        mv = M_("marble", "vc")
-        if ped > 0.5:
-            lathe(mv, [(0.0, 0.0), (0.3, 0.0), (0.3, 0.06), (0.24, 0.1), (0.2, 0.14), (0.17, 0.2), (0.16, ped - 0.16), (0.2, ped - 0.1), (0.26, ped - 0.06), (0.26, ped), (0.0, ped)], T(c.x, c.y, c.z), sides=28, smooth=False)
-        else:
-            lathe(mv, [(0.0, 0.0), (0.42, 0.0), (0.42, ped - 0.05), (0.39, ped - 0.03), (0.39, ped), (0.0, ped)], T(c.x, c.y, c.z), sides=36, smooth=False)
+        c = pl.at(u, 1.1, -0.36)
+        lathe(M_("marble", "vc"), [(0.0, 0.0), (0.5, 0.0), (0.5, 0.05), (0.47, 0.07), (0.46, ped - 0.03), (0.44, ped), (0.0, ped)], T(c.x, c.y, c.z), sides=48, smooth=False)
         statue(name, c + UP * ped, pl.n, h, turn)
 
 
@@ -728,10 +869,8 @@ def statue(name, foot, n, height, turn):
     lo, hi = v.min(0), v.max(0)
     k = height / (hi[1] - lo[1])
     v = (v - np.array([(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2])) * k
-    if name != "BustManWreath":
-        # Deep figures are kept clear of the niche's back.
-        dz = (hi[2] - lo[2]) * k
-        v[:, 2] += max(0.0, dz / 2 - 0.5)
+    # Deep figures are kept clear of the niche's back.
+    v[:, 2] += max(0.0, (hi[2] - lo[2]) * k / 2 - 0.5)
     a = math.atan2(n.x, n.z) + turn
     ca, sa = math.cos(a), math.sin(a)
     R = np.array([[ca, 0, -sa], [0, 1, 0], [sa, 0, ca]])
@@ -749,7 +888,7 @@ STATUES = {}
 
 def load_statues():
     """FBX scans, once: positions (three.js space, facing +z), faces, UVs."""
-    for name in ("DancingGirl", "Maria", "BustManWreath", "Ugolino"):
+    for name in ("DancingGirl", "Maria"):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.ops.import_scene.fbx(filepath=os.path.join("bake", "input", "statues", f"{name}.fbx"))
         ob = next(o for o in bpy.context.scene.objects if o.type == "MESH")
@@ -775,7 +914,7 @@ def vestibule():
         flat(st, pl, rect(0, 0, 3, 3.2))
         run(M_("marble", "vc"), wall_path(pl, 0, 3, []), BASE, side_of(pl))
         panel(pl, 0.5, 0.75, 2.5, 2.6, "verde")
-        run(M_("marble", "vc"), wall_path(pl, 0, 3, []), [(a * 0.6, b * 0.6) for a, b in CORN[0:]], side_of(pl), 3.2 - 0.96 * 0.6)
+        run(M_("marble", "vc"), wall_path(pl, 0, 3, []), [(a * 0.6, b * 0.6) for a, b in CORN[0:]], side_of(pl), 3.2 - 0.96 * 0.6, caps=True)
     v = Barrel((0, 3.2, 0), (0, 0, -1), (1, 0, 0), VH)
     n = 24
     arc = math.pi * VH
@@ -796,8 +935,8 @@ def vestibule():
     arc_run(M_("marble", "vc"), pl, 0, 3.2, VH, ARCHIVOLT, n=40)
     for s in (-1, 1):
         sweep(M_("marble", "vc"), [Station(pl.at(s * VH, 3.2 * i / 8), pl.n, pl.u * s) for i in range(9)], ARCHIVOLT)
-        panel(pl, s * 3.2 - 0.7, 0.9, s * 3.2 + 0.7, 3.0, "verde")
-        medallion(pl, s * 3.2, 5.0, 0.7)
+        panel(pl, s * 3.2 - 0.75, 0.62, s * 3.2 + 0.75, 1.12, "rosso")
+        panel(pl, s * 3.2 - 0.75, 1.5, s * 3.2 + 0.75, 6.1, "verde")
     entablature(wall_path(pl, -A, A, []), side_of(pl))
     half = [(A * math.cos(math.pi * i / 48), SP + A * math.sin(math.pi * i / 48)) for i in range(49)]
     rw = 1.35
@@ -815,13 +954,13 @@ def arm(sx):
         pier(pl, A, A + 0.55)
         pier(pl, AX - 0.6, AX, y0=-0.6)
         u = (A + AX) / 2 - 0.02
-        panel(pl, u - 1.25, 0.9, u + 1.25, 1.55, "porphyry")
-        panel(pl, u - 1.25, 1.95, u + 1.25, 5.0, "verde")
-        medallion(pl, u, 5.95, 0.55, "porphyry")
+        panel(pl, u - 1.25, 0.9, u + 1.25, 1.55, "rosso")
+        panel(pl, u - 1.25, 1.95, u + 1.25, 6.1, "verde")
         entablature(wall_path(pl, A, AX, [(A + 0.275, 0.275, RIB), (AX - 0.3, 0.3, RIB)]), side_of(pl))
         run(M_("marble", "vc"), wall_path(pl, A + 0.55, AX - 0.6, []), BASE, side_of(pl))
     v = Barrel((sx * A, SP, CZ), (sx, 0, 0), (0, 0, 1), A)
-    vault(v, AX - A, 7, 3, 0.5, margin=0.55)
+    arc, L = math.pi * A, AX - A
+    vault(v, L, [(arc * a0, 1.15, arc * a1, L - 1.2, "sky", None) for a0, a1 in ((0.12, 0.32), (0.39, 0.61), (0.68, 0.88))])
     rib(v, 0, 0.55)
     rib(v, AX - A - 0.6, AX - A)
     # The outer face of the end arch, for the look back from the edge.
@@ -884,6 +1023,10 @@ def grass_edge():
     b = M_("marble")
     box(b, T(AX + 0.1, 0.09, CZ), 0.44, 0.56, 4.0)
     box(b, T(AX + 0.1, 0.36, CZ), 0.54, 0.05, 4.16)
+    box(b, T(AX + 0.1, -0.05, CZ), 0.56, 0.2, 4.2)
+    rect_run(M_("marble", "vc"), Plane((AX - 0.12, 0, CZ), (0, 0, 1), (-1, 0, 0)), -1.8, 0.14, 1.8, 0.24, BEAD)
+    # A low kerb between the marble and the grass.
+    box(b, T(x + 0.1, 0.0, CZ), 0.26, 0.16, abs(ZN - Z1))
 
 
 def crossing():
@@ -912,17 +1055,19 @@ def crossing():
                 st.face([rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]], [(i * 0.45, j * 0.45), (i * 0.45 + 0.45, j * 0.45), (i * 0.45 + 0.45, j * 0.45 + 0.45), (i * 0.45, j * 0.45 + 0.45)], V(0, SP, CZ) - p)
         # A medallion on each, tilted with the curve.
         d = V(math.cos(base), 0, math.sin(base))
-        el = math.radians(27)
+        el = math.radians(28)
         nr = (d * math.cos(el) + UP * math.sin(el))
         c = V(0, SP, CZ) + nr * (R - 0.02)
         up = (UP * math.cos(el) - d * math.sin(el)).normalized()
         P = Plane(c, UP.cross(d).normalized(), -nr)
         P.at = (lambda c=c, uu=P.u, up=up, nn=-nr: (lambda u, v, dd=0.0: c + uu * u + up * v + nn * dd))()
-        disc_ = [(0.72 * math.cos(2 * math.pi * i / 40), 0.72 * math.sin(2 * math.pi * i / 40)) for i in range(40)]
-        flat(M_("porphyry"), P, disc_, d=0.17)
-        ring_st = [Station(c + (P.u * math.cos(t) + up * math.sin(t)) * 0.72 - nr * 0.13, -nr, P.u * math.cos(t) + up * math.sin(t)) for t in (2 * math.pi * i / 48 for i in range(48))]
+        disc_ = [(0.9 * math.cos(2 * math.pi * i / 40), 0.9 * math.sin(2 * math.pi * i / 40)) for i in range(40)]
+        fr_ = M_("fresco")
+        cu, cv = 0.125 + 0.25 * q, 0.25
+        fr_.face([fr_.vert(P.at(*p, 0.17)) for p in disc_], [(cu + p[0] / 0.93 * 0.125 * TURN, cv + p[1] / 0.93 * 0.25) for p in disc_], P.n)
+        ring_st = [Station(c + (P.u * math.cos(t) + up * math.sin(t)) * 0.9 - nr * 0.13, -nr, P.u * math.cos(t) + up * math.sin(t)) for t in (2 * math.pi * i / 48 for i in range(48))]
         sweep(M_("marble", "vc"), ring_st, [(o * 1.3, w * 1.3) for o, w in FRAME], closed_path=True)
-        rosette(M_("gilt", "vc"), c - nr * 0.17, -nr, 0.42, petals=8)
+        sweep(M_("gilt", "vc"), [Station(c + (P.u * math.cos(t) + up * math.sin(t)) * 0.885 - nr * 0.17, -nr, P.u * math.cos(t) + up * math.sin(t)) for t in (2 * math.pi * i / 48 for i in range(48))], [(0.0, 0.0), (0.02, 0.006), (0.02, 0.024), (0.0, 0.03)], closed_path=True)
     # The ring, the drum with its windows, the cornice under the open sky.
     yr = SP + A
     ring = lambda r, prof, y, mm: sweep(mm, [Station(V(r * math.cos(a), y, CZ + r * math.sin(a)), V(-math.cos(a), 0, -math.sin(a)), UP) for a in (2 * math.pi * i / 72 for i in range(72))], prof, closed_path=True)  # noqa: E731
@@ -932,7 +1077,7 @@ def crossing():
     y0, y1 = yr + 0.25, yr + 3.4
     nw = 8
     seg = 72
-    w0, w1 = y0 + 0.65, y1 - 0.55
+    w0, w1 = y0 + 0.45, y1 - 0.4
     for i in range(seg):
         a, b = 2 * math.pi * i / seg, 2 * math.pi * (i + 1) / seg
         mid = (a + b) / 2
@@ -954,7 +1099,7 @@ def crossing():
                     st.face([st.vert(p + UP * w0), st.vert(o + UP * w0), st.vert(o + UP * w1), st.vert(p + UP * w1)], [(0, w0), (0.45, w0), (0.45, w1), (0, w1)], tan)
     # A slim pilaster between each pair of windows.
     for q in range(nw):
-        a = 2 * math.pi * (q + 0.5) / nw + math.pi / nw
+        a = 2 * math.pi * (q + 0.5) / nw
         n_ = V(-math.cos(a), 0, -math.sin(a))
         P = Plane(V(A * math.cos(a), 0, CZ + A * math.sin(a)), UP.cross(n_).normalized(), n_)
         pier(P, -0.3, 0.3, proj=0.12, y0=y0 + 0.02, y1=y1)
@@ -1021,20 +1166,21 @@ def chapel():
     for s in (-1, 1):
         pl = Plane((s * c, 0, 0), (0, 0, -1), (-s, 0, 0))
         flat(st, pl, rect(-z0, 0, -z1, cy))
-        run(M_("marble", "vc"), wall_path(pl, -z0, -z1, []), BASE, side_of(pl))
-        run(M_("marble", "vc"), wall_path(pl, -z0, -z1, []), [(a * 0.55, (b - 0.58) * 0.8) for a, b in CORN], side_of(pl), cy - 0.29)
+        run(M_("marble", "vc"), wall_path(pl, -z0, -z1, []), BASE, side_of(pl), caps=True)
+        run(M_("marble", "vc"), wall_path(pl, -z0, -z1, []), [(a * 0.55, (b - 0.58) * 0.8) for a, b in CORN], side_of(pl), cy - 0.29, caps=True)
         n = 3
         for k in range(n):
             w = (L - 0.4) / n
             a = -z0 + 0.2 + w * k
-            panel(pl, a + 0.2, 0.55, a + w - 0.2, 1.1, "porphyry" if k % 2 == 0 else "verde")
+            panel(pl, a + 0.2, 0.55, a + w - 0.2, 1.1, "rosso" if k % 2 == 0 else "verde")
     # Step back from the archway's edge to the vault.
     pl = Plane((0, 0, z0), (1, 0, 0), (0, 0, -1))
     r = c - 0.12
     ring = arched(0, c, 0, cy, 48)
     flat(st, pl, ring + list(reversed(arched(0, r, 0, cy, 48))))
     v = Barrel((0, cy, z0), (0, 0, -1), (1, 0, 0), c)
-    vault(v, L, 7, 4, 0.35, face="chapel", ground="azure", margin=0.35)
+    arc = math.pi * c
+    vault(v, L, [(arc * a0, 0.55, arc * a1, L - 0.55, "sky", None) for a0, a1 in ((0.07, 0.31), (0.38, 0.62), (0.69, 0.93))])
     # The end wall: a band of stone round the fresco's arch, the imposts, the step, the block in the notch.
     pl = Plane((0, 0, z1), (1, 0, 0), (0, 0, 1))
     F, y0 = SPEC["fresco"], CH["step"]
@@ -1071,7 +1217,26 @@ def chapel():
     box(m, T(F["left"] + w / 2, y0 + (nt["y"] - 0.07) / 2, z1 + 0.2), w - 0.02, nt["y"] - 0.07, 0.4)
     box(m, T(F["left"] + w / 2, y0 + nt["y"] - 0.03, z1 + 0.22), w + 0.03, 0.07, 0.46)
     P2 = Plane((F["left"] + w / 2, y0, z1 + 0.4), (1, 0, 0), (0, 0, 1))
-    panel(P2, -w / 2 + 0.17, 0.17, w / 2 - 0.17, nt["y"] - 0.24, "porphyry")
+    panel(P2, -w / 2 + 0.17, 0.17, w / 2 - 0.17, nt["y"] - 0.24, "rosso")
+
+
+def nave_vault(v):
+    """Three bays between broad ribs: Raphael's wedding feast and council of the gods, and a carved flower between."""
+    arc = math.pi * A
+    L = Z0 - Z1 - 0.55
+    ribs = ((5.2, 6.8), (11.2, 12.8))
+    mids = [2.6, 9.0, 15.3]
+    half, deep = 3.55, 1.52
+    fields = []
+    for t, uv in ((mids[0], (0.5, 0.5, 1.0, 1.0)), (mids[2], (0.0, 0.5, 0.5, 1.0))):
+        # Upright to a visitor walking in: its foot toward the crossing.
+        fields.append((arc / 2 - half, t - deep, arc / 2 + half, t + deep, "fresco", (uv[2], uv[3], uv[0], uv[1]) if FLIP else (uv[0], uv[3], uv[2], uv[1])))
+    for t in mids:
+        for a0, a1 in ((0.09, 0.205), (0.795, 0.91)):
+            fields.append((arc * a0, t - deep, arc * a1, t + deep, "sky", None))
+    vault(v, L, fields, [(arc / 2, mids[1], 1.55)], ribs=ribs)
+    for a, b in ribs:
+        band(v, a, b)
 
 
 def floors():
@@ -1094,7 +1259,7 @@ vestibule()
 nave_wall(-1)
 nave_wall(1)
 nv = Barrel((0, SP, Z0), (0, 0, -1), (1, 0, 0), A)
-vault(nv, Z0 - Z1 - 0.55, 7, 10, 0.5, margin=0.0)
+nave_vault(nv)
 rib(nv, Z0 - Z1 - 0.55, Z0 - Z1)
 arm(-1)
 arm(1)
@@ -1111,17 +1276,17 @@ for k, m in sorted(MESHES.items()):
 
 ALBEDO = {
     "stone": (0.88, 0.83, 0.73),
-    "niche": (0.8, 0.7, 0.55),
-    "coffer": (0.62, 0.58, 0.48),
-    "chapel": (0.86, 0.8, 0.68),
-    "azure": (0.16, 0.24, 0.42),
-    "meander": (0.62, 0.42, 0.24),
+    "niche": (0.72, 0.68, 0.6),
+    "sky": (0.6, 0.64, 0.66),
+    "azure": (0.4, 0.47, 0.54),
+    "fresco": (0.6, 0.55, 0.48),
+    "meander": (0.72, 0.66, 0.55),
     "marble": (0.9, 0.87, 0.81),
-    "frieze": (0.55, 0.34, 0.3),
-    "porphyry": (0.42, 0.24, 0.24),
-    "verde": (0.3, 0.38, 0.32),
+    "frieze": (0.8, 0.76, 0.68),
+    "rosso": (0.45, 0.36, 0.34),
+    "verde": (0.3, 0.35, 0.31),
     "gilt": (0.8, 0.6, 0.28),
-    "floor": (0.76, 0.68, 0.6),
+    "floor": (0.76, 0.73, 0.68),
     "medal": (0.7, 0.6, 0.52),
     "glow": (0.9, 0.86, 0.74),
     "cloth": (0.12, 0.3, 0.15),
@@ -1161,7 +1326,7 @@ def light():
     ld = bpy.data.lights.new("sun", "SUN")
     ld.energy = 5.0
     ld.angle = math.radians(1.2)
-    ld.color = (1.0, 0.86, 0.66)
+    ld.color = (1.0, 0.9, 0.76)
     o = bpy.data.objects.new("sun", ld)
     o.rotation_euler = Vector(TB.to_blender(SUN_DIR)).to_track_quat("Z", "Y").to_euler()
     sc.collection.objects.link(o)
@@ -1169,13 +1334,13 @@ def light():
     # Two shafts of the same sun into the nave, through the loggia's arch and the round window over the door
     # (each its own lamp: the high sun of the dome would never reach in there).
     for name, through, to, half, energy in (
-        ("loggia", V(-5.3, 3.1, -11.9), V(0.6, 0.0, -13.2), 7.5, 26000),
+        ("loggia", V(-5.3, 3.4, -11.9), V(1.2, 0.0, -13.4), 8.0, 26000),
         ("oculus", V(0, SP + 2.15, Z0 + 0.3), V(1.9, 0.0, -12.0), 5.6, 30000),
     ):
         d = (through - to).normalized()
         sp = bpy.data.lights.new(name, "SPOT")
         sp.energy = energy
-        sp.color = (1.0, 0.84, 0.6)
+        sp.color = (1.0, 0.88, 0.7)
         sp.spot_size = math.radians(2 * half)
         sp.spot_blend = 0.1
         sp.shadow_soft_size = 0.12
@@ -1216,18 +1381,57 @@ def smooth_light(o, rgb):
     me.vertices.foreach_get("co", P)
     me.vertices.foreach_get("normal", N)
     P, N = P.reshape(-1, 3), N.reshape(-1, 3)
-    statue = "statue" in o.name
-    k = min(n, 48)
+    k = min(n, 64)
     dist, idx = cKDTree(P).query(P, k=k, workers=-1)
     agree = np.clip(np.einsum("ijk,ik->ij", N[idx], N), 0, 1)
     lum = rgb.max(axis=1)
     chroma = rgb / np.maximum(lum, 1e-5)[:, None]
-    wl = np.exp(-((dist / (0.012 if statue else 0.16)) ** 2)) * agree ** 12 + 1e-6 * (dist < 1e-6)
+    wl = np.exp(-((dist / (0.3 if o.name in ("vc:niche", "vc:stone") else 0.08)) ** 2)) * agree ** 12 + 1e-6 * (dist < 1e-6)
     wc = np.exp(-((dist / 0.7) ** 2)) * (0.05 + agree ** 2) * lum[idx]
     lum = (wl * lum[idx]).sum(1) / wl.sum(1)
     chroma = (wc[..., None] * chroma[idx]).sum(1) / np.maximum(wc.sum(1), 1e-9)[:, None]
     chroma /= np.maximum(chroma.max(axis=1), 1e-5)[:, None]
     return lum[:, None] * chroma
+
+
+def statue_light(o, name, rng):
+    """
+    A statue's own light, drawn on its scan's texture sheet with the scan's fine relief in it, so a fold
+    or an eyelid falls into shade as carved: public/models/temple/<name>_light.jpg.
+    """
+    size = max(512, RES // 4)
+    mat = o.active_material
+    nt = mat.node_tree
+    nm = nt.nodes.new("ShaderNodeNormalMap")
+    tx = nt.nodes.new("ShaderNodeTexImage")
+    tx.image = bpy.data.images.load(os.path.abspath(os.path.join(OUT, f"{name}_n.jpg")))
+    tx.image.colorspace_settings.name = "Non-Color"
+    nm.uv_map = "UVMap"
+    nt.links.new(tx.outputs["Color"], nm.inputs["Color"])
+    nt.links.new(nm.outputs["Normal"], nt.nodes["Principled BSDF"].inputs["Normal"])
+    image = bpy.data.images.new(name, size, size, float_buffer=True, alpha=False)
+    tgt = nt.nodes.new("ShaderNodeTexImage")
+    tgt.image = image
+    nt.nodes.active = tgt
+    sc = bpy.context.scene
+    sc.cycles.samples = SAMPLES * 3
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    sc.render.bake.target = "IMAGE_TEXTURES"
+    bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, use_clear=True, margin=6, uv_layer="UVMap")
+    px = np.array(image.pixels[:], dtype=np.float32).reshape(size, size, 4)
+    px = TB.denoise(px, size, OUT)[..., :3]
+    out = bpy.data.images.new(name + "-out", size, size, alpha=False)
+    out.pixels[:] = np.concatenate([TB.srgb(px / rng), np.ones((size, size, 1), np.float32)], axis=2).ravel()
+    out.filepath_raw = os.path.abspath(os.path.join(OUT, f"{name}_light.png"))
+    out.file_format = "PNG"
+    out.save()
+    from PIL import Image
+
+    Image.open(out.filepath_raw).convert("RGB").save(os.path.join(OUT, f"{name}_light.jpg"), quality=92, subsampling=0)
+    os.remove(out.filepath_raw)
+    print(f"  statue light {name} {size}px", flush=True)
 
 
 def bake():
@@ -1239,7 +1443,7 @@ def bake():
     TB.VC_UV = tuple(k for k in ALBEDO if k.startswith("statue"))
     objs = TB.make_objects(MESHES)
     lm = [o for k, o in objs.items() if k.startswith("lm:")]
-    vc = [o for k, o in objs.items() if k.startswith("vc:")]
+    vc = [o for k, o in objs.items() if k.startswith("vc:") and "statue" not in k]
     sc.render.engine = "CYCLES"
     sc.cycles.device = "CPU"
     sc.cycles.samples = SAMPLES
@@ -1266,15 +1470,17 @@ def bake():
     from scipy import ndimage
 
     dead = ndimage.binary_dilation(px.max(axis=2) < 1.5e-3, iterations=2)
-    near = ndimage.distance_transform_edt(dead, return_distances=False, return_indices=True)
+    far, near = ndimage.distance_transform_edt(dead, return_indices=True)
+    lit = np.median(px[~dead], axis=0) * 0.5
     px = px[near[0], near[1]]
+    px[far > RES / 256] = lit  # (beyond that the nearest is some other wall)
     # Colour noise left in narrow strips reads as rust and moss: the hue is averaged over a wider patch than the light.
     lum = px.max(axis=2)
     soft = [ndimage.gaussian_filter(px[..., c], RES / 600) for c in range(3)]
     hue = np.stack(soft, axis=2) / np.maximum(np.max(soft, axis=0), 1e-6)[..., None]
     px = np.where((lum > 1e-4)[..., None], ndimage.median_filter(lum, 3)[..., None] * hue, px)
     print("baking vertices", flush=True)
-    sc.cycles.samples = SAMPLES * 6
+    sc.cycles.samples = SAMPLES * 20
     TB.bake(vc, "VERTEX_COLORS", "all")
     vcd = {}
     for o in vc:
@@ -1284,6 +1490,10 @@ def bake():
         rgb = smooth_light(o, arr.reshape(-1, 4)[:, :3])
         for i, ch in enumerate(TB.LAYERS):
             vcd[(o.name, ch)] = rgb[:, i]
+    for name in STATUES:
+        o = objs[f"vc:statue{name}"]
+        for ch in TB.LAYERS:
+            vcd[(o.name, ch)] = np.ones(len(o.data.vertices), np.float32)
     lum = px.max(axis=2)
     rng = float(np.percentile(lum[lum > 1e-4], 99.3))
     print(f"range {rng:.3f}, median {float(np.median(lum[lum > 1e-4])):.3f}", flush=True)
@@ -1292,6 +1502,8 @@ def bake():
     img.filepath_raw = os.path.abspath(os.path.join(OUT, "lightmap.png"))
     img.file_format = "PNG"
     img.save()
+    for name in STATUES:
+        statue_light(objs[f"vc:statue{name}"], name, rng)
     TB.write_gltf(objs, vcd, {c: rng for c in TB.LAYERS}, OUT)
     json.dump({"range": rng, "sun": [round(v, 4) for v in SUN_DIR], "res": RES, "samples": SAMPLES}, open(os.path.join(OUT, "meta.json"), "w"))
     from PIL import Image

@@ -4,6 +4,7 @@ import { ToneMappingMode } from 'postprocessing';
 import { Suspense, useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { BloomEffect, VignetteEffect } from 'postprocessing';
+import type * as THREE from 'three';
 import { ambience } from './audio/ambience';
 import { getRoom } from './content/rooms';
 import { PlayerController } from './player/PlayerController';
@@ -29,6 +30,9 @@ export function App() {
   // Multisampling stays on in the garden too (Dean, 12/11: the willow strands' edges are softer with it).
   const msaa = quality === 'high';
   useAudioFollowsRoom();
+  useEffect(() => {
+    if (bloom.current) guardBloom(bloom.current);
+  }, [high, msaa]);
 
   return (
     <>
@@ -68,6 +72,26 @@ export function App() {
       <Overlay />
     </>
   );
+}
+
+/**
+ * One broken pixel (NaN or infinite: a zero-length normal, a varying run past its range at a surface's edge)
+ * would be spread by the bloom's blurs into a black flash over the whole screen. Its first pass lets none through.
+ */
+function guardBloom(bloom: BloomEffect) {
+  const m = bloom.luminancePass.fullscreenMaterial as THREE.ShaderMaterial;
+  if (m.userData.guarded) return;
+  const from = 'vec4 texel=texture2D(inputBuffer,vUv);';
+  if (!m.fragmentShader.includes(from)) return console.warn('[bloom] the guard no longer fits this version of postprocessing');
+  m.fragmentShader = m.fragmentShader.replace(
+    from,
+    `${from}
+texel.r = texel.r > 0.0 && texel.r < 1000.0 ? texel.r : 0.0;
+texel.g = texel.g > 0.0 && texel.g < 1000.0 ? texel.g : 0.0;
+texel.b = texel.b > 0.0 && texel.b < 1000.0 ? texel.b : 0.0;`,
+  );
+  m.userData.guarded = true;
+  m.needsUpdate = true;
 }
 
 /** Bloom and vignette fade out where a room asks (a print has neither); uniforms only, so nothing recompiles. */

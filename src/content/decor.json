@@ -1,0 +1,31 @@
+{
+  "$comment": "Pictures that are part of a building (ceiling frescoes), not hung works. Fetched by scripts/fetch-decor.mjs into bake/input/decor/, and cut to shape there by each room's own script. edge = longest side kept, px. list: Commons categories whose files are named in the log, to choose from.",
+  "list": [],
+  "pictures": [
+    {
+      "id": "farnesina-ceiling",
+      "file": "01 Loggia di Psyche Villa Farnesina Complete.jpg",
+      "edge": 8019
+    },
+    {
+      "id": "segnatura-philosophy",
+      "file": "Volta della stanza della segnatura 02, filosofia.jpg",
+      "edge": 2000
+    },
+    {
+      "id": "segnatura-poetry",
+      "file": "Volta della stanza della segnatura 03 poesia.jpg",
+      "edge": 2000
+    },
+    {
+      "id": "segnatura-theology",
+      "file": "Volta della stanza della segnatura 04 teologia.jpg",
+      "edge": 2000
+    },
+    {
+      "id": "segnatura-justice",
+      "file": "Volta della stanza della segnatura 05 giustizia.jpg",
+      "edge": 2000
+    }
+  ]
+}
