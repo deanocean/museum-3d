@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { GARDEN } from '../../../content/rooms/garden';
 import { waterRipples } from '../waterRipples';
+import { WARMING } from '../../warm';
 import { DAY } from './daylight';
 
 /**
@@ -108,6 +109,8 @@ export function GardenWater() {
     // The reflection camera copies the viewer's layers; keep it to layer 0 so small plants are not mirrored.
     const render = r.onBeforeRender.bind(r);
     r.onBeforeRender = (...args: Parameters<THREE.Object3D['onBeforeRender']>) => {
+      // (Not for the unseen first draw of a piece at a time: it would draw the whole garden at once.)
+      if (WARMING.on) return;
       r.getReflectionCamera(args[2]).layers.set(0);
       render(...args);
     };

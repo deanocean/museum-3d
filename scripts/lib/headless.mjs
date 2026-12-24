@@ -19,7 +19,7 @@ try {
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.json': 'application/json', '.glb': 'model/gltf-binary', '.hdr': 'application/octet-stream' };
 
 export async function openMuseum({ query = 'debug', viewport = { width: 1440, height: 900 } } = {}) {
-  const DIST = path.resolve('dist');
+  const DIST = path.resolve(process.env.DIST ?? 'dist');
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     const file = path.join(DIST, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname));

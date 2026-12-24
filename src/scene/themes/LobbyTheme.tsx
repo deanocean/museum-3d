@@ -361,7 +361,8 @@ function planTexture(): THREE.CanvasTexture {
   return canvasTexture(1400, 1008, (ctx, w, h) => {
     ctx.fillStyle = '#2b2722';
     ctx.fillRect(0, 0, w, h);
-    const pts = WORLD.rooms.flatMap((r) => r.worldPolygon);
+    const rooms = WORLD.rooms.filter((r) => r.def.onPlan !== false);
+    const pts = rooms.flatMap((r) => r.worldPolygon);
     const minX = Math.min(...pts.map((p) => p[0]));
     const maxX = Math.max(...pts.map((p) => p[0]));
     const minZ = Math.min(...pts.map((p) => p[1]));
@@ -373,7 +374,7 @@ function planTexture(): THREE.CanvasTexture {
 
     ctx.strokeStyle = '#c9a76a';
     ctx.lineWidth = 5;
-    for (const r of WORLD.rooms) {
+    for (const r of rooms) {
       ctx.beginPath();
       r.worldPolygon.forEach(([x, z], i) => (i ? ctx.lineTo(...P(x, z)) : ctx.moveTo(...P(x, z))));
       ctx.closePath();
@@ -390,7 +391,7 @@ function planTexture(): THREE.CanvasTexture {
       ctx.stroke();
     }
     ctx.textAlign = 'center';
-    for (const r of WORLD.rooms) {
+    for (const r of rooms) {
       const c = r.worldPolygon.reduce((a, p) => [a[0] + p[0] / r.worldPolygon.length, a[1] + p[1] / r.worldPolygon.length], [0, 0]);
       const [x, y] = P(c[0], c[1]);
       ctx.fillStyle = '#ead7ae';

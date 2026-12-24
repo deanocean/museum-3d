@@ -104,7 +104,7 @@ export interface PaintingPlacement {
   fresco?: readonly Vec2[];
 }
 
-export type ThemeId = 'lobby' | 'night' | 'figurative' | 'sublime' | 'garden' | 'ukiyo' | 'theater' | 'temple';
+export type ThemeId = 'lobby' | 'night' | 'figurative' | 'sublime' | 'garden' | 'harbour' | 'ukiyo' | 'theater' | 'temple';
 
 export interface RoomDef {
   id: string;
@@ -127,6 +127,8 @@ export interface RoomDef {
    * The world adds their edges as walls; the room's theme decides how they look.
    */
   blocked?: readonly BlockedArea[];
+  /** Set false for a room that is only the way into another: the lobby's floor plan leaves it out. */
+  onPlan?: boolean;
   /** Picture-frame style for every painting in the room. */
   frame: FrameStyle;
   /**

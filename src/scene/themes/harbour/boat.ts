@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { tilingMap } from './assets';
+import { tilingMap } from '../garden/assets';
+import { airMaterial } from './air';
 
 /**
  * The boat that carries the visitor into the garden: a small double-ended
@@ -178,13 +179,13 @@ export function buildBoat(): THREE.Group {
 
   const planks = tilingMap('oak_veneer_01');
   // Orange paint over oak: the grain still shows faintly through it.
-  const paint = new THREE.MeshStandardMaterial({ map: planks, color: '#f08a3a', roughness: 0.55 });
+  const paint = airMaterial({ map: planks, color: new THREE.Color('#f08a3a').multiplyScalar(1.7), gloss: 0.35 });
   // Inside too the boat is La Yole's orange, a varnished, deeper shade of it.
-  const varnish = new THREE.MeshStandardMaterial({ map: planks, color: '#e07a38', roughness: 0.42 });
-  const trim = new THREE.MeshStandardMaterial({ map: planks, color: '#8a5a34', roughness: 0.45 });
-  const cream = new THREE.MeshStandardMaterial({ color: '#efe5cf', roughness: 0.5 });
-  const cloth = new THREE.MeshStandardMaterial({ map: stripes(), roughness: 0.9 });
-  const brass = new THREE.MeshStandardMaterial({ color: '#b08a4a', roughness: 0.35, metalness: 0.8 });
+  const varnish = airMaterial({ map: planks, color: new THREE.Color('#e88a42').multiplyScalar(1.6), gloss: 0.3 });
+  const trim = airMaterial({ map: planks, color: '#8a5a34', gloss: 0.4 });
+  const cream = airMaterial({ color: '#efe5cf', gloss: 0.2 });
+  const cloth = airMaterial({ map: stripes() });
+  const brass = airMaterial({ color: '#b08a4a', gloss: 0.8 });
 
   const outside = new THREE.Mesh(hullSkin(false), paint);
   const inside = new THREE.Mesh(hullSkin(true), varnish);
@@ -209,10 +210,19 @@ export function buildBoat(): THREE.Group {
     boat.add(new THREE.Mesh(rod(pts, 0.026, 7), trim));
   }
 
-  // Floorboards along the bottom.
+  // Floorboards, fitted to the hull a hand above the keel: over the waterline, so the water round the boat never shows inside it.
+  const FLOOR = 0.045;
+  const shape = new THREE.Shape();
+  const fit = Array.from({ length: 33 }, (_, i) => -0.9 + (1.8 * i) / 32).map((u) => [u * HALF_L, insideHalfWidth(u, FLOOR) + 0.004]);
+  fit.forEach(([x, w], i) => (i ? shape.lineTo(x, w) : shape.moveTo(x, w)));
+  [...fit].reverse().forEach(([x, w]) => shape.lineTo(x, -w));
+  const boards = new THREE.Mesh(new THREE.ShapeGeometry(shape), airMaterial({ map: planks, color: '#d08040', gloss: 0.15 }));
+  boards.rotation.x = -Math.PI / 2;
+  boards.position.y = FLOOR;
+  boat.add(boards);
   for (let k = -2; k <= 2; k++) {
-    const fb = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.018, 0.1), varnish);
-    fb.position.set(0, keelY(0) + 0.07 + Math.abs(k) * 0.012, k * 0.115);
+    const fb = new THREE.Mesh(new THREE.BoxGeometry(2.1 - Math.abs(k) * 0.3, 0.012, 0.09), varnish);
+    fb.position.set(0, FLOOR + 0.008, k * 0.115);
     boat.add(fb);
   }
 
@@ -250,7 +260,7 @@ export function buildBoat(): THREE.Group {
     const b = lock.clone().addScaledVector(d, 1.25);
     boat.add(new THREE.Mesh(rod([a, lock, b], 0.019, 8), varnish));
     // Leather sleeve where the oar works in its lock.
-    const sleeve = new THREE.Mesh(rod([lock.clone().addScaledVector(d, -0.08), lock.clone().addScaledVector(d, 0.1)], 0.023, 8), new THREE.MeshStandardMaterial({ color: '#4a3326', roughness: 0.7 }));
+    const sleeve = new THREE.Mesh(rod([lock.clone().addScaledVector(d, -0.08), lock.clone().addScaledVector(d, 0.1)], 0.023, 8), airMaterial({ color: '#4a3326' }));
     boat.add(sleeve);
     const along = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), d);
     const blade = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8), varnish);
@@ -267,12 +277,12 @@ export function buildBoat(): THREE.Group {
   }
 
   // A boater's straw hat, left on the end seat, its red band faded.
-  const straw = new THREE.MeshStandardMaterial({ map: strawWeave(), color: '#ead7a2', roughness: 0.85 });
+  const straw = airMaterial({ map: strawWeave(), color: '#ead7a2' });
   const hat = new THREE.Group();
   const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.008, 28), straw);
   const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.1, 0.075, 24), straw);
   crown.position.y = 0.04;
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.101, 0.101, 0.025, 24, 1, true), new THREE.MeshStandardMaterial({ color: '#7a2a2a', roughness: 0.7, side: THREE.DoubleSide }));
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.101, 0.101, 0.025, 24, 1, true), airMaterial({ color: '#7a2a2a', side: THREE.DoubleSide }));
   band.position.y = 0.02;
   hat.add(brim, crown, band);
   hat.position.set(0.62 * HALF_L + 0.04, 0.276, 0.16);
@@ -288,37 +298,30 @@ export function buildBoat(): THREE.Group {
   return boat;
 }
 
-/** The mooring post at the landing's end, with a lantern lit in the mist. */
-export function buildMooring(): THREE.Group {
+/** A small ship's lantern, lit, to hang from a bracket: iron cage, warm glass (origin at its hook). */
+export function buildLantern(): THREE.Group {
+  const iron = airMaterial({ color: '#2b322f', gloss: 0.4 });
+  const flame = airMaterial({ color: new THREE.Color('#ffc987').multiplyScalar(1.7), unlit: true });
   const g = new THREE.Group();
-  const wood = new THREE.MeshStandardMaterial({ map: tilingMap('oak_veneer_01'), color: '#5a4636', roughness: 0.85 });
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.75, 10), wood);
-  post.position.y = 1.75 / 2 - 0.75;
-  g.add(post);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), wood);
-  cap.position.y = 1.0;
-  g.add(cap);
-  // An iron arm and a small lantern hanging from it.
-  const iron = new THREE.MeshStandardMaterial({ color: '#2f3a32', roughness: 0.6, metalness: 0.4 });
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.018, 0.018), iron);
-  arm.position.set(0.12, 0.93, 0);
-  g.add(arm);
   const lantern = new THREE.Group();
-  lantern.position.set(0.22, 0.78, 0);
-  const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.13, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd79a').multiplyScalar(2.2), toneMapped: false }));
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.06, 8), iron);
-  roof.position.y = 0.095;
-  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.015, 8), iron);
-  foot.position.y = -0.07;
+  lantern.position.y = -0.21;
+  const add = (geo: THREE.BufferGeometry, m: THREE.Material, y = 0) => {
+    const mesh = new THREE.Mesh(geo, m);
+    mesh.position.y = y;
+    lantern.add(mesh);
+    return mesh;
+  };
+  add(new THREE.CylinderGeometry(0.055, 0.062, 0.17, 12), flame);
+  add(new THREE.ConeGeometry(0.095, 0.075, 12), iron, 0.12);
+  add(new THREE.CylinderGeometry(0.02, 0.03, 0.04, 8), iron, 0.165);
+  add(new THREE.CylinderGeometry(0.074, 0.08, 0.022, 12), iron, -0.095);
   for (let k = 0; k < 4; k++) {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.14, 0.008), iron);
     const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
-    bar.position.set(Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05);
-    lantern.add(bar);
+    add(new THREE.CylinderGeometry(0.005, 0.005, 0.19, 5), iron).position.set(Math.cos(a) * 0.069, 0, Math.sin(a) * 0.069);
   }
-  const hook = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 5, 10), iron);
-  hook.position.y = 0.135;
-  lantern.add(glass, roof, foot, hook);
   g.add(lantern);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.0045, 6, 14), iron);
+  ring.position.y = -0.02;
+  g.add(ring);
   return g;
 }

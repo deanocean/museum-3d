@@ -2090,7 +2090,8 @@ for obj in list(SHADOWS.all_objects):
     obj.hide_select = False
 bpy.ops.object.select_all(action="DESELECT")
 for obj in list(BAKED.objects) + list(LIVE.objects) + list(ASSETS.objects):
-    obj.select_set(True)
+    # The harbour is a place of its own now (scripts/blender/harbour.py); here it only shapes the banks.
+    obj.select_set(obj.name not in ("baked:harbour", "live:arch", "live:roses"))
     # Keep both UV sets; drop the bake-only image nodes from what the exporter sees.
 for obj in BAKED.objects:
     obj.data.materials.clear()

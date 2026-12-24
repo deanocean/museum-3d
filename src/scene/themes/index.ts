@@ -7,8 +7,8 @@ import type { VeilLook } from '../ThresholdVeil';
 import { DelftHouse, HouseLights } from './delft/DelftHouse';
 import { DelftGang } from './delft/Gang';
 import { GardenTheme } from './garden/GardenTheme';
-import { MORNING } from './garden/GardenSky';
 import { GARDEN_FOG } from './garden/daylight';
+import { Harbour } from './harbour/Harbour';
 import { LobbyTheme } from './LobbyTheme';
 import { NightTheme } from './NightTheme';
 import { SublimeTheme } from './sublime/SublimeTheme';
@@ -196,14 +196,26 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     fog: GARDEN_FOG,
     // The canvases take the fog too: the morning haze is too thin to touch them up close, but the mist on the way in must hide them.
     isolated: true,
-    veil: MORNING.veil,
-    warmViews: [
-      [0, 12.8, 0, 0],
-      [-2.6, -1.4, 0.2, 0],
-      [-4.6, -7, 0.6, 0],
-      [13.5, -9.5, 0.9, 0],
-    ],
+    // Built while the visitor is at the harbour; the boat glides on in the mist until it is ready (harbour/Ferry).
+    onDemand: true,
     passage: { wall: '#cfc6b2', floor: '#3d3a30', light: '#fff3dc' },
+  },
+  // Outside the lobby's west door: the harbour the boat to the garden leaves from.
+  harbour: {
+    Component: Harbour,
+    // The door's jambs are part of the harbour's own wall.
+    Passage: () => null,
+    spot: { color: '#fff4e2', intensity: 0, distance: 4, belowCeiling: 3.6, fixture: false },
+    label: 'dark',
+    labels: false,
+    environment: { zenith: '#c9d8e6', horizon: '#c9d4d6', ground: '#4c5a50', intensity: 0.4 },
+    ambience: 'quiet',
+    footsteps: 'wood',
+    warmViews: [
+      [0, 3, 0, 0],
+      [0.8, -2, Math.PI, 0.1],
+    ],
+    passage: { wall: '#b3a998', floor: '#2a2622', light: '#ffe2c0' },
   },
   theater: {
     // The Blender theatre (theater/TheaterTheme): its own baked candlelight; the painting lights add on top.

@@ -18,6 +18,9 @@ const WARM_LAYER = 30;
 /** How long one frame's slice may run on the main thread, ms. */
 const SLICE = 6;
 
+/** `on` while an unseen draw is under way: a mirror must not draw its reflection for it. */
+export const WARMING = { on: false };
+
 const isDrawn = (o: THREE.Object3D): o is THREE.Mesh => (o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite;
 const materialsOf = (o: THREE.Mesh) => (Array.isArray(o.material) ? o.material : [o.material]);
 
@@ -87,7 +90,14 @@ export async function warm(gl: THREE.WebGLRenderer, scene: THREE.Scene, root: TH
       for (const mat of materialsOf(m)) if (mat?.visible) kinds.set(`${mat.uuid}|${shape}`, m);
     }
     const compiling: Promise<unknown>[] = [];
-    await sliced(new Set(kinds.values()), alive, (m) => intoTarget(() => void compiling.push(gl.compileAsync(m, camera, scene))));
+    await sliced(new Set(kinds.values()), alive, (m) => intoTarget(() => {
+        const undo = setStage(root);
+        try {
+          compiling.push(gl.compileAsync(m, camera, scene));
+        } finally {
+          undo();
+        }
+      }));
     await Promise.race([Promise.all(compiling), new Promise((r) => setTimeout(r, 15000))]);
 
     // Textures: each decoded off the main thread first, then uploaded.
@@ -122,15 +132,32 @@ export async function warm(gl: THREE.WebGLRenderer, scene: THREE.Scene, root: TH
   }
 }
 
+/**
+ * Puts `root`'s world on stage, as it will be when it shows: its hidden ancestors shown and, if it is seen alone
+ * (isolated, and not looking back through its door: ThemeEntry.seesBack), every other room hidden. The lights in the scene must be the ones it will be seen by, or its shaders would be built again.
+ */
+function setStage(root: THREE.Object3D): () => void {
+  const undo: (() => void)[] = [];
+  const set = (o: THREE.Object3D, visible: boolean) => {
+    if (o.visible === visible) return;
+    o.visible = visible;
+    undo.push(() => (o.visible = !visible));
+  };
+  let own: THREE.Object3D | null = null;
+  let top: THREE.Object3D = root;
+  for (let o: THREE.Object3D | null = root; o; o = o.parent) {
+    set(o, true);
+    if (o.userData.roomVisibility) own = o;
+    top = o;
+  }
+  if (own?.userData.alone) top.traverse((o) => o.userData.roomVisibility && o !== own && set(o, false));
+  return () => undo.reverse().forEach((f) => f());
+}
+
 /** One unseen draw of `batch` alone, under the scene's full set of lights; with `shadowOf`, only into that light's shadow map. */
 function drawOnly(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, root: THREE.Object3D, batch: THREE.Mesh[], shadowOf: THREE.Light | null) {
   const undo: (() => void)[] = [];
-  for (let o: THREE.Object3D | null = root; o; o = o.parent) {
-    if (o.visible) continue;
-    const hidden = o;
-    hidden.visible = true;
-    undo.push(() => (hidden.visible = false));
-  }
+  undo.push(setStage(root));
   scene.traverseVisible((o) => {
     const light = o as THREE.Light;
     if (!light.isLight) return;
@@ -162,8 +189,10 @@ function drawOnly(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Cam
   if (shadowOf) camera.position.y = -500;
   camera.updateMatrixWorld();
   try {
+    WARMING.on = true;
     gl.render(scene, camera);
   } finally {
+    WARMING.on = false;
     camera.position.y = at;
     undo.forEach((f) => f());
   }
