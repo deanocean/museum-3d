@@ -73,18 +73,10 @@ function useDoorInView() {
 function Surroundings() {
   const { camera } = useThree();
   const parts = useMemo(() => {
-    // The sky is the mist itself, seen to no end; the sun a soft disc in it. None of it on the lobby's side of the wall.
+    // The sky is the mist itself, seen to no end. None of it on the lobby's side of the wall.
     const sky = mistMaterial('1.0', THREE.BackSide);
     sky.transparent = false;
-    sky.fragmentShader = sky.fragmentShader
-      .replace('float depth = airDepth(vAirW);', 'if (airOut(vAirW) < -0.5) discard;')
-      .replace(
-        '#include <colorspace_fragment>',
-        `vec3 sd = normalize(vAirW - cameraPosition);
-        float disc = smoothstep(0.99972, 0.99988, dot(sd, uSunDir) + 0.00006 * airNoise(sd.yz * 160.0));
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, uGlow * vec3(1.35, 1.1, 1.0) + vec3(0.04, 0.02, 0.0), disc * min(1.0, uGlow.r * 1.2));
-        #include <colorspace_fragment>`,
-      );
+    sky.fragmentShader = sky.fragmentShader.replace('float depth = airDepth(vAirW);', 'if (airOut(vAirW) < -0.5) discard;');
     const dome = new THREE.Mesh(new THREE.SphereGeometry(58, 48, 24), sky);
     dome.renderOrder = -10;
     dome.frustumCulled = false;

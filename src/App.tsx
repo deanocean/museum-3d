@@ -23,7 +23,7 @@ import { Overlay } from './ui/Overlay';
 export function App() {
   const quality = useMuseum((s) => s.quality);
   // The painted garden and the printed sea need no ambient occlusion or extra pixels.
-  const painted = useMuseum((s) => s.currentRoomId === 'garden' || s.currentRoomId === 'ukiyo');
+  const painted = useMuseum((s) => s.currentRoomId === 'garden' || s.crossing || s.currentRoomId === 'ukiyo');
   const bloom = useRef<BloomEffect>(null);
   const vignette = useRef<VignetteEffect>(null);
   const high = quality === 'high' && !painted;

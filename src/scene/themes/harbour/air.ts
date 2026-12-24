@@ -26,7 +26,7 @@ function heading(right: number, up: number) {
   return new THREE.Vector3(Math.sin(r) * Math.cos(u), Math.sin(u), -Math.cos(r) * Math.cos(u)).applyMatrix4(turn);
 }
 
-/** Dawn at the harbour, after Monet's Impression, Sunrise: blue-grey and sea-green, one orange sun. */
+/** Dawn at the harbour, after Monet's Impression, Sunrise: blue-grey and sea-green, the sun's orange in the mist but no sun. */
 export const DAWN = {
   mist: new THREE.Color().setRGB(0.235, 0.325, 0.36),
   high: new THREE.Color().setRGB(0.17, 0.235, 0.32),
@@ -82,7 +82,7 @@ float airDepth(vec3 w) {
   return l * (mean * low * uProfile + uThick) + uExp2 * uExp2 * l * l;
 }
 // What the mist looks like that way: sea-green low down, bluer above, broad drifts of lilac and green
-// through it, and the sun's glow.
+// through it, and dawn on the side the sun is.
 vec3 airColor(vec3 dir) {
   float up = clamp(dir.y, 0.0, 1.0);
   vec3 c = mix(uMist, uHigh, smoothstep(0.02, 0.6, up));
@@ -92,8 +92,8 @@ vec3 airColor(vec3 dir) {
   c *= mix(vec3(0.93, 0.95, 1.04), vec3(1.05, 1.06, 1.0), smoothstep(0.2, 0.8, n1 * 0.65 + n2 * 0.35));
   float s = max(dot(dir, uSunDir), 0.0);
   float s2 = s * s, s8 = s2 * s2; s8 *= s8;
-  float s64 = s8 * s8; s64 *= s64; s64 *= s64;
-  c += uGlow * (0.10 * s8 * (1.0 - 0.6 * up) + 0.24 * s64 + 0.34 * pow(s64, 6.0));
+  // The sun itself is behind the mist: only that side of it is lighter, warm and wide, with no centre to it.
+  c += uGlow * (0.13 * s8 + 0.05 * s2) * (1.0 - 0.6 * up);
   return c;
 }`;
 

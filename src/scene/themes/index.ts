@@ -7,6 +7,7 @@ import type { VeilLook } from '../ThresholdVeil';
 import { DelftHouse, HouseLights } from './delft/DelftHouse';
 import { DelftGang } from './delft/Gang';
 import { GardenTheme } from './garden/GardenTheme';
+import { prefetchGarden } from './garden/assets';
 import { GARDEN_FOG } from './garden/daylight';
 import { Harbour } from './harbour/Harbour';
 import { LobbyTheme } from './LobbyTheme';
@@ -75,6 +76,8 @@ export interface ThemeEntry {
    * the way in, and show it (atDoorOf) only once store.galleries says 'ready'.
    */
   onDemand?: boolean;
+  /** With onDemand: fetches its files ahead of time, in the background, once the visitor is in the lobby. */
+  prefetch?: () => Promise<unknown>;
   /**
    * With onDemand: the part that is there from the start. Its lights belong
    * here: the number of lights in the scene must never change, or every
@@ -198,6 +201,7 @@ export const THEMES: Record<ThemeId, ThemeEntry> = {
     isolated: true,
     // Built while the visitor is at the harbour; the boat glides on in the mist until it is ready (harbour/Ferry).
     onDemand: true,
+    prefetch: prefetchGarden,
     passage: { wall: '#cfc6b2', floor: '#3d3a30', light: '#fff3dc' },
   },
   // Outside the lobby's west door: the harbour the boat to the garden leaves from.

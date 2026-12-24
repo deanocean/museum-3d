@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { fresh } from './fresh';
+import { MeshoptDecoder } from 'meshoptimizer';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 /**
@@ -9,6 +10,9 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
  * the buffer is decoded in place and the whole model is packed into a GLB in
  * memory, which the loader parses without fetching anything; images named by
  * relative paths still load from beside the file.
+ *
+ * A build ships the larger ones packed instead (scripts/pack-dist.mjs): the
+ * file that comes is then a compressed GLB already.
  */
 export async function loadGltf(url: string): Promise<GLTF> {
   // Counted by the default loading manager, like any three.js load (the loading screen waits on it).
@@ -17,9 +21,11 @@ export async function loadGltf(url: string): Promise<GLTF> {
   try {
     const res = await fetch(fresh(url));
     if (!res.ok) throw new Error(`HTTP ${res.status} ${url}`);
-    const json = await res.json();
     const base = url.slice(0, url.lastIndexOf('/') + 1);
-    const loader = new GLTFLoader();
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const file = await res.arrayBuffer();
+    if (new DataView(file).getUint32(0, true) === GLB) return await loader.parseAsync(file, base);
+    const json = JSON.parse(new TextDecoder().decode(file));
     const buffers = json.buffers as { uri?: string; byteLength: number }[] | undefined;
     const DATA = /^data:[^;,]*;base64,/;
     if (buffers?.length === 1 && buffers[0].uri && DATA.test(buffers[0].uri)) {
@@ -35,6 +41,9 @@ export async function loadGltf(url: string): Promise<GLTF> {
     manager.itemEnd(url);
   }
 }
+
+/** The first word of a GLB file, 'glTF'. */
+const GLB = 0x46546c67;
 
 function base64Bytes(b64: string): Uint8Array {
   const s = atob(b64);
@@ -52,7 +61,7 @@ function packGlb(json: unknown, bin: Uint8Array): ArrayBuffer {
   const buf = new ArrayBuffer(total);
   const dv = new DataView(buf);
   const u8 = new Uint8Array(buf);
-  dv.setUint32(0, 0x46546c67, true); // 'glTF'
+  dv.setUint32(0, GLB, true);
   dv.setUint32(4, 2, true);
   dv.setUint32(8, total, true);
   dv.setUint32(12, jsonLen, true);
