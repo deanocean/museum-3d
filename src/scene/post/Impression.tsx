@@ -96,7 +96,8 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     float w = uMist * fogged;
     col = mix(col, col * drift, w);
     vec2 sp = (uv * 2.0 - 1.0 - uSun.xy) * vec2(aspect, 1.0);
-    float glow = exp(-dot(sp, sp) * 1.4) * 0.7 + exp(-dot(sp, sp) * 12.0) * 0.5;
+    // Light with no disc to it: the sun itself is never seen in the mist.
+    float glow = exp(-dot(sp, sp) * 0.9) * 0.62;
     col += uSunGlow * glow * uSun.z * mix(0.35, 1.0, fogged);
   }
 
@@ -177,11 +178,13 @@ export const Impression = forwardRef<ImpressionEffect>(function Impression(_, re
     if (haze) (effect.uniforms.get('uHaze')!.value as THREE.Color).copy(haze);
     const u = effect.uniforms.get('uStrength')!;
     u.value += (target - u.value) * Math.min(1, dt * 2);
+    // From the boat, the garden's look comes up (and goes) with its morning, a little at a time.
+    if (currentRoomId === 'garden' && MIST.dawn > 0) u.value = 1 - MIST.dawn;
     if (target === 0 && u.value < 0.002) u.value = 0;
     // Brush size follows the screen's height.
     effect.uniforms.get('uScale')!.value = Math.max(0.6, size.height / 900);
     // The mist on the way into the garden, and the sun behind it (strongest as it starts to break through).
-    const mist = currentRoomId === 'garden' ? 1 - MIST.clear : 0;
+    const mist = currentRoomId === 'garden' ? (1 - MIST.clear) * (1 - MIST.dawn) : 0;
     effect.uniforms.get('uMist')!.value = mist;
     effect.uniforms.get('uTime')!.value += dt;
     // The sun's moment: rises as the mist thins past halfway, peaks, and settles as it clears.

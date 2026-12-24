@@ -59,6 +59,8 @@ interface MuseumState {
    * over the rooftops: hide them.
    */
   outdoors: boolean;
+  /** The boat is in the thick of the mist between the harbour and the garden: what must change in how the picture is made changes here, unseen. */
+  crossing: boolean;
   /** A soft fade to dark covering the moment the visible world changes. */
   veil: boolean;
   /**
@@ -110,6 +112,7 @@ export const useMuseum = create<MuseumState>((set) => ({
   atDoorOf: null,
   galleries: {},
   outdoors: false,
+  crossing: false,
   veil: false,
   veilTint: null,
   loadNotice: null,

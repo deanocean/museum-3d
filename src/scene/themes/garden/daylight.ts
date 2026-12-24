@@ -160,11 +160,12 @@ export function setDaylight(x: number, clear = 1, thick = 0) {
   MIST.sun = smooth(0.52, 0.9, clear);
   if (clear < 1) {
     const mist = 1 - clear;
-    // Thick at first (a few metres' sight), thinning fast at first, so the far willows come back early as colour.
-    density = density * Math.pow(MIST_FOG / density, Math.pow(mist, 1.6));
+    // Thick at first (a few metres' sight), thinning by ratio, so sight opens evenly.
+    density = density * Math.pow(MIST_FOG / density, mist);
     // In the channel the mist closes right in, whiter: the boat, the reeds at its sides, and nothing else.
     density *= 1 + 1.6 * thick;
-    density = THREE.MathUtils.lerp(density, 1.3, MIST.white * MIST.white);
+    // (By ratio: sight then grows evenly as the white opens.)
+    density *= Math.pow(1.3 / density, MIST.white);
     // The mist's colour: pearl-green, warming to gold as the sun gets into it, then the morning's own haze.
     const gold = smooth(0.35, 0.7, clear) * (1 - smooth(0.8, 1, clear));
     _c.copy(MIST_GREY).lerp(MIST_GOLD, gold).lerp(MIST_WHITE, thick * 0.5).lerp(DAWN_BLUE, MIST.dawn);

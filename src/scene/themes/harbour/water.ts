@@ -5,8 +5,8 @@ import { AIR, AIR_GLSL, MIRROR_LAYER } from './air';
 
 /**
  * The harbour's water: a slow, heavy mirror of the mist, the boat and the
- * willows, laid in as Monet laid it, in flat strokes, with the sun's broken
- * orange path coming toward whoever looks. Only the harbour is mirrored
+ * willows, laid in as Monet laid it, in flat strokes, dawn's orange on
+ * some of them where the mist is lightest. Only the harbour is mirrored
  * (MIRROR_LAYER), so the lobby is never drawn twice.
  */
 export function buildHarbourWater(): Reflector {
@@ -52,13 +52,13 @@ export function buildHarbourWater(): Reflector {
           vec3 c = mix(deep, refl, f);
           // Strokes: some a shade lighter with the sky, some darker, laid flat.
           c *= 1.0 + 0.34 * n;
-          // The sun's path: dabs of orange in the line of the sun, broken by the swells, widening as it comes.
+          // Dawn on the water: dabs of orange here and there, over the whole of that side (gathered into a path they would point at a sun).
           vec2 flatDir = normalize(-v.xz), sunFlat = normalize(uSunDir.xz);
           float off = flatDir.x * sunFlat.y - flatDir.y * sunFlat.x;
-          float width = 0.022 + 0.10 / (1.0 + 0.35 * l);
+          float width = 0.34;
           float path = exp(-off * off / (width * width)) * step(0.0, dot(flatDir, sunFlat));
           float dab = smoothstep(0.52, 0.68, airNoise(vec2(across * 1.6 + n1, d * 5.5 + uTime * 0.5)) * 0.6 + n2 * 0.4);
-          c += uGlow * path * dab * 0.85 * smoothstep(1.0, 4.0, d);
+          c += uGlow * path * dab * 0.22 * smoothstep(1.0, 4.0, d);
           gl_FragColor = vec4(mix(airColor(-v), c, exp(-airDepth(vAirW))), 1.0);
           #include <colorspace_fragment>
         }`,

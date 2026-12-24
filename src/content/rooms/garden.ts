@@ -180,9 +180,9 @@ export const GARDEN = {
     /** Cruising speed, m/s. */
     speed: 1.1,
     /** Metres along the route where the boat changes worlds, in the thick of the mist. */
-    enter: 3.4,
-    /** How far along the route (0..1) the channel's thick mist lies, and where the pond's mist starts to lift. */
-    mist: { thick: [0.06, 0.16] as Vec2, lift: 0.5 },
+    enter: 0.4,
+    /** How far along the route (0..1) the pond's mist starts to lift. */
+    mist: { lift: 0.42 },
     /** Where the visitor steps onto the jetty, and which way they then face (canvas and bridge, the 1899 view). */
     ashore: { at: [-2.35, -0.95] as Vec2, yaw: 0.1 },
     /** Walk into this box (room-local) at the jetty's end to board. (The visitor's body keeps their centre 0.32 m from the water's edge: it reaches past that.) */

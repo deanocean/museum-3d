@@ -4,9 +4,10 @@ import { useMuseum } from '../../../state/store';
 import * as THREE from 'three';
 import { GARDEN } from '../../../content/rooms/garden';
 import type { ThemeProps } from '../types';
-import { loadGarden, loadModelParts, tilingMap, type GardenAssets } from './assets';
+import { loadAllOfGarden, loadGarden, loadModelParts, plantsOf, tilingMap, type GardenAssets } from './assets';
 import { GardenSky, MORNING } from './GardenSky';
 import { DAY, MIST, setDaylight } from './daylight';
+import { frames, holdLoads } from '../../../lib/loads';
 import { GALLERY_LOADED } from '../../OnDemandGallery';
 import { MistBank, routeSamples } from './channel';
 import { GardenWater } from './GardenWater';
@@ -26,6 +27,9 @@ export function GardenTheme({ room }: ThemeProps) {
   const [assets, setAssets] = useState<GardenAssets | null>(null);
   useEffect(() => {
     let alive = true;
+    // One load from here until the last plant stands, or the gallery could count as ready in a gap between two files.
+    const release = holdLoads();
+    loadAllOfGarden().then(() => frames(4)).catch(() => {}).finally(release);
     loadGarden().then((a) => alive && setAssets(a), (e) => console.warn('[garden]', e));
     return () => {
       alive = false;
@@ -226,6 +230,12 @@ function Built({ assets }: { assets: GardenAssets }) {
       }),
     [parts],
   );
+  // Last left through thick mist, most of it is hidden: on the next visit all of it is to be made ready again (warm.ts passes over hidden parts).
+  useEffect(() => {
+    const all = () => useMuseum.getState().isolatedShown !== 'garden' && reach.forEach((r) => (r.m.visible = true));
+    window.addEventListener(GALLERY_LOADED, all);
+    return () => window.removeEventListener(GALLERY_LOADED, all);
+  }, [reach]);
   useFrame(({ camera }) => {
     if (useMuseum.getState().isolatedShown !== 'garden') return;
     const far = SCATTER_REACH.far;
@@ -252,7 +262,7 @@ function Built({ assets }: { assets: GardenAssets }) {
       ))}
       <primitive object={far} />
       <Lilies assets={assets} pads={parts.asset} />
-      {Object.entries(meta.plants).map(([id, spots]) => (
+      {plantsOf(meta).map(([id, spots]) => (
         <Plants key={id} id={id} spots={spots} keep={PLANT_KEEP[id] ?? 1} />
       ))}
     </group>
@@ -375,14 +385,8 @@ function Plants({ id, spots, keep }: { id: string; spots: readonly (readonly num
               mat.alphaTest = 0.4;
               mat.alphaToCoverage = true;
             }
-            // Full leaves near; past 12 m about a third of the triangles, past 28 m about a tenth.
-            const levels = [
-              { geometry: p.geometry, upTo: 12 },
-              { geometry: simplified(p.geometry, 0.3), upTo: 28 },
-              { geometry: simplified(p.geometry, 0.1, 0.05), upTo: Infinity },
-            ];
             // Small plants are left out of the pond's mirror: too many triangles for too little.
-            g.add(new Scatter(levels, mat, matrices, { layer: UNMIRRORED_LAYER, bounds }));
+            g.add(new Scatter(p.levels, mat, matrices, { layer: UNMIRRORED_LAYER, bounds }));
           }
         });
         setGroup(g);

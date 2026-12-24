@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { ambience } from '../audio/ambience';
 import { toWorld } from '../lib/geometry';
-import { frames, settled } from '../lib/loads';
+import { frames, loadsDone, settled } from '../lib/loads';
 import { playerRig } from '../player/PlayerController';
 import { useMuseum } from '../state/store';
 import { WORLD } from '../world/world';
@@ -33,7 +33,11 @@ export function Prewarm() {
       const progress = (p: number) => useMuseum.setState({ prepareProgress: p });
       ambience.setMuted(true);
       const home = playerRig.pose?.();
-      await settled(700, 30000);
+      // The bar follows the files as they come in (it never goes back when one file asks for more).
+      const bar = setInterval(() => progress(Math.max(useMuseum.getState().prepareProgress, 0.6 * loadsDone())), 150);
+      // Everything, however slow the line: let in early, the visitor would watch the rooms fill up. (The limit is for a file that never answers.)
+      await settled(700, 120_000);
+      clearInterval(bar);
       progress(0.6);
       for (let i = 0; i < VIEWS.length && !cancelled; i++) {
         if (useMuseum.getState().prepared) return;

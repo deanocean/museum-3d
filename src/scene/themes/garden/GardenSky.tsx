@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { DAY } from './daylight';
+import { DAY, MIST } from './daylight';
 
 /** The morning light lives with the rest of the garden's light (daylight.ts). */
 export { MORNING } from './daylight';
@@ -20,6 +20,8 @@ uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform float uTime;
 uniform float uClouds;
+uniform vec3 uMist;
+uniform float uVeil;
 varying vec3 vDir;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) {
@@ -44,6 +46,8 @@ void main() {
   // Below the horizon: the haze the far shore dissolves into.
   col = mix(col, uHorizon, smoothstep(0.02, -0.08, d.y));
   col += uSunColor * smoothstep(0.99965, 0.9999, sd) * 4.0;
+  // Under thick mist there is no sky, only the mist's own colour: else the ground and the far shore stand out against it as flat shapes.
+  col = mix(col, uMist, uVeil);
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`;
@@ -62,6 +66,8 @@ export function GardenSky() {
           uSunColor: { value: DAY.sunColor },
           uTime: { value: 0 },
           uClouds: { value: DAY.clouds },
+          uMist: { value: new THREE.Color() },
+          uVeil: { value: 0 },
         },
         side: THREE.BackSide,
         depthWrite: false,
@@ -70,9 +76,11 @@ export function GardenSky() {
     [],
   );
   const mesh = useRef<THREE.Mesh>(null);
-  useFrame(({ camera }, delta) => {
+  useFrame(({ camera, scene }, delta) => {
     material.uniforms.uTime.value += delta;
     material.uniforms.uClouds.value = DAY.clouds;
+    if (scene.fog) material.uniforms.uMist.value.copy(scene.fog.color);
+    material.uniforms.uVeil.value = 1 - THREE.MathUtils.smoothstep(MIST.clear, 0.1, 0.7);
     const m = mesh.current;
     if (!m?.parent) return;
     // Follow the camera, in the room's frame.

@@ -2,7 +2,10 @@ import { fresh } from '../../../lib/fresh';
 import * as THREE from 'three';
 import { loadGltf } from '../../../lib/loadGltf';
 import { useMuseum } from '../../../state/store';
-import { simplifierReady } from './scatter';
+import { frames } from '../../../lib/loads';
+import { imageEntry } from '../../paintingTexture';
+import { garden } from '../../../content/rooms/garden';
+import { simplified, simplifierReady, type ScatterLevel } from './scatter';
 
 /**
  * The garden built in Blender (scripts/blender/garden.py): one glTF with the
@@ -98,8 +101,8 @@ export function loadGarden(): Promise<GardenAssets> {
   return loading;
 }
 
-/** One plant of a Poly Haven model: its meshes, each geometry moved so the plant stands at the origin. */
-export type ModelVariant = { geometry: THREE.BufferGeometry; material: THREE.Material }[];
+/** One plant of a Poly Haven model: its meshes, each geometry moved so the plant stands at the origin, and lighter copies of it for further off. */
+export type ModelVariant = { geometry: THREE.BufferGeometry; levels: ScatterLevel[]; material: THREE.Material }[];
 
 /**
  * A Poly Haven model (scripts/fetch-assets.mjs) as its variants. The plant
@@ -111,11 +114,11 @@ const models = new Map<string, Promise<ModelVariant[]>>();
 export function loadModelParts(id: string) {
   let p = models.get(id);
   if (!p) {
-    p = Promise.all([loadGltf(`models/${id}.gltf.json`), simplifierReady]).then(([g]) => {
+    p = Promise.all([loadGltf(`models/${id}.gltf.json`), simplifierReady]).then(async ([g]) => {
       g.scene.updateMatrixWorld(true);
       const tops = [...g.scene.children].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
       const at = new THREE.Vector3();
-      return tops
+      const variants = tops
         .map((top) => {
           top.getWorldPosition(at);
           const shift = new THREE.Matrix4().makeTranslation(-at.x, 0, -at.z);
@@ -123,11 +126,21 @@ export function loadModelParts(id: string) {
           top.traverse((o) => {
             const m = o as THREE.Mesh;
             if (!m.isMesh) return;
-            parts.push({ geometry: m.geometry.clone().applyMatrix4(m.matrixWorld).applyMatrix4(shift), material: m.material as THREE.Material });
+            parts.push({ geometry: m.geometry.clone().applyMatrix4(m.matrixWorld).applyMatrix4(shift), levels: [], material: m.material as THREE.Material });
           });
           return parts;
         })
         .filter((v) => v.length > 0);
+      // Full leaves near; past 12 m about a third of the triangles, past 28 m about a tenth. A part to a frame: the visitor is walking about meanwhile.
+      for (const part of variants.flat()) {
+        await frames(1);
+        part.levels = [
+          { geometry: part.geometry, upTo: 12 },
+          { geometry: simplified(part.geometry, 0.3), upTo: 28 },
+          { geometry: simplified(part.geometry, 0.1, 0.05), upTo: Infinity },
+        ];
+      }
+      return variants;
     });
     models.set(id, p);
   }
@@ -146,4 +159,17 @@ export function tilingMap(id: string): THREE.Texture {
     textures.set(id, t);
   }
   return t;
+}
+
+/** The plants that grow in the garden (meta.json also lists some that were taken out). */
+export const plantsOf = (meta: GardenMeta) => Object.entries(meta.plants).filter(([, spots]) => spots.length > 0);
+
+/** Everything the garden is built from. */
+export const loadAllOfGarden = () => loadGarden().then((a) => Promise.all(plantsOf(a.meta).map(([id]) => loadModelParts(id))));
+
+/** The same, ahead of time (ThemeEntry.prefetch), with its pictures fetched into the browser's cache. */
+export async function prefetchGarden() {
+  for (const id of ['oak_veneer_01', 'leafy_grass']) tilingMap(id);
+  await loadAllOfGarden();
+  await Promise.all(garden.paintings.map(({ paintingId }) => fetch(fresh(`${import.meta.env.BASE_URL}${imageEntry(paintingId)?.file}`)).then((r) => r.blob())));
 }

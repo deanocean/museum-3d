@@ -3,6 +3,8 @@ import { startTransition, useEffect, useRef, useState, type ReactNode } from 're
 import * as THREE from 'three';
 import { frames, settled } from '../lib/loads';
 import { useMuseum, type GalleryStatus } from '../state/store';
+import { THEMES } from './themes';
+import { getRoom } from '../content/rooms';
 import { cool, warm } from './warm';
 
 /**
@@ -10,6 +12,7 @@ import { cool, warm } from './warm';
  * (ThemeEntry.onDemand). Its approach (a corridor, a stair, a boat) sets
  * store.approachOf as the visitor comes near; from then on this
  *
+ *  0. (long before, once the opening screen is gone, its files have been fetched: ThemeEntry.prefetch;)
  *  1. builds it, hidden, React working in the gaps between frames;
  *  2. waits for its models and pictures to arrive;
  *  3. compiles, uploads and draws it once unseen, a slice per frame (warm.ts);
@@ -27,6 +30,15 @@ export function OnDemandGallery({ id, children }: { id: string; children: ReactN
   // The light bake exports the page's own geometry: everything must be there at once.
   const [built, setBuilt] = useState(BUILD_ALL);
   const root = useRef<THREE.Group>(null);
+
+  const prepared = useMuseum((s) => s.prepared);
+  useEffect(() => {
+    const { prefetch } = THEMES[getRoom(id).theme];
+    if (!prepared || !prefetch) return;
+    // The first look round the lobby has the machine to itself.
+    const t = setTimeout(() => prefetch().catch((e) => console.warn(`[gallery] ${id}, ahead of time:`, e)), 1500);
+    return () => clearTimeout(t);
+  }, [prepared, id]);
 
   useEffect(() => {
     if (wanted && !built) startTransition(() => setBuilt(true));
@@ -67,7 +79,8 @@ function setStatus(id: string, status: GalleryStatus) {
 }
 
 async function prepare(gl: THREE.WebGLRenderer, scene: THREE.Scene, root: () => THREE.Group | null) {
-  await settled(400, 40_000);
+  // However slow the line: shown half there, its plants would pop up one by one. (The limit is for a file that never answers.)
+  await settled(400, 180_000);
   window.dispatchEvent(new Event(GALLERY_LOADED));
   // The bake applies in a promise, the environment map every half second (RoomEnvironment): both swap materials.
   await frames(35);

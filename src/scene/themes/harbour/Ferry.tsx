@@ -41,12 +41,19 @@ const CLOSED = 10.5;
 const CHANGE = 11.5;
 /** The mist at its thickest, per metre: the boat's ends are just there. */
 const THICKEST = 1.25;
-/** Over how many metres of the garden's channel the white opens to the channel's own mist. */
-const OPENING = 2.8;
-/** Over how many metres the harbour's blue and its sun, still in the mist, give way to the garden's morning. */
-const WARMING_UP = 6.2;
+/**
+ * Out of the change, in metres of the garden's channel. First nothing changes at all (STILL): the mist here is the
+ * mist there. Then sight grows a little at a time, the reeds at arm's reach coming first, faintly, until the
+ * white has opened to the channel's own mist (OPENING); and more slowly still the harbour's blue gives way
+ * to the garden's morning, and the garden's painted look comes up (WARMING_UP; post/Impression).
+ */
+const STILL = 0.7;
+const OPENING = 5.5;
+const WARMING_UP = 8.0;
 /** The visitor is told what they are waiting for after this long in the mist, s. */
 const TELL_AFTER = 25;
+/** The cocoon's place in the order of drawing: after all else, before the boat. */
+const COCOON = 50;
 const WAITING = '光之花園還在載入，船先在霧裡慢慢滑';
 
 const F = GARDEN.ferry;
@@ -75,8 +82,8 @@ function clearness(f: number, dir: number) {
   const { lift } = F.mist;
   return dir > 0 ? smooth(lift, 0.97, f) : smooth(lift - 0.25, 0.98, f);
 }
-/** How thick the channel's mist is there. It thins only as the pond's mist starts to lift, so the jetty ahead is not given away in it. */
-const thickness = (f: number) => 1 - smooth(F.mist.lift - 0.04, F.mist.lift + 0.1, f);
+/** How thick the channel's mist is there. It thins as the pond's mist lifts, over most of the way in: sight opens evenly, with no moment at which the garden is suddenly there. */
+const thickness = (f: number) => 1 - smooth(F.mist.lift - 0.06, F.mist.lift + 0.38, f);
 
 /** Where the boat is `s` metres along a leg: room-local place, the way it is heading (a unit vector outward along the leg), and its keel's turn. */
 function along(leg: Leg, s: number, at: THREE.Vector3, heading: THREE.Vector3): number {
@@ -109,17 +116,26 @@ export function Ferry() {
     b.traverse((o) => {
       o.layers.enable(MIRROR_LAYER);
       o.userData.bake = 'skip';
+      // Drawn last, over the white that covers everything else at the change (the cocoon).
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.renderOrder = COCOON + 1;
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) m.transparent = true;
     });
     return b;
   }, []);
   const ropes = useMemo(buildMoorings, []);
-  /** Mist all round the boat, just beyond its ends: it covers the garden as it is put in place, then thins, the sun still in it. */
+  /**
+   * The mist all round the boat, laid over everything but the boat: whole, it hides the garden being put in place (even a
+   * reed beside the boat, whose own fog has one flat colour where this mist has many, would show against it), then it thins.
+   */
   const cocoon = useMemo(() => {
     const m = mistMaterial('uWhite', THREE.BackSide);
     m.uniforms.uWhite = { value: 0 };
     m.fragmentShader = `uniform float uWhite;\n${m.fragmentShader}`;
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(2.7, 32, 16), m);
-    mesh.renderOrder = 50;
+    m.depthTest = false;
+    mesh.renderOrder = COCOON;
     mesh.frustumCulled = false;
     mesh.visible = false;
     mesh.userData.bake = 'skip';
@@ -199,15 +215,18 @@ export function Ferry() {
         AIR.uExp2.value = 0;
         AIR.uThick.value = THICKEST * smooth(CLOSING, CLOSED, st.s);
         dawn(1);
-        cocoon.visible = false;
+        // The last things to show through (the lamp's glow, an edge of the quay) go too before the change, and come back after it.
+        const veil = st.phase === 'sailing' ? smooth(CLOSED - 3, CLOSED, st.s) : 0;
+        cocoon.visible = veil > 0.004;
+        (cocoon.material as THREE.ShaderMaterial).uniforms.uWhite.value = veil;
+        cocoon.position.copy(eye);
         return;
       }
       const f = st.s / ROUTE_LENGTH;
       const riding = st.phase === 'sailing';
-      const white = riding ? 1 - smooth(F.enter, F.enter + OPENING, st.s) : 0;
-      const veil = riding ? 1 - smooth(F.enter + 0.4, F.enter + WARMING_UP - 1, st.s) : 0;
+      const white = riding ? 1 - smooth(F.enter + STILL, F.enter + OPENING, st.s) : 0;
       MIST.white = white;
-      MIST.dawn = riding ? 1 - smooth(F.enter + 1, F.enter + WARMING_UP, st.s) : 0;
+      MIST.dawn = riding ? 1 - smooth(F.enter + STILL, F.enter + WARMING_UP, st.s) : 0;
       // The garden's own haze from here on; in the white of the change, still the harbour's.
       AIR.uProfile.value = 0;
       AIR.uThick.value = (THICKEST + 0.06) * white;
@@ -216,15 +235,16 @@ export function Ferry() {
       setDaylight(p.x, clear, riding ? thickness(f) : 0);
       AIR.uExp2.value = GARDEN_FOG.density * (1 - white);
       dawn(MIST.dawn);
-      if (white > 0) {
+      if (riding) {
         // What little of the garden is within reach goes into the same mist as the boat's, at once (the fog otherwise eases after).
-        GARDEN_FOG.color = `#${AIR.uMist.value.getHexString()}`;
+        _c.copy(DAY.haze).lerp(AIR.uMist.value, smooth(0, 0.5, white));
+        GARDEN_FOG.color = `#${_c.getHexString()}`;
         const fog = scene.fog as THREE.FogExp2 | null;
-        fog?.color.copy(AIR.uMist.value);
+        fog?.color.copy(_c);
         if (fog) fog.density = GARDEN_FOG.density;
       }
-      cocoon.visible = veil > 0.004;
-      (cocoon.material as THREE.ShaderMaterial).uniforms.uWhite.value = veil;
+      cocoon.visible = white > 0.004;
+      (cocoon.material as THREE.ShaderMaterial).uniforms.uWhite.value = white;
       cocoon.position.copy(eye);
     };
 
@@ -353,6 +373,8 @@ export function Ferry() {
 
       const shown = useMuseum.getState().isolatedShown;
       boat.visible = shown === null || shown === 'garden';
+      const crossing = st.phase === 'sailing' && (st.leg === 'garden' ? st.s < F.enter + STILL : st.s >= CLOSED);
+      if (crossing !== s.crossing) useMuseum.setState({ crossing });
       air();
       // Cast off as the visitor steps in: the lines slip into the water.
       ropes.visible = shown === null && st.phase !== 'sailing';
@@ -413,6 +435,7 @@ export function Ferry() {
   );
 }
 
+const _c = new THREE.Color();
 const _sun = new THREE.Color();
 const _turn = new THREE.Vector3(0, 1, 0);
 const _dir = new THREE.Vector3();
